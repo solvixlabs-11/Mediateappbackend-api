@@ -144,3 +144,10 @@ class AppReleaseService:
         db.commit()
         db.refresh(record)
         return AppReleaseResponse.from_orm_model(record)
+
+    @staticmethod
+    def delete(db: Session, release_id: int, user_id: int | None = None) -> None:
+        record = AppReleaseService.get_by_id(db, release_id)
+        record.is_deleted = True
+        record.updated_by = user_id
+        db.commit()

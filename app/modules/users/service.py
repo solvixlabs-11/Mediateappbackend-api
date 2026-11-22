@@ -520,10 +520,31 @@ class UserService:
             prefix = self.settings.API_V1_PREFIX
             photo_url = f"{prefix}/files/{user.profile_picture_file_id}/download"
 
+        territory_name: str | None = None
+        hq_name: str | None = None
+        city_name: str | None = None
+        state_name: str | None = None
+
+        if user.territory_assignments:
+            active_ta = next(
+                (ta for ta in user.territory_assignments if ta.unassigned_at is None),
+                user.territory_assignments[0] if user.territory_assignments else None,
+            )
+            if active_ta and active_ta.territory:
+                territory_name = active_ta.territory.name
+                hq_name = active_ta.territory.headquarters
+                city_name = active_ta.territory.headquarters or "Mumbai"
+                state_name = "Maharashtra"
+
         return UserResponse(
             id=user.id,
             email=user.email,
             full_name=user.full_name,
+            employee_code=user.employee_code,
+            territory_name=territory_name or "Headquarters (Corporate)",
+            hq_name=hq_name or territory_name or "Mumbai HQ",
+            city_name=city_name or "Mumbai",
+            state_name=state_name or "Maharashtra",
             phone=user.phone,
             role_id=user.role_id,
             role=RoleResponse.model_validate(user.role),

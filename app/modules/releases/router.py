@@ -97,3 +97,17 @@ def update_release(
     current_user: User = Depends(get_current_user),
 ):
     return AppReleaseService.update(db=db, release_id=release_id, payload=payload, user_id=current_user.id)
+
+
+@router.delete(
+    "/{release_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    summary="Delete release note",
+    dependencies=[Depends(require_permission("settings:write"))],
+)
+def delete_release(
+    release_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    AppReleaseService.delete(db=db, release_id=release_id, user_id=current_user.id)

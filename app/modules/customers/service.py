@@ -170,10 +170,24 @@ class CustomerService:
             for hd in doc.hospital_doctors
             if hd.hospital
         ]
+        area_name = None
+        city_name = None
+        if doc.area:
+            area_name = doc.area.name
+            if doc.area.city:
+                city_name = doc.area.city.name
+        if not area_name and doc.territory:
+            area_name = doc.territory.name
+        if not city_name and doc.territory:
+            city_name = doc.territory.headquarters or "Mumbai"
+
         return DoctorResponse(
             id=doc.id,
             code=doc.code,
             full_name=doc.full_name,
+            name=doc.full_name,
+            area_name=area_name or "—",
+            city_name=city_name or "Mumbai",
             qualification=doc.qualification,
             specialization=doc.specialization,
             category=doc.category,
@@ -191,6 +205,108 @@ class CustomerService:
             is_active=doc.is_active,
             hospitals=hospitals,
             created_at=doc.created_at,
+        )
+
+    def to_hospital_response(self, hsp: Hospital) -> HospitalResponse:
+        area_name = None
+        city_name = None
+        if hsp.area:
+            area_name = hsp.area.name
+            if hsp.area.city:
+                city_name = hsp.area.city.name
+        if not area_name and hsp.territory:
+            area_name = hsp.territory.name
+        if not city_name and hsp.territory:
+            city_name = hsp.territory.headquarters or "Mumbai"
+
+        return HospitalResponse(
+            id=hsp.id,
+            name=hsp.name,
+            code=hsp.code,
+            type=hsp.type,
+            area_name=area_name or "—",
+            city_name=city_name or "Mumbai",
+            contact_person=hsp.contact_person,
+            phone=hsp.phone,
+            email=hsp.email,
+            address=hsp.address,
+            area_id=hsp.area_id,
+            territory_id=hsp.territory_id,
+            pincode=hsp.pincode,
+            latitude=hsp.latitude,
+            longitude=hsp.longitude,
+            bed_count=hsp.bed_count,
+            is_active=hsp.is_active,
+            created_at=hsp.created_at,
+        )
+
+    def to_chemist_response(self, chm: Chemist) -> ChemistResponse:
+        area_name = None
+        city_name = None
+        if chm.area:
+            area_name = chm.area.name
+            if chm.area.city:
+                city_name = chm.area.city.name
+        if not area_name and chm.territory:
+            area_name = chm.territory.name
+        if not city_name and chm.territory:
+            city_name = chm.territory.headquarters or "Mumbai"
+
+        return ChemistResponse(
+            id=chm.id,
+            code=chm.code,
+            shop_name=chm.shop_name,
+            name=chm.shop_name,
+            area_name=area_name or "—",
+            city_name=city_name or "Mumbai",
+            contact_person=chm.contact_person,
+            phone=chm.phone,
+            email=chm.email,
+            dl_number=chm.dl_number,
+            gstin=chm.gstin,
+            address=chm.address,
+            area_id=chm.area_id,
+            territory_id=chm.territory_id,
+            pincode=chm.pincode,
+            latitude=chm.latitude,
+            longitude=chm.longitude,
+            is_active=chm.is_active,
+            created_at=chm.created_at,
+        )
+
+    def to_stockist_response(self, stk: Stockist) -> StockistResponse:
+        area_name = None
+        city_name = None
+        if stk.area:
+            area_name = stk.area.name
+            if stk.area.city:
+                city_name = stk.area.city.name
+        if not area_name and stk.territory:
+            area_name = stk.territory.name
+        if not city_name and stk.territory:
+            city_name = stk.territory.headquarters or "Mumbai"
+
+        return StockistResponse(
+            id=stk.id,
+            code=stk.code,
+            agency_name=stk.agency_name,
+            name=stk.agency_name,
+            area_name=area_name or "—",
+            city_name=city_name or "Mumbai",
+            contact_person=stk.contact_person,
+            phone=stk.phone,
+            email=stk.email,
+            dl_number=stk.dl_number,
+            gstin=stk.gstin,
+            address=stk.address,
+            area_id=stk.area_id,
+            territory_id=stk.territory_id,
+            pincode=stk.pincode,
+            latitude=stk.latitude,
+            longitude=stk.longitude,
+            credit_days=stk.credit_days,
+            is_active=stk.is_active,
+            created_at=stk.created_at,
         )
 
     # HOSPITALS
@@ -213,7 +329,7 @@ class CustomerService:
             skip=skip,
             limit=limit,
         )
-        return [HospitalResponse.model_validate(h) for h in hospitals]
+        return [self.to_hospital_response(h) for h in hospitals]
 
     def create_hospital(self, payload: HospitalCreate, current_user: User) -> HospitalResponse:
         """Create new hospital."""
@@ -234,7 +350,7 @@ class CustomerService:
         )
         self.db.commit()
         self.db.refresh(hsp)
-        return HospitalResponse.model_validate(hsp)
+        return self.to_hospital_response(hsp)
 
     def map_doctor_to_hospital(
         self, payload: HospitalDoctorMapRequest, current_user: User
@@ -264,7 +380,7 @@ class CustomerService:
                 status_code=status.HTTP_403_FORBIDDEN,
                 detail="Hospital is outside your assigned territory scope",
             )
-        return HospitalResponse.model_validate(hsp)
+        return self.to_hospital_response(hsp)
 
     def update_hospital(
         self, hospital_id: int, payload: HospitalUpdate, current_user: User
@@ -281,7 +397,7 @@ class CustomerService:
         hsp.updated_by = current_user.id
         self.db.commit()
         self.db.refresh(hsp)
-        return HospitalResponse.model_validate(hsp)
+        return self.to_hospital_response(hsp)
 
     # CHEMISTS
     def list_chemists(
@@ -301,7 +417,7 @@ class CustomerService:
             skip=skip,
             limit=limit,
         )
-        return [ChemistResponse.model_validate(c) for c in chemists]
+        return [self.to_chemist_response(c) for c in chemists]
 
     def create_chemist(self, payload: ChemistCreate, current_user: User) -> ChemistResponse:
         """Create chemist."""
@@ -322,7 +438,7 @@ class CustomerService:
         )
         self.db.commit()
         self.db.refresh(chm)
-        return ChemistResponse.model_validate(chm)
+        return self.to_chemist_response(chm)
 
     def get_chemist_by_id(self, chemist_id: int, current_user: User) -> ChemistResponse:
         """Get chemist by ID with territory scoping."""
@@ -338,7 +454,7 @@ class CustomerService:
                 status_code=status.HTTP_403_FORBIDDEN,
                 detail="Chemist is outside your assigned territory scope",
             )
-        return ChemistResponse.model_validate(chm)
+        return self.to_chemist_response(chm)
 
     def update_chemist(
         self, chemist_id: int, payload: ChemistUpdate, current_user: User
@@ -355,7 +471,7 @@ class CustomerService:
         chm.updated_by = current_user.id
         self.db.commit()
         self.db.refresh(chm)
-        return ChemistResponse.model_validate(chm)
+        return self.to_chemist_response(chm)
 
     # STOCKISTS
     def list_stockists(
@@ -375,7 +491,7 @@ class CustomerService:
             skip=skip,
             limit=limit,
         )
-        return [StockistResponse.model_validate(s) for s in stockists]
+        return [self.to_stockist_response(s) for s in stockists]
 
     def create_stockist(self, payload: StockistCreate, current_user: User) -> StockistResponse:
         """Create stockist."""
@@ -397,7 +513,7 @@ class CustomerService:
         )
         self.db.commit()
         self.db.refresh(stk)
-        return StockistResponse.model_validate(stk)
+        return self.to_stockist_response(stk)
 
     def get_stockist_by_id(self, stockist_id: int, current_user: User) -> StockistResponse:
         """Get stockist by ID with territory scoping."""
@@ -413,7 +529,7 @@ class CustomerService:
                 status_code=status.HTTP_403_FORBIDDEN,
                 detail="Stockist is outside your assigned territory scope",
             )
-        return StockistResponse.model_validate(stk)
+        return self.to_stockist_response(stk)
 
     def update_stockist(
         self, stockist_id: int, payload: StockistUpdate, current_user: User
@@ -430,7 +546,7 @@ class CustomerService:
         stk.updated_by = current_user.id
         self.db.commit()
         self.db.refresh(stk)
-        return StockistResponse.model_validate(stk)
+        return self.to_stockist_response(stk)
 
     # NEARBY CUSTOMERS (P2-B-05)
     def get_nearby_customers(

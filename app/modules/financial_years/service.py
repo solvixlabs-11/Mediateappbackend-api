@@ -178,3 +178,15 @@ class FinancialYearService:
         db.commit()
         db.refresh(record)
         return FinancialYearResponse.model_validate(record)
+
+    @staticmethod
+    def delete(db: Session, year_id: int, user_id: int | None = None) -> None:
+        record = FinancialYearService.get_by_id(db, year_id)
+        if record.is_current:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Cannot delete the active operating financial year. Please set another financial year as current first.",
+            )
+        record.is_deleted = True
+        record.updated_by = user_id
+        db.commit()

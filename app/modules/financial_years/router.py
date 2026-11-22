@@ -111,3 +111,17 @@ def set_current_financial_year(
     current_user: User = Depends(get_current_user),
 ):
     return FinancialYearService.set_current(db=db, year_id=year_id, user_id=current_user.id)
+
+
+@router.delete(
+    "/{year_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    summary="Delete financial year",
+    dependencies=[Depends(require_permission("settings:write"))],
+)
+def delete_financial_year(
+    year_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    FinancialYearService.delete(db=db, year_id=year_id, user_id=current_user.id)

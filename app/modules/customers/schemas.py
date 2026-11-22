@@ -26,6 +26,9 @@ class DoctorResponse(BaseModel):
     id: int
     code: str
     full_name: str
+    name: str | None = None
+    area_name: str | None = None
+    city_name: str | None = None
     qualification: str | None = None
     specialization: str | None = None
     category: str
@@ -110,6 +113,8 @@ class HospitalResponse(BaseModel):
     name: str
     code: str
     type: str
+    area_name: str | None = None
+    city_name: str | None = None
     contact_person: str | None = None
     phone: str | None = None
     email: str | None = None
@@ -192,6 +197,9 @@ class ChemistResponse(BaseModel):
     id: int
     code: str
     shop_name: str
+    name: str | None = None
+    area_name: str | None = None
+    city_name: str | None = None
     contact_person: str | None = None
     phone: str | None = None
     email: str | None = None
@@ -265,6 +273,9 @@ class StockistResponse(BaseModel):
     id: int
     code: str
     agency_name: str
+    name: str | None = None
+    area_name: str | None = None
+    city_name: str | None = None
     contact_person: str | None = None
     phone: str | None = None
     email: str | None = None

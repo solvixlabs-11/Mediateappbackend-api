@@ -126,3 +126,11 @@ def test_app_releases_lifecycle():
     )
     assert res_update.status_code == 200, res_update.text
     assert res_update.json()["title"] == "Updated Title for v2.3.0-TEST"
+
+    # 5. Delete release
+    res_delete = client.delete(f"/api/v1/releases/{created['id']}", headers=headers)
+    assert res_delete.status_code == 204, res_delete.text
+
+    # Verify deleted release is omitted from list
+    res_after = client.get("/api/v1/releases", headers=headers)
+    assert all(r["id"] != created["id"] for r in res_after.json()["items"])

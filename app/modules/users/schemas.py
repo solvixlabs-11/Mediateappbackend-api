@@ -71,6 +71,11 @@ class UserResponse(BaseModel):
     id: int
     email: str
     full_name: str
+    employee_code: str | None = None
+    territory_name: str | None = None
+    hq_name: str | None = None
+    city_name: str | None = None
+    state_name: str | None = None
     phone: str | None = None
     role_id: int
     role: RoleResponse
