@@ -1,6 +1,7 @@
 """User management and team hierarchy business service."""
 
 import math
+import re
 from typing import Any
 
 from fastapi import HTTPException, status
@@ -12,7 +13,7 @@ from app.core.logging import get_logger
 from app.core.scope import ScopeContext, UserRole, get_accessible_user_ids
 from app.core.security import hash_password
 from app.modules.common.models import AuditLog
-from app.modules.users.models import User
+from app.modules.users.models import User, EmployeeProfile, Role
 from app.modules.users.repository import UserRepository
 from app.modules.users.schemas import (
     AssignManagerRequest,
@@ -122,11 +123,22 @@ class UserService:
 
     def create_user(self, payload: UserCreate, current_user: User) -> UserResponse:
         """Create new user account (Admin only)."""
-        existing = self.repo.get_by_email(payload.email)
+        import re
+        from datetime import datetime
+
+        user_email = payload.email
+        if not user_email:
+            clean_reg = re.sub(r"[^a-zA-Z0-9]", "", payload.reg_code or "").lower()
+            clean_phone = re.sub(r"[^0-9]", "", payload.phone or "")
+            clean_name = re.sub(r"[^a-zA-Z0-9]", "", payload.full_name or "").lower()
+            suffix = clean_reg or clean_phone or clean_name or f"emp{int(datetime.now().timestamp())}"
+            user_email = f"{suffix}@mediate.com"
+
+        existing = self.repo.get_by_email(user_email)
         if existing:
             raise HTTPException(
                 status_code=status.HTTP_409_CONFLICT,
-                detail=f"A user with email '{payload.email}' already exists",
+                detail=f"A user with email '{user_email}' already exists",
             )
 
         role = self.repo.get_role_by_code(payload.role_code)
@@ -152,7 +164,7 @@ class UserService:
 
         hashed_pw = hash_password(payload.password)
         new_user = self.repo.create_user(
-            email=payload.email,
+            email=user_email,
             full_name=payload.full_name,
             phone=payload.phone,
             role_id=role.id,
@@ -161,6 +173,45 @@ class UserService:
             created_by_user_id=current_user.id,
         )
         self.db.flush()
+
+        # Create detailed EmployeeProfile
+        profile = EmployeeProfile(
+            user_id=new_user.id,
+            reg_code=payload.reg_code,
+            dob=payload.dob,
+            doj=payload.doj,
+            delay_days=payload.delay_days or 0,
+            alt_phone=payload.alt_phone,
+            aadhar_no=payload.aadhar_no,
+            pan_no=payload.pan_no,
+            driving_license=payload.driving_license,
+            uan_no=payload.uan_no,
+            esic_no=payload.esic_no,
+            contact_person_name=payload.contact_person_name,
+            address_line1=payload.address_line1,
+            address_line2=payload.address_line2,
+            address_line3=payload.address_line3,
+            area_name=payload.area_name,
+            pincode=payload.pincode,
+            city=payload.city,
+            district=payload.district,
+            state_code=payload.state_code,
+            state=payload.state,
+            latitude=payload.latitude,
+            longitude=payload.longitude,
+            bank_account_no=payload.bank_account_no,
+            bank_beneficiary_name=payload.bank_beneficiary_name,
+            bank_branch=payload.bank_branch,
+            hq_allowance=payload.hq_allowance or 0.0,
+            ex_allowance=payload.ex_allowance or 0.0,
+            os_allowance=payload.os_allowance or 0.0,
+            salary=payload.salary or 0.0,
+            mobile_exp=payload.mobile_exp or 0.0,
+            internet_exp=payload.internet_exp or 0.0,
+            per_km_rate=payload.per_km_rate or 0.0,
+            minimum_km=payload.minimum_km or 0.0,
+        )
+        self.db.add(profile)
 
         # If MR and manager specified, create initial assignment
         if role.code == "MR" and payload.manager_id:
@@ -219,6 +270,25 @@ class UserService:
         if payload.profile_picture_file_id is not None:
             user.profile_picture_file_id = payload.profile_picture_file_id
             changes["profile_picture_file_id"] = str(payload.profile_picture_file_id)
+
+        # Update or create EmployeeProfile
+        profile = user.employee_profile
+        if not profile:
+            profile = EmployeeProfile(user_id=user.id)
+            self.db.add(profile)
+
+        profile_fields = [
+            "reg_code", "dob", "doj", "delay_days", "alt_phone", "aadhar_no", "pan_no", "driving_license",
+            "uan_no", "esic_no", "contact_person_name", "address_line1", "address_line2", "address_line3",
+            "area_name", "pincode", "city", "district", "state_code", "state", "latitude", "longitude",
+            "bank_account_no", "bank_beneficiary_name", "bank_branch", "hq_allowance", "ex_allowance",
+            "os_allowance", "salary", "mobile_exp", "internet_exp", "per_km_rate", "minimum_km",
+        ]
+        for field in profile_fields:
+            val = getattr(payload, field, None)
+            if val is not None:
+                setattr(profile, field, val)
+                changes[field] = str(val)
 
         user.updated_by = current_user.id
         self.db.flush()
@@ -536,11 +606,57 @@ class UserService:
                 city_name = active_ta.territory.headquarters or "Mumbai"
                 state_name = "Maharashtra"
 
+        reg_code: str | None = None
+        profile_dict: dict[str, Any] | None = None
+        if user.employee_profile:
+            ep = user.employee_profile
+            reg_code = ep.reg_code
+            if not city_name and ep.city:
+                city_name = ep.city
+            if not state_name and ep.state:
+                state_name = ep.state
+            profile_dict = {
+                "reg_code": ep.reg_code,
+                "dob": ep.dob,
+                "doj": ep.doj,
+                "delay_days": ep.delay_days,
+                "alt_phone": ep.alt_phone,
+                "aadhar_no": ep.aadhar_no,
+                "pan_no": ep.pan_no,
+                "driving_license": ep.driving_license,
+                "uan_no": ep.uan_no,
+                "esic_no": ep.esic_no,
+                "contact_person_name": ep.contact_person_name,
+                "address_line1": ep.address_line1,
+                "address_line2": ep.address_line2,
+                "address_line3": ep.address_line3,
+                "area_name": ep.area_name,
+                "pincode": ep.pincode,
+                "city": ep.city,
+                "district": ep.district,
+                "state_code": ep.state_code,
+                "state": ep.state,
+                "latitude": ep.latitude,
+                "longitude": ep.longitude,
+                "bank_account_no": ep.bank_account_no,
+                "bank_beneficiary_name": ep.bank_beneficiary_name,
+                "bank_branch": ep.bank_branch,
+                "hq_allowance": ep.hq_allowance,
+                "ex_allowance": ep.ex_allowance,
+                "os_allowance": ep.os_allowance,
+                "salary": ep.salary,
+                "mobile_exp": ep.mobile_exp,
+                "internet_exp": ep.internet_exp,
+                "per_km_rate": ep.per_km_rate,
+                "minimum_km": ep.minimum_km,
+            }
+
         return UserResponse(
             id=user.id,
             email=user.email,
             full_name=user.full_name,
             employee_code=user.employee_code,
+            reg_code=reg_code,
             territory_name=territory_name or "Headquarters (Corporate)",
             hq_name=hq_name or territory_name or "Mumbai HQ",
             city_name=city_name or "Mumbai",
@@ -556,6 +672,7 @@ class UserService:
             profile_picture_file_id=user.profile_picture_file_id,
             profile_picture_url=photo_url,
             current_manager=manager_summary,
+            profile=profile_dict,
             created_at=user.created_at,
             updated_at=user.updated_at,
         )

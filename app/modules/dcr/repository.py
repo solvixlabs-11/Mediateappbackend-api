@@ -1,5 +1,6 @@
 """DCR database repository."""
 
+import uuid
 from datetime import date, datetime
 
 from sqlalchemy.orm import Session, joinedload
@@ -54,7 +55,7 @@ class DcrRepository:
             priority=priority,
             visit_purpose=visit_purpose,
             notes=notes,
-            client_uuid=client_uuid,
+            client_uuid=client_uuid or str(uuid.uuid4()),
         )
         self.db.add(plan)
         self.db.flush()
@@ -174,7 +175,7 @@ class DcrRepository:
             remarks=remarks,
             pob_amount=pob_amount,
             status=status,
-            client_uuid=client_uuid,
+            client_uuid=client_uuid or str(uuid.uuid4()),
         )
         self.db.add(dcr)
         self.db.flush()
@@ -286,7 +287,7 @@ class DcrRepository:
             notes=notes,
             priority=priority,
             status="PENDING",
-            client_uuid=client_uuid,
+            client_uuid=client_uuid or str(uuid.uuid4()),
         )
         self.db.add(fu)
         self.db.flush()

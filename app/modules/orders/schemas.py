@@ -53,8 +53,14 @@ class OrderResponse(BaseModel):
     customer_type: str
     customer_id: int
     customer_name: str | None = None
+    owner_name: str | None = None
     user_id: int
     user_name: str | None = None
+    territory_code: str | None = None
+    assigned_emp_name: str | None = None
+    assigned_terr_code: str | None = None
+    assigned_terr_name: str | None = None
+    remarks: str | None = None
     total_amount: float
     status: str
     expected_delivery_date: date | None = None

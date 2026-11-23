@@ -3,7 +3,7 @@
 from datetime import date, datetime
 from typing import Any
 
-from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator, model_validator
 
 
 class HospitalSummary(BaseModel):
@@ -51,6 +51,8 @@ class DoctorResponse(BaseModel):
 class DoctorCreate(BaseModel):
     """Payload to create a Doctor."""
 
+    model_config = ConfigDict(extra="ignore")
+
     full_name: str = Field(..., max_length=150)
     qualification: str | None = Field(default=None, max_length=100)
     specialization: str | None = Field(default=None, max_length=100)
@@ -67,6 +69,23 @@ class DoctorCreate(BaseModel):
     date_of_birth: date | None = None
     anniversary_date: date | None = None
 
+    @model_validator(mode="before")
+    @classmethod
+    def normalize_aliases(cls, data: Any) -> Any:
+        if isinstance(data, dict):
+            if not data.get("full_name") and data.get("name"):
+                data["full_name"] = data["name"]
+            if not data.get("phone") and (data.get("mobile_no") or data.get("phone_no")):
+                data["phone"] = data.get("mobile_no") or data.get("phone_no")
+            if not data.get("date_of_birth") and data.get("dob"):
+                data["date_of_birth"] = data["dob"]
+            if not data.get("address"):
+                lines = [data.get("address_line1"), data.get("address_line2"), data.get("address_line3")]
+                combined = ", ".join(str(l).strip() for l in lines if l)
+                if combined:
+                    data["address"] = combined
+        return data
+
     @field_validator("email", mode="before")
     @classmethod
     def empty_email_to_none(cls, v: Any) -> Any:
@@ -77,6 +96,8 @@ class DoctorCreate(BaseModel):
 
 class DoctorUpdate(BaseModel):
     """Payload to update a Doctor."""
+
+    model_config = ConfigDict(extra="ignore")
 
     full_name: str | None = Field(default=None, max_length=150)
     qualification: str | None = None
@@ -94,6 +115,23 @@ class DoctorUpdate(BaseModel):
     date_of_birth: date | None = None
     anniversary_date: date | None = None
     is_active: bool | None = None
+
+    @model_validator(mode="before")
+    @classmethod
+    def normalize_aliases(cls, data: Any) -> Any:
+        if isinstance(data, dict):
+            if not data.get("full_name") and data.get("name"):
+                data["full_name"] = data["name"]
+            if not data.get("phone") and (data.get("mobile_no") or data.get("phone_no")):
+                data["phone"] = data.get("mobile_no") or data.get("phone_no")
+            if not data.get("date_of_birth") and data.get("dob"):
+                data["date_of_birth"] = data["dob"]
+            if not data.get("address"):
+                lines = [data.get("address_line1"), data.get("address_line2"), data.get("address_line3")]
+                combined = ", ".join(str(l).strip() for l in lines if l)
+                if combined:
+                    data["address"] = combined
+        return data
 
     @field_validator("email", mode="before")
     @classmethod
@@ -218,6 +256,8 @@ class ChemistResponse(BaseModel):
 class ChemistCreate(BaseModel):
     """Payload to create a Chemist."""
 
+    model_config = ConfigDict(extra="ignore")
+
     shop_name: str = Field(..., max_length=150)
     contact_person: str | None = Field(default=None, max_length=100)
     phone: str | None = Field(default=None, max_length=25)
@@ -231,6 +271,27 @@ class ChemistCreate(BaseModel):
     latitude: float | None = None
     longitude: float | None = None
 
+    @model_validator(mode="before")
+    @classmethod
+    def normalize_aliases(cls, data: Any) -> Any:
+        if isinstance(data, dict):
+            if not data.get("shop_name") and data.get("name"):
+                data["shop_name"] = data["name"]
+            if not data.get("contact_person") and data.get("owner_name"):
+                data["contact_person"] = data["owner_name"]
+            if not data.get("phone") and (data.get("mobile_no") or data.get("phone_no")):
+                data["phone"] = data.get("mobile_no") or data.get("phone_no")
+            if not data.get("dl_number") and (data.get("dl_no_1") or data.get("dl_no_2")):
+                data["dl_number"] = data.get("dl_no_1") or data.get("dl_no_2")
+            if not data.get("gstin") and data.get("gst_no"):
+                data["gstin"] = data.get("gst_no")
+            if not data.get("address"):
+                lines = [data.get("address_line1"), data.get("address_line2"), data.get("address_line3")]
+                combined = ", ".join(str(l).strip() for l in lines if l)
+                if combined:
+                    data["address"] = combined
+        return data
+
     @field_validator("email", mode="before")
     @classmethod
     def empty_email_to_none(cls, v: Any) -> Any:
@@ -241,6 +302,8 @@ class ChemistCreate(BaseModel):
 
 class ChemistUpdate(BaseModel):
     """Payload to update a Chemist."""
+
+    model_config = ConfigDict(extra="ignore")
 
     shop_name: str | None = None
     contact_person: str | None = None
@@ -255,6 +318,27 @@ class ChemistUpdate(BaseModel):
     latitude: float | None = None
     longitude: float | None = None
     is_active: bool | None = None
+
+    @model_validator(mode="before")
+    @classmethod
+    def normalize_aliases(cls, data: Any) -> Any:
+        if isinstance(data, dict):
+            if not data.get("shop_name") and data.get("name"):
+                data["shop_name"] = data["name"]
+            if not data.get("contact_person") and data.get("owner_name"):
+                data["contact_person"] = data["owner_name"]
+            if not data.get("phone") and (data.get("mobile_no") or data.get("phone_no")):
+                data["phone"] = data.get("mobile_no") or data.get("phone_no")
+            if not data.get("dl_number") and (data.get("dl_no_1") or data.get("dl_no_2")):
+                data["dl_number"] = data.get("dl_no_1") or data.get("dl_no_2")
+            if not data.get("gstin") and data.get("gst_no"):
+                data["gstin"] = data.get("gst_no")
+            if not data.get("address"):
+                lines = [data.get("address_line1"), data.get("address_line2"), data.get("address_line3")]
+                combined = ", ".join(str(l).strip() for l in lines if l)
+                if combined:
+                    data["address"] = combined
+        return data
 
     @field_validator("email", mode="before")
     @classmethod
@@ -295,6 +379,8 @@ class StockistResponse(BaseModel):
 class StockistCreate(BaseModel):
     """Payload to create a Stockist."""
 
+    model_config = ConfigDict(extra="ignore")
+
     agency_name: str = Field(..., max_length=150)
     contact_person: str | None = Field(default=None, max_length=100)
     phone: str | None = Field(default=None, max_length=25)
@@ -309,6 +395,27 @@ class StockistCreate(BaseModel):
     longitude: float | None = None
     credit_days: int = 30
 
+    @model_validator(mode="before")
+    @classmethod
+    def normalize_aliases(cls, data: Any) -> Any:
+        if isinstance(data, dict):
+            if not data.get("agency_name") and data.get("name"):
+                data["agency_name"] = data["name"]
+            if not data.get("contact_person") and data.get("owner_name"):
+                data["contact_person"] = data["owner_name"]
+            if not data.get("phone") and (data.get("mobile_no") or data.get("phone_no")):
+                data["phone"] = data.get("mobile_no") or data.get("phone_no")
+            if not data.get("dl_number") and (data.get("dl_no_1") or data.get("dl_no_2")):
+                data["dl_number"] = data.get("dl_no_1") or data.get("dl_no_2")
+            if not data.get("gstin") and data.get("gst_no"):
+                data["gstin"] = data.get("gst_no")
+            if not data.get("address"):
+                lines = [data.get("address_line1"), data.get("address_line2"), data.get("address_line3")]
+                combined = ", ".join(str(l).strip() for l in lines if l)
+                if combined:
+                    data["address"] = combined
+        return data
+
     @field_validator("email", mode="before")
     @classmethod
     def empty_email_to_none(cls, v: Any) -> Any:
@@ -319,6 +426,8 @@ class StockistCreate(BaseModel):
 
 class StockistUpdate(BaseModel):
     """Payload to update a Stockist."""
+
+    model_config = ConfigDict(extra="ignore")
 
     agency_name: str | None = None
     contact_person: str | None = None
@@ -334,6 +443,27 @@ class StockistUpdate(BaseModel):
     longitude: float | None = None
     credit_days: int | None = None
     is_active: bool | None = None
+
+    @model_validator(mode="before")
+    @classmethod
+    def normalize_aliases(cls, data: Any) -> Any:
+        if isinstance(data, dict):
+            if not data.get("agency_name") and data.get("name"):
+                data["agency_name"] = data["name"]
+            if not data.get("contact_person") and data.get("owner_name"):
+                data["contact_person"] = data["owner_name"]
+            if not data.get("phone") and (data.get("mobile_no") or data.get("phone_no")):
+                data["phone"] = data.get("mobile_no") or data.get("phone_no")
+            if not data.get("dl_number") and (data.get("dl_no_1") or data.get("dl_no_2")):
+                data["dl_number"] = data.get("dl_no_1") or data.get("dl_no_2")
+            if not data.get("gstin") and data.get("gst_no"):
+                data["gstin"] = data.get("gst_no")
+            if not data.get("address"):
+                lines = [data.get("address_line1"), data.get("address_line2"), data.get("address_line3")]
+                combined = ", ".join(str(l).strip() for l in lines if l)
+                if combined:
+                    data["address"] = combined
+        return data
 
 
 # Nearby Customers

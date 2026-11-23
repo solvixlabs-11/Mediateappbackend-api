@@ -28,7 +28,7 @@ class TerritoryCreate(BaseModel):
 
     name: str = Field(..., max_length=100)
     code: str = Field(..., max_length=50)
-    headquarters: str = Field(..., max_length=100)
+    headquarters: str = Field(default="", max_length=100)
     state_id: int | None = None
     description: str | None = Field(default=None, max_length=255)
     area_ids: list[int] = Field(default_factory=list)

@@ -1,5 +1,6 @@
 """DCR business logic service."""
 
+import uuid
 from datetime import date, datetime, timedelta
 
 from fastapi import HTTPException, status
@@ -59,7 +60,7 @@ class DcrService:
             priority=payload.priority,
             visit_purpose=payload.visit_purpose,
             notes=payload.notes,
-            client_uuid=payload.client_uuid,
+            client_uuid=payload.client_uuid or str(uuid.uuid4()),
         )
         self.db.commit()
         self.db.refresh(plan)
@@ -172,7 +173,7 @@ class DcrService:
             remarks=payload.remarks,
             pob_amount=payload.pob_amount,
             status="SUBMITTED",
-            client_uuid=payload.client_uuid,
+            client_uuid=payload.client_uuid or str(uuid.uuid4()),
         )
 
         # 5. Post-Call Analysis (Feature 9)
@@ -279,7 +280,7 @@ class DcrService:
             title=payload.title,
             notes=payload.notes,
             priority=payload.priority,
-            client_uuid=payload.client_uuid,
+            client_uuid=payload.client_uuid or str(uuid.uuid4()),
         )
         self.db.commit()
         self.db.refresh(fu)
@@ -384,14 +385,32 @@ class DcrService:
 
     def _map_dcr_response(self, dcr: DcrVisit) -> DcrVisitResponse:
         name = None
+        owner_name = None
+        city = None
+        area = None
+        address = None
         if dcr.doctor:
             name = dcr.doctor.full_name
+            city = getattr(dcr.doctor, "city_name", None) or getattr(dcr.doctor, "city", None)
+            area = getattr(dcr.doctor, "area_name", None) or (dcr.doctor.area.name if getattr(dcr.doctor, "area", None) else None)
+            address = getattr(dcr.doctor, "address", None)
         elif dcr.chemist:
             name = dcr.chemist.shop_name
+            owner_name = getattr(dcr.chemist, "contact_person", None)
+            city = getattr(dcr.chemist, "city_name", None) or getattr(dcr.chemist, "city", None)
+            area = getattr(dcr.chemist, "area_name", None) or (dcr.chemist.area.name if getattr(dcr.chemist, "area", None) else None)
+            address = getattr(dcr.chemist, "address", None)
         elif dcr.hospital:
             name = dcr.hospital.name
+            city = getattr(dcr.hospital, "city_name", None) or getattr(dcr.hospital, "city", None)
+            area = getattr(dcr.hospital, "area_name", None) or (dcr.hospital.area.name if getattr(dcr.hospital, "area", None) else None)
+            address = getattr(dcr.hospital, "address", None)
         elif dcr.stockist:
             name = dcr.stockist.agency_name
+            owner_name = getattr(dcr.stockist, "contact_person", None)
+            city = getattr(dcr.stockist, "city_name", None) or getattr(dcr.stockist, "city", None)
+            area = getattr(dcr.stockist, "area_name", None) or (dcr.stockist.area.name if getattr(dcr.stockist, "area", None) else None)
+            address = getattr(dcr.stockist, "address", None)
 
         post_call = None
         if dcr.post_call_analysis:
@@ -409,6 +428,10 @@ class DcrService:
             hospital_id=dcr.hospital_id,
             stockist_id=dcr.stockist_id,
             customer_name=name,
+            owner_name=owner_name,
+            city=city,
+            area=area,
+            address=address,
             planned_visit_id=dcr.planned_visit_id,
             visit_type=dcr.visit_type,
             joint_manager_id=dcr.joint_manager_id,

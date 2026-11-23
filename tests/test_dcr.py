@@ -221,3 +221,59 @@ def test_dcr_visit_flow_with_geofence_and_followup(client: TestClient) -> None:
     assert summary["doctor_calls"] >= 1
     assert summary["geofence_verified_count"] >= 1
     assert summary["total_pob_amount"] >= 15000.0
+
+
+def test_multiple_dcr_visits_without_client_uuid_no_duplicate_error(client: TestClient) -> None:
+    """Verify multiple DCR visits with client_uuid=None can be created without duplicate key error."""
+    admin_token = get_token(client, "admin")
+    mr_token = get_token(client, "mr")
+    today_str = date.today().isoformat()
+
+    # Create a chemist
+    chem_resp = client.post(
+        "/api/v1/customers/chemists",
+        headers={"Authorization": f"Bearer {admin_token}"},
+        json={
+            "shop_name": "Unique Test Chemist Store",
+            "phone": "9822334455",
+            "latitude": 19.0760,
+            "longitude": 72.8777,
+        },
+    )
+    assert chem_resp.status_code == 201, chem_resp.text
+    chemist_id = chem_resp.json()["id"]
+
+    # Submit 1st visit with client_uuid=None
+    resp1 = client.post(
+        "/api/v1/dcr/visits",
+        headers={"Authorization": f"Bearer {mr_token}"},
+        json={
+            "dcr_date": today_str,
+            "customer_type": "CHEMIST",
+            "chemist_id": chemist_id,
+            "visit_type": "INDEPENDENT",
+            "remarks": "First visit without uuid",
+            "client_uuid": None,
+        },
+    )
+    assert resp1.status_code == 201, resp1.text
+
+    # Submit 2nd visit with client_uuid=None (used to fail with SQL Server duplicate key error)
+    resp2 = client.post(
+        "/api/v1/dcr/visits",
+        headers={"Authorization": f"Bearer {mr_token}"},
+        json={
+            "dcr_date": today_str,
+            "customer_type": "CHEMIST",
+            "chemist_id": chemist_id,
+            "visit_type": "INDEPENDENT",
+            "remarks": "Second visit without uuid",
+            "client_uuid": None,
+        },
+    )
+    assert resp2.status_code == 201, resp2.text
+    assert resp1.json()["id"] != resp2.json()["id"]
+    assert resp1.json()["client_uuid"] is not None
+    assert resp2.json()["client_uuid"] is not None
+    assert resp1.json()["client_uuid"] != resp2.json()["client_uuid"]
+

@@ -3,8 +3,9 @@
 from __future__ import annotations
 
 from datetime import date, datetime
+from typing import Any
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 
 # 1. Planned Visits (Feature 8)
@@ -141,6 +142,24 @@ class DcrVisitCreate(BaseModel):
     product_details: list[DcrProductDetailCreate] = Field(default_factory=list)
     client_uuid: str | None = Field(default=None, max_length=64)
 
+    @model_validator(mode="before")
+    @classmethod
+    def normalize_post_call(cls, data: Any) -> Any:
+        if isinstance(data, dict):
+            post_call = data.get("post_call")
+            if post_call and not data.get("post_call_analysis"):
+                outcome = post_call.get("outcome") or "HIGHLY_INTERESTED"
+                if outcome == "INTERESTED":
+                    outcome = "HIGHLY_INTERESTED"
+                data["post_call_analysis"] = {
+                    "call_outcome": outcome,
+                    "doctor_feedback": post_call.get("doctor_feedback"),
+                    "prescription_commitment": post_call.get("commitment_level") or "HIGH",
+                    "follow_up_required": bool(post_call.get("follow_up_required")),
+                    "follow_up_notes": post_call.get("follow_up_notes"),
+                }
+        return data
+
 
 class DcrVisitResponse(BaseModel):
     """DCR visit response with calculated geofence status."""
@@ -156,6 +175,10 @@ class DcrVisitResponse(BaseModel):
     hospital_id: int | None = None
     stockist_id: int | None = None
     customer_name: str | None = None
+    owner_name: str | None = None
+    city: str | None = None
+    area: str | None = None
+    address: str | None = None
     planned_visit_id: int | None = None
     visit_type: str
     joint_manager_id: int | None = None

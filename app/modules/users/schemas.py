@@ -1,5 +1,6 @@
 import re
 from datetime import datetime
+from typing import Any
 
 from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
 
@@ -72,6 +73,7 @@ class UserResponse(BaseModel):
     email: str
     full_name: str
     employee_code: str | None = None
+    reg_code: str | None = None
     territory_name: str | None = None
     hq_name: str | None = None
     city_name: str | None = None
@@ -87,6 +89,8 @@ class UserResponse(BaseModel):
     profile_picture_file_id: int | None = None
     profile_picture_url: str | None = None
     current_manager: ManagerSummary | None = None
+    resignation_date: str | None = None
+    profile: dict[str, Any] | None = None
     created_at: datetime
     updated_at: datetime
 
@@ -104,31 +108,54 @@ class UserListResponse(BaseModel):
 class UserCreate(BaseModel):
     """Create new user account."""
 
-    email: EmailStr
+    email: EmailStr | None = None
     full_name: str = Field(min_length=2, max_length=100)
     phone: str | None = Field(default=None, max_length=20)
-    role_code: str = Field(..., description="Role code: ADMIN, MANAGER, or MR")
-    password: str = Field(min_length=6, description="Initial password")
+    role_code: str = Field(default="MR", description="Role code: ADMIN, MANAGER, or MR")
+    password: str = Field(default="Secret@123", min_length=6, description="Initial password")
     force_password_change: bool = False
     manager_id: int | None = Field(
         default=None, description="Assigned Manager ID if creating an MR"
     )
 
-    @field_validator("password")
-    @classmethod
-    def validate_password_strength(cls, v: str) -> str:
-        """Validate password contains uppercase, lowercase, number, and special character."""
-        if len(v) < 6:
-            raise ValueError("Password must be at least 6 characters long")
-        if not re.search(r"[A-Z]", v):
-            raise ValueError("Password must contain at least one uppercase letter (A-Z)")
-        if not re.search(r"[a-z]", v):
-            raise ValueError("Password must contain at least one lowercase letter (a-z)")
-        if not re.search(r"\d", v):
-            raise ValueError("Password must contain at least one number (0-9)")
-        if not re.search(r"[!@#$%^&*(),.?\":{}|<>]", v):
-            raise ValueError("Password must contain at least one special character (@$!%*?&)")
-        return v
+    # Extended Employee Profile fields (from 3-tab UI)
+    reg_code: str | None = None
+    dob: str | None = None
+    doj: str | None = None
+    delay_days: int = 0
+    alt_phone: str | None = None
+    aadhar_no: str | None = None
+    pan_no: str | None = None
+    driving_license: str | None = None
+    uan_no: str | None = None
+    esic_no: str | None = None
+    contact_person_name: str | None = None
+
+    # Address
+    address_line1: str | None = None
+    address_line2: str | None = None
+    address_line3: str | None = None
+    area_name: str | None = None
+    pincode: str | None = None
+    city: str | None = None
+    district: str | None = None
+    state_code: str | None = None
+    state: str | None = None
+    latitude: float | None = None
+    longitude: float | None = None
+
+    # Bank & Allowance
+    bank_account_no: str | None = None
+    bank_beneficiary_name: str | None = None
+    bank_branch: str | None = None
+    hq_allowance: float | None = 0.0
+    ex_allowance: float | None = 0.0
+    os_allowance: float | None = 0.0
+    salary: float | None = 0.0
+    mobile_exp: float | None = 0.0
+    internet_exp: float | None = 0.0
+    per_km_rate: float | None = 0.0
+    minimum_km: float | None = 0.0
 
 
 class UserUpdate(BaseModel):
@@ -139,6 +166,45 @@ class UserUpdate(BaseModel):
     role_code: str | None = None
     password: str | None = Field(default=None, min_length=6)
     profile_picture_file_id: int | None = None
+
+    # Extended Employee Profile fields
+    reg_code: str | None = None
+    dob: str | None = None
+    doj: str | None = None
+    delay_days: int | None = None
+    alt_phone: str | None = None
+    aadhar_no: str | None = None
+    pan_no: str | None = None
+    driving_license: str | None = None
+    uan_no: str | None = None
+    esic_no: str | None = None
+    contact_person_name: str | None = None
+
+    # Address
+    address_line1: str | None = None
+    address_line2: str | None = None
+    address_line3: str | None = None
+    area_name: str | None = None
+    pincode: str | None = None
+    city: str | None = None
+    district: str | None = None
+    state_code: str | None = None
+    state: str | None = None
+    latitude: float | None = None
+    longitude: float | None = None
+
+    # Bank & Allowance
+    bank_account_no: str | None = None
+    bank_beneficiary_name: str | None = None
+    bank_branch: str | None = None
+    hq_allowance: float | None = None
+    ex_allowance: float | None = None
+    os_allowance: float | None = None
+    salary: float | None = None
+    mobile_exp: float | None = None
+    internet_exp: float | None = None
+    per_km_rate: float | None = None
+    minimum_km: float | None = None
 
 
 class UserStatusUpdate(BaseModel):

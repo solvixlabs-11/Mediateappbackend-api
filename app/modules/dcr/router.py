@@ -49,7 +49,7 @@ def list_dcr_visits(
     dcr_date: date | None = Query(default=None),
     customer_type: str | None = Query(default=None),
     skip: int = Query(default=0, ge=0),
-    limit: int = Query(default=50, ge=1, le=100),
+    limit: int = Query(default=50, ge=1, le=500),
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ) -> list[DcrVisitResponse]:
@@ -121,7 +121,7 @@ def list_planned_visits(
     plan_date: date | None = Query(default=None),
     status: str | None = Query(default=None),
     skip: int = Query(default=0, ge=0),
-    limit: int = Query(default=50, ge=1, le=100),
+    limit: int = Query(default=50, ge=1, le=500),
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ) -> list[PlannedVisitResponse]:
@@ -162,7 +162,7 @@ def list_follow_ups(
     status: str | None = Query(default=None),
     overdue_only: bool = Query(default=False),
     skip: int = Query(default=0, ge=0),
-    limit: int = Query(default=50, ge=1, le=100),
+    limit: int = Query(default=50, ge=1, le=500),
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ) -> list[FollowUpResponse]:

@@ -11,11 +11,12 @@ from sqlalchemy import or_
 from sqlalchemy.orm import Session, joinedload
 
 from app.core.scope import ScopeContext, UserRole, get_accessible_user_ids
-from app.modules.approvals.models import ApprovalRequest
+from app.modules.approvals.models import ApprovalHistory, ApprovalRequest
 from app.modules.customers.models import Chemist, Doctor, Stockist
 from app.modules.expenses.models import Expense
 from app.modules.leaves.models import LeaveRequest
-from app.modules.tours.models import TourProgram
+from app.modules.territories.models import Territory, UserTerritoryAssignment
+from app.modules.tours.models import StandardRouteChart, TourProgram
 from app.modules.users.models import ManagerMRAssignment, User
 from app.modules.workflow.schemas import WorkflowItemResponse, WorkflowSummaryResponse
 
@@ -150,6 +151,12 @@ class WorkflowService:
             total_pending = self.db.query(Stockist).filter(Stockist.is_active == False, Stockist.is_deleted == False).count()  # noqa: E712
             return WorkflowSummaryResponse(module=module, drafts=0, applied=total_active, received=total_pending)
 
+        elif norm_mod in ("standard-route-charts", "standardroutecharts", "route-charts", "std-route-chart", "routes"):
+            drafts = self.db.query(StandardRouteChart).filter(StandardRouteChart.status == "DRAFT").count()
+            applied = self.db.query(StandardRouteChart).filter(StandardRouteChart.status == "APPLIED").count()
+            received = self.db.query(StandardRouteChart).filter(StandardRouteChart.status.in_(["APPLIED", "PENDING"])).count()
+            return WorkflowSummaryResponse(module=module, drafts=drafts, applied=applied, received=received)
+
         return WorkflowSummaryResponse(module=module, drafts=0, applied=0, received=0)
 
     # -------------------------------------------------------------------------
@@ -233,6 +240,34 @@ class WorkflowService:
                     if app_rec:
                         app_req_id = app_rec.id
 
+                resolved_by_emp_name = None
+                resolved_by_terr_name = None
+                resolved_by_terr_code = None
+                if app_req_id:
+                    ah = (
+                        self.db.query(ApprovalHistory)
+                        .filter(ApprovalHistory.request_id == app_req_id)
+                        .order_by(ApprovalHistory.decided_at.desc())
+                        .first()
+                    )
+                    if ah and ah.approver_id:
+                        app_user = self.db.query(User).filter(User.id == ah.approver_id).first()
+                        if app_user:
+                            resolved_by_emp_name = app_user.full_name
+                            uta_app = (
+                                self.db.query(UserTerritoryAssignment)
+                                .options(joinedload(UserTerritoryAssignment.territory))
+                                .filter(
+                                    UserTerritoryAssignment.user_id == app_user.id,
+                                    UserTerritoryAssignment.is_active == True,
+                                    UserTerritoryAssignment.is_deleted == False,
+                                )
+                                .first()
+                            )
+                            if uta_app and uta_app.territory:
+                                resolved_by_terr_name = uta_app.territory.name
+                                resolved_by_terr_code = uta_app.territory.code or str(uta_app.territory.id)
+
                 items.append(
                     WorkflowItemResponse(
                         id=app_req_id or lr.id,
@@ -249,6 +284,14 @@ class WorkflowService:
                         created_at=lr.created_at,
                         updated_at=lr.updated_at,
                         actions=actions,
+                        from_date=lr.start_date.strftime("%d-%m-%Y") if lr.start_date else None,
+                        to_date=lr.end_date.strftime("%d-%m-%Y") if lr.end_date else None,
+                        leave_type=lr.leave_type.upper(),
+                        from_emp_name=user_name.upper(),
+                        to_emp_name="MEDIATE HEALTHCARE",
+                        resolved_by_emp_name=resolved_by_emp_name,
+                        resolved_by_terr_name=resolved_by_terr_name,
+                        resolved_by_terr_code=resolved_by_terr_code,
                     )
                 )
             return items
@@ -309,6 +352,57 @@ class WorkflowService:
                     if app_rec:
                         app_req_id = app_rec.id
 
+                from_emp_name = user_name
+                from_terr_name = None
+                from_terr_code = None
+                if tp.user:
+                    uta = (
+                        self.db.query(UserTerritoryAssignment)
+                        .options(joinedload(UserTerritoryAssignment.territory))
+                        .filter(
+                            UserTerritoryAssignment.user_id == tp.user.id,
+                            UserTerritoryAssignment.is_active == True,
+                            UserTerritoryAssignment.is_deleted == False,
+                        )
+                        .first()
+                    )
+                    if uta and uta.territory:
+                        from_terr_name = uta.territory.name
+                        from_terr_code = uta.territory.code or str(uta.territory.id)
+
+                resolved_by_emp_name = None
+                resolved_by_terr_name = None
+                resolved_by_terr_code = None
+                if app_req_id:
+                    ah = (
+                        self.db.query(ApprovalHistory)
+                        .filter(ApprovalHistory.request_id == app_req_id)
+                        .order_by(ApprovalHistory.decided_at.desc())
+                        .first()
+                    )
+                    if ah and ah.approver_id:
+                        app_user = self.db.query(User).filter(User.id == ah.approver_id).first()
+                        if app_user:
+                            resolved_by_emp_name = app_user.full_name
+                            uta_app = (
+                                self.db.query(UserTerritoryAssignment)
+                                .options(joinedload(UserTerritoryAssignment.territory))
+                                .filter(
+                                    UserTerritoryAssignment.user_id == app_user.id,
+                                    UserTerritoryAssignment.is_active == True,
+                                    UserTerritoryAssignment.is_deleted == False,
+                                )
+                                .first()
+                            )
+                            if uta_app and uta_app.territory:
+                                resolved_by_terr_name = uta_app.territory.name
+                                resolved_by_terr_code = uta_app.territory.code or str(uta_app.territory.id)
+
+                year_str = None
+                if tp.start_date:
+                    y = tp.start_date.year
+                    year_str = f"{str(y)[2:]}{str(y+1)[2:]}"
+
                 items.append(
                     WorkflowItemResponse(
                         id=app_req_id or tp.id,
@@ -325,6 +419,61 @@ class WorkflowService:
                         created_at=tp.created_at,
                         updated_at=tp.updated_at,
                         actions=actions,
+                        description=tp.objectives or tp.route_details or tp.title,
+                        from_emp_name=from_emp_name,
+                        from_terr_name=from_terr_name,
+                        from_terr_code=from_terr_code,
+                        year=year_str,
+                        date=tp.start_date.strftime("%d-%m-%Y") if tp.start_date else None,
+                        month=tp.start_date.strftime("%B").upper() if tp.start_date else None,
+                        resolved_by_emp_name=resolved_by_emp_name,
+                        resolved_by_terr_name=resolved_by_terr_name,
+                        resolved_by_terr_code=resolved_by_terr_code,
+                    )
+                )
+            return items
+
+        elif norm_mod in ("standard-route-charts", "standardroutecharts", "route-charts", "std-route-chart", "routes"):
+            q = (
+                self.db.query(StandardRouteChart)
+                .options(joinedload(StandardRouteChart.employee))
+            )
+            if norm_box == "drafts":
+                q = q.filter(StandardRouteChart.status == "DRAFT")
+            elif norm_box == "applied":
+                q = q.filter(StandardRouteChart.status.in_(["APPLIED", "APPROVED", "REJECTED"]))
+            else:  # received
+                q = q.filter(StandardRouteChart.status.in_(["APPLIED", "PENDING"]))
+
+            if search:
+                s = f"%{search.strip()}%"
+                q = q.join(StandardRouteChart.employee, isouter=True).filter(
+                    or_(
+                        StandardRouteChart.name.ilike(s),
+                        StandardRouteChart.city.ilike(s),
+                        User.full_name.ilike(s),
+                    )
+                )
+
+            records = q.order_by(StandardRouteChart.created_at.desc()).offset(skip).limit(limit).all()
+            for r in records:
+                items.append(
+                    WorkflowItemResponse(
+                        id=r.id,
+                        module="standard-route-charts",
+                        entity_type="ROUTE_CHART",
+                        entity_id=r.id,
+                        title=r.name,
+                        requester_id=r.emp_id or 0,
+                        requester_name=r.employee.full_name if r.employee else "Unassigned",
+                        details=f"City: {r.city or 'N/A'} | Allowance: {r.allowance} | Mode: {r.mode} | Field Type: {r.field_type}",
+                        status=r.status,
+                        created_at=r.created_at,
+                        updated_at=r.updated_at,
+                        actions=["view", "approve", "reject"] if is_approver else ["view"],
+                        description=r.name,
+                        from_emp_name=r.employee.full_name if r.employee else None,
+                        date=r.created_at.strftime("%d-%m-%Y") if r.created_at else None,
                     )
                 )
             return items

@@ -78,3 +78,30 @@ class TourPlanLock(Base, StandardAuditMixin):
 
     created_by_user: Mapped[User] = relationship("User", foreign_keys=[created_by_id])
     unlocked_by_user: Mapped[User | None] = relationship("User", foreign_keys=[unlocked_by_id])
+
+
+class StandardRouteChart(Base, StandardAuditMixin):
+    """Standard Route Chart (Town Route Master / Daily Beat Plan)."""
+
+    __tablename__ = "standard_route_charts"
+
+    emp_id: Mapped[int | None] = mapped_column(
+        BigInteger().with_variant(Integer, "sqlite"),
+        ForeignKey("users.id"),
+        nullable=True,
+    )
+    territory_id: Mapped[int | None] = mapped_column(
+        BigInteger().with_variant(Integer, "sqlite"),
+        ForeignKey("territories.id"),
+        nullable=True,
+    )
+    name: Mapped[str] = mapped_column(String(150), nullable=False)
+    city: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    allowance: Mapped[str] = mapped_column(String(50), default="HEAD QUARTERS", nullable=False)
+    mode: Mapped[str] = mapped_column(String(50), default="Bike", nullable=False)
+    field_type: Mapped[str] = mapped_column(String(50), default="Field Work", nullable=False)
+    status: Mapped[str] = mapped_column(String(50), default="DRAFT", nullable=False, index=True)
+    details: Mapped[str | None] = mapped_column(Text, nullable=True)
+
+    employee: Mapped[User | None] = relationship("User", foreign_keys=[emp_id])
+

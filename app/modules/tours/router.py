@@ -7,6 +7,8 @@ from sqlalchemy.orm import Session
 
 from app.core.dependencies import get_current_user, get_db, require_permission
 from app.modules.tours.schemas import (
+    StandardRouteChartCreateRequest,
+    StandardRouteChartResponse,
     TourPlanLockCreateRequest,
     TourPlanLockResponse,
     TourPlanUnlockRequest,
@@ -129,3 +131,38 @@ def unlock_tour_plan_lock(
     """Unlock an established tour plan lock."""
     service = TourService(db)
     return service.unlock_lock(lock_id, payload, admin_user=current_user)
+
+
+# --- Standard Route Chart Endpoints ---
+
+
+@router.post(
+    "/standard-route-charts",
+    response_model=StandardRouteChartResponse,
+    status_code=status.HTTP_201_CREATED,
+    summary="Create a Standard Route Chart (Draft or Applied)",
+)
+def create_standard_route_chart(
+    payload: StandardRouteChartCreateRequest,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+) -> StandardRouteChartResponse:
+    """Create a new standard route chart."""
+    service = TourService(db)
+    return service.create_route_chart(payload, user=current_user)
+
+
+@router.get(
+    "/standard-route-charts",
+    response_model=list[StandardRouteChartResponse],
+    summary="List Standard Route Charts",
+)
+def list_standard_route_charts(
+    status: str | None = Query(default=None),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+) -> list[StandardRouteChartResponse]:
+    """Fetch all standard route charts."""
+    service = TourService(db)
+    return service.list_route_charts(status=status)
+

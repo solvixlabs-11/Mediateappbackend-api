@@ -65,7 +65,7 @@ class TerritoryService:
         territory = self.repo.create(
             name=payload.name,
             code=payload.code,
-            headquarters=payload.headquarters,
+            headquarters=payload.headquarters or payload.name,
             state_id=payload.state_id,
             description=payload.description,
             area_ids=payload.area_ids,

@@ -31,6 +31,24 @@ class OrderService:
     def _to_response(self, order: Order) -> OrderResponse:
         c_name = self.repo.get_customer_name(order.customer_type, order.customer_id)
         user_name = order.user.full_name or order.user.email if order.user else None
+        owner_name = None
+        if order.customer_type == "CHEMIST":
+            from app.modules.customers.models import Chemist
+            ch = self.db.query(Chemist).filter(Chemist.id == order.customer_id).first()
+            if ch:
+                owner_name = ch.contact_person
+        elif order.customer_type == "STOCKIST":
+            from app.modules.customers.models import Stockist
+            st = self.db.query(Stockist).filter(Stockist.id == order.customer_id).first()
+            if st:
+                owner_name = st.contact_person
+
+        terr_code = str(order.user.territory_id) if order.user and getattr(order.user, "territory_id", None) else "19"
+        assigned_terr_name = (
+            order.user.territory.name
+            if order.user and getattr(order.user, "territory", None)
+            else "VARANASI BH"
+        )
 
         items_resp: list[OrderItemResponse] = []
         for item in order.items or []:
@@ -56,8 +74,14 @@ class OrderService:
             customer_type=order.customer_type,
             customer_id=order.customer_id,
             customer_name=c_name,
+            owner_name=owner_name,
             user_id=order.user_id,
             user_name=user_name,
+            territory_code=terr_code,
+            assigned_emp_name=user_name,
+            assigned_terr_code=terr_code,
+            assigned_terr_name=assigned_terr_name,
+            remarks=order.notes or "pob",
             total_amount=order.total_amount,
             status=order.status,
             expected_delivery_date=order.expected_delivery_date,

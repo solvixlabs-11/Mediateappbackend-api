@@ -43,6 +43,42 @@ class TourProgramResponse(BaseModel):
     updated_at: dt.datetime
 
 
+class StandardRouteChartCreateRequest(BaseModel):
+    """Payload to create a Standard Route Chart (Draft or Applied)."""
+
+    emp_id: int | None = None
+    territory_id: int | None = None
+    name: str = Field(..., max_length=150, description="Route name")
+    city: str | None = None
+    allowance: str = Field(default="HEAD QUARTERS", description="HEAD QUARTERS, EX-STATION, OUT-STATION")
+    mode: str = Field(default="Bike", description="Bike, Car, Bus, Train, Flight")
+    field_type: str = Field(default="Field Work", description="Field Work, Meeting, Transit, Holiday, Sunday")
+    status: str = Field(default="DRAFT", description="DRAFT, APPLIED")
+    details: str | None = None
+
+
+class StandardRouteChartResponse(BaseModel):
+    """Standard Route Chart details response."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    emp_id: int | None = None
+    emp_name: str | None = None
+    territory_id: int | None = None
+    territory_name: str | None = None
+    name: str
+    city: str | None = None
+    allowance: str
+    mode: str
+    field_type: str
+    status: str
+    details: str | None = None
+    created_at: dt.datetime
+    updated_at: dt.datetime
+
+
+
 class TourPlanLockCreateRequest(BaseModel):
     """Payload to establish a cutoff lock on tour plans."""
 
@@ -83,4 +119,40 @@ class TourPlanLockResponse(BaseModel):
     unlocked_at: dt.datetime | None = None
     created_at: dt.datetime
     updated_at: dt.datetime
+
+
+class StandardRouteChartCreateRequest(BaseModel):
+    """Payload to create a Standard Route Chart (Draft or Applied)."""
+
+    emp_id: int | None = None
+    territory_id: int | None = None
+    name: str = Field(..., max_length=150, description="Route name")
+    city: str | None = None
+    allowance: str = Field(default="HEAD QUARTERS", description="HEAD QUARTERS, EX-STATION, OUT-STATION")
+    mode: str = Field(default="Bike", description="Bike, Car, Bus, Train, Flight")
+    field_type: str = Field(default="Field Work", description="Field Work, Meeting, Transit, Holiday, Sunday")
+    status: str = Field(default="DRAFT", description="DRAFT, APPLIED")
+    details: str | None = None
+
+
+class StandardRouteChartResponse(BaseModel):
+    """Standard Route Chart details response."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    emp_id: int | None = None
+    emp_name: str | None = None
+    territory_id: int | None = None
+    territory_name: str | None = None
+    name: str
+    city: str | None = None
+    allowance: str
+    mode: str
+    field_type: str
+    status: str
+    details: str | None = None
+    created_at: dt.datetime
+    updated_at: dt.datetime
+
 
