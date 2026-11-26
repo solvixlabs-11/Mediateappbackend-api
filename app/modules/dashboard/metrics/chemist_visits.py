@@ -6,6 +6,7 @@ from typing import Any
 from sqlalchemy.orm import selectinload
 
 from app.core.timezone import format_ist
+from app.modules.customers.models import Chemist
 
 from app.modules.dashboard.metrics.base import BaseMetricHandler, MetricHandlerContext
 from app.modules.dashboard.schemas import MetricColumnItem, MetricDetailResponse
@@ -65,7 +66,7 @@ class ChemistVisitsMetric(BaseMetricHandler):
             rows.append({
                 "id": str(v.id),
                 "date": v.dcr_date.isoformat() if v.dcr_date else "-",
-                "time": format_ist(, ) if v.call_time else "-",
+                "time": format_ist(v.call_time, "%I:%M %p") if v.call_time else "-",
                 "chemist_name": ch.shop_name if ch else "Unknown Chemist",
                 "owner_name": ch.contact_person if ch else "-",
                 "area": area_name,

@@ -5,6 +5,7 @@ from __future__ import annotations
 from typing import Any
 
 from app.core.timezone import format_ist
+from app.modules.attendance.models import Attendance
 
 from app.modules.dashboard.metrics.base import BaseMetricHandler, MetricHandlerContext
 from app.modules.dashboard.schemas import (
@@ -36,7 +37,7 @@ class PunchInTimeMetric(BaseMetricHandler):
     def get_summary_value(self, ctx: MetricHandlerContext) -> tuple[Any, str]:
         att = self._get_attendance(ctx)
         if att and att.check_in_time:
-            time_str = format_ist(, )
+            time_str = format_ist(att.check_in_time, "%I:%M %p")
             return time_str, time_str
         return None, "--:--"
 
@@ -59,7 +60,7 @@ class PunchInTimeMetric(BaseMetricHandler):
 
             fields = [
                 MetricRecordField(key="date", label="Date", value=str(att.date), formatted_value=str(att.date)),
-                MetricRecordField(key="time", label="Punch In Time", value=format_ist(, ), formatted_value=format_ist(, )),
+                MetricRecordField(key="time", label="Punch In Time", value=format_ist(att.check_in_time, "%I:%M %p"), formatted_value=format_ist(att.check_in_time, "%I:%M %p")),
                 MetricRecordField(key="address", label="Address / Landmark", value=addr, formatted_value=addr),
                 MetricRecordField(key="latitude", label="Latitude", value=lat, formatted_value=f"{lat:.6f}" if lat is not None else "-"),
                 MetricRecordField(key="longitude", label="Longitude", value=lng, formatted_value=f"{lng:.6f}" if lng is not None else "-"),

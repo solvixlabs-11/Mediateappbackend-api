@@ -6,6 +6,7 @@ from typing import Any
 
 from sqlalchemy.orm import selectinload
 
+from app.core.config import get_settings
 from app.core.timezone import format_ist
 
 from app.modules.dashboard.metrics.base import BaseMetricHandler, MetricHandlerContext
@@ -92,7 +93,7 @@ class EveningCallsMetric(BaseMetricHandler):
             rows.append({
                 "id": str(v.id),
                 "date": v.dcr_date.isoformat() if v.dcr_date else "-",
-                "time": format_ist(, ) if v.call_time else "-",
+                "time": format_ist(v.call_time, "%I:%M %p") if v.call_time else "-",
                 "customer_name": cust_name,
                 "customer_type": v.customer_type.title() if v.customer_type else "-",
                 "area": city,
