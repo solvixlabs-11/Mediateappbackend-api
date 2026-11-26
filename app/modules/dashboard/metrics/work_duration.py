@@ -6,7 +6,8 @@ from typing import Any
 
 from sqlalchemy.orm import selectinload
 
-from app.modules.attendance.models import Attendance
+from app.core.timezone import format_ist
+
 from app.modules.dashboard.metrics.base import BaseMetricHandler, MetricHandlerContext
 from app.modules.dashboard.schemas import MetricDetailResponse, MetricTimelineEvent
 from app.modules.dcr.models import DcrVisit
@@ -73,7 +74,7 @@ class WorkDurationMetric(BaseMetricHandler):
             if att.check_in_time:
                 events.append(
                     MetricTimelineEvent(
-                        time=att.check_in_time.strftime("%I:%M %p"),
+                        time=format_ist(, ),
                         title=f"Punch In for Duty ({att.date})",
                         subtitle=att.check_in_address or "GPS Location Recorded",
                         type="CHECK_IN",
@@ -108,7 +109,7 @@ class WorkDurationMetric(BaseMetricHandler):
                 if gap_mins >= 15:
                     events.append(
                         MetricTimelineEvent(
-                            time=prev_time.strftime("%I:%M %p"),
+                            time=format_ist(, ),
                             title=f"Transit / Travel Gap: {gap_mins} minutes",
                             subtitle="Movement towards next field station",
                             type="GAP",
@@ -118,7 +119,7 @@ class WorkDurationMetric(BaseMetricHandler):
 
             events.append(
                 MetricTimelineEvent(
-                    time=v.call_time.strftime("%I:%M %p") if v.call_time else "-",
+                    time=format_ist(, ) if v.call_time else "-",
                     title=f"Customer Visit: {cust_name}",
                     subtitle=cust_addr or "Customer call logged in DCR",
                     type="CALL",
@@ -136,7 +137,7 @@ class WorkDurationMetric(BaseMetricHandler):
                 mins = att.total_work_minutes or 0
                 events.append(
                     MetricTimelineEvent(
-                        time=att.check_out_time.strftime("%I:%M %p"),
+                        time=format_ist(, ),
                         title=f"Punchout / Duty End ({att.date})",
                         subtitle=f"Total field duration: {mins // 60}h {mins % 60}m",
                         type="CHECK_OUT",

@@ -96,6 +96,55 @@ def get_visits_summary(
 
 
 @router.get(
+    "/visits-summary/export",
+    summary="Export Visits Summary (single employee or team) as XLSX or PDF",
+)
+def export_visits_summary(
+    format: str = Query("xlsx", pattern="^(xlsx|pdf)$"),  # noqa: A002
+    from_date: date = Query(default_factory=date.today, alias="from"),
+    to_date: date = Query(default_factory=date.today, alias="to"),
+    employee_id: int | None = Query(None),
+    employee_ids: list[int] | None = Query(None),
+    state_id: int | None = Query(None),
+    territory_id: int | None = Query(None),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+) -> StreamingResponse:
+    """Export aggregated visits summary to Excel (.xlsx) or PDF (.pdf)."""
+    if employee_id is not None:
+        _enforce_drilldown_scope(current_user, employee_id, db)
+    elif current_user.role and current_user.role.code not in ("ADMIN", "MANAGER"):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Access restricted to Admin and Manager roles",
+        )
+
+    service = DashboardService(db)
+    file_bytes = service.export_visits_summary(
+        from_date=from_date,
+        to_date=to_date,
+        export_format=format,
+        employee_id=employee_id,
+        employee_ids=employee_ids,
+        state_id=state_id,
+        territory_id=territory_id,
+    )
+    ext = "pdf" if format.lower() == "pdf" else "xlsx"
+    media_type = (
+        "application/pdf"
+        if ext == "pdf"
+        else "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+    )
+    scope_tag = f"emp_{employee_id}" if employee_id is not None else "team"
+    filename = f"visits_summary_{scope_tag}_{from_date}_{to_date}.{ext}"
+    return StreamingResponse(
+        io.BytesIO(file_bytes),
+        media_type=media_type,
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )
+
+
+@router.get(
     "/visits-summary/{employee_id}/metrics/{metric_key}",
     response_model=MetricDetailResponse,
     summary="Get detailed drill-down data for a single employee metric",
@@ -131,12 +180,12 @@ def get_metric_drilldown(
 
 @router.get(
     "/visits-summary/{employee_id}/metrics/{metric_key}/export",
-    summary="Export metric drill-down data to styled XLSX spreadsheet",
+    summary="Export metric drill-down data to styled XLSX or PDF",
 )
 def export_metric_drilldown(
     employee_id: int,
     metric_key: str,
-    format: str = Query("xlsx"),  # noqa: A002
+    format: str = Query("xlsx", pattern="^(xlsx|pdf)$"),  # noqa: A002
     from_date: date = Query(default_factory=date.today, alias="from"),
     to_date: date = Query(default_factory=date.today, alias="to"),
     division_ids: list[int] | None = Query(None),
@@ -145,10 +194,10 @@ def export_metric_drilldown(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ) -> StreamingResponse:
-    """Export metric drill-down table to Excel (.xlsx) file."""
+    """Export metric drill-down table to Excel (.xlsx) or PDF (.pdf) file."""
     _enforce_drilldown_scope(current_user, employee_id, db)
     service = DashboardService(db)
-    xlsx_bytes = service.export_metric_drilldown(
+    file_bytes = service.export_metric_drilldown(
         employee_id=employee_id,
         metric_key=metric_key,
         from_date=from_date,
@@ -156,11 +205,18 @@ def export_metric_drilldown(
         division_ids=division_ids,
         state_id=state_id,
         territory_id=territory_id,
+        format=format,
     )
-    filename = f"metric_{metric_key}_emp_{employee_id}_{from_date}_{to_date}.xlsx"
+    ext = "pdf" if format.lower() == "pdf" else "xlsx"
+    media_type = (
+        "application/pdf"
+        if ext == "pdf"
+        else "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+    )
+    filename = f"metric_{metric_key}_emp_{employee_id}_{from_date}_{to_date}.{ext}"
     return StreamingResponse(
-        io.BytesIO(xlsx_bytes),
-        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        io.BytesIO(file_bytes),
+        media_type=media_type,
         headers={"Content-Disposition": f'attachment; filename="{filename}"'},
     )
 

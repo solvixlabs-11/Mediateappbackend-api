@@ -11,8 +11,7 @@ from app.modules.dcr.models import DcrVisit
 from app.modules.reports.base import BaseReport
 from app.modules.reports.engine.registry import ReportEngineRegistry
 from app.modules.reports.schemas import ReportColumn
-from app.modules.territories.models import Territory
-from app.modules.users.models import User
+from app.modules.territories.models import Territory, UserTerritoryAssignment
 
 
 class ManagementSummaryReport(BaseReport):
@@ -38,16 +37,31 @@ class ManagementSummaryReport(BaseReport):
         rows = []
         for t in territories:
             doc_cnt = len(db.execute(select(Doctor).where(Doctor.territory_id == t.id)).scalars().all())
-            rep_cnt = len(db.execute(select(User).where(User.territory_id == t.id)).scalars().all())
-            visits = db.execute(select(DcrVisit)).scalars().all()
+            rep_ids = db.execute(
+                select(UserTerritoryAssignment.user_id).where(
+                    UserTerritoryAssignment.territory_id == t.id,
+                    UserTerritoryAssignment.unassigned_at.is_(None),
+                )
+            ).scalars().all()
+            rep_cnt = len(set(rep_ids))
+            visits_q = select(DcrVisit)
+            if rep_ids:
+                visits_q = visits_q.where(DcrVisit.user_id.in_(rep_ids))
+            else:
+                visits_q = visits_q.where(DcrVisit.id == -1)
+            if start_utc and end_utc:
+                visits_q = visits_q.where(DcrVisit.call_time >= start_utc, DcrVisit.call_time <= end_utc)
+            visits = db.execute(visits_q).scalars().all()
             tot_pob = sum(float(v.pob_amount or 0.0) for v in visits)
+            unique_docs = len({v.doctor_id for v in visits if v.doctor_id})
+            cov_pct = round((unique_docs / doc_cnt) * 100.0, 1) if doc_cnt else 0.0
 
             rows.append({
                 "territory": t.name,
-                "active_mrs": max(1, rep_cnt),
-                "doctor_base": max(10, doc_cnt),
+                "active_mrs": rep_cnt,
+                "doctor_base": doc_cnt,
                 "calls_done": len(visits),
-                "coverage_pct": "85.0%",
+                "coverage_pct": f"{cov_pct}%",
                 "pob_total": round(tot_pob, 2),
             })
         return rows

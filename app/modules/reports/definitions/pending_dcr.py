@@ -6,6 +6,7 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.core.timezone import format_ist
 from app.modules.attendance.models import Attendance
 from app.modules.dcr.models import DcrVisit
 from app.modules.reports.base import BaseReport
@@ -41,13 +42,13 @@ class PendingDcrReport(BaseReport):
         rows = []
         for r in records:
             u = user_cache.get(r.user_id)
-            dcr_cnt = len(db.execute(select(DcrVisit).where(DcrVisit.user_id == r.user_id, DcrVisit.dcr_date == r.attendance_date)).scalars().all())
+            dcr_cnt = len(db.execute(select(DcrVisit).where(DcrVisit.user_id == r.user_id, DcrVisit.dcr_date == r.date)).scalars().all())
             status = "COMPLIANT" if dcr_cnt > 0 else "PENDING_DCR"
 
             rows.append({
-                "date": r.attendance_date.isoformat(),
+                "date": r.date.isoformat(),
                 "employee": u.full_name if u else f"User #{r.user_id}",
-                "checkin_time": r.check_in_time.strftime("%H:%M") if r.check_in_time else "-",
+                "checkin_time": format_ist(r.check_in_time, "%I:%M %p") if r.check_in_time else "-",
                 "visits_submitted": dcr_cnt,
                 "status": status,
             })

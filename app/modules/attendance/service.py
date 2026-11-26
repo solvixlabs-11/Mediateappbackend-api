@@ -7,6 +7,7 @@ from datetime import date, datetime
 from fastapi import HTTPException, status
 from sqlalchemy.orm import Session
 
+from app.core.timezone import format_ist, ist_today
 from app.modules.attendance.models import Attendance
 from app.modules.attendance.repository import AttendanceRepository
 from app.modules.attendance.schemas import (
@@ -44,7 +45,7 @@ class AttendanceService:
 
     def check_in(self, payload: AttendanceCheckInRequest, user: User) -> AttendanceResponse:
         """Record morning check-in with GPS validation."""
-        target_date = payload.date or date.today()
+        target_date = payload.date or ist_today()
 
         # Idempotency check with client_uuid
         if payload.client_uuid:
@@ -92,7 +93,7 @@ class AttendanceService:
             action="CREATE",
             entity_type="Attendance",
             entity_id=str(attendance.id),
-            summary=f"Check-in recorded for {user.full_name} at {now.strftime('%H:%M:%S')} (mock={payload.mock_location_flag})",
+            summary=f"Check-in recorded for {user.full_name} at {format_ist(now, '%I:%M:%S %p')} IST (mock={payload.mock_location_flag})",
             channel="MOBILE",
         )
         self.db.commit()
@@ -104,7 +105,7 @@ class AttendanceService:
 
     def check_out(self, payload: AttendanceCheckOutRequest, user: User) -> AttendanceResponse:
         """Record end-of-day check-out."""
-        today = date.today()
+        today = ist_today()
         existing = self.repo.get_by_date(user.id, today)
         if not existing or not existing.check_in_time:
             raise HTTPException(

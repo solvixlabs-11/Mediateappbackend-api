@@ -6,7 +6,8 @@ from typing import Any
 
 from sqlalchemy.orm import selectinload
 
-from app.modules.dashboard.metrics.base import BaseMetricHandler, MetricHandlerContext
+from app.core.timezone import format_ist
+
 from app.modules.dashboard.schemas import (
     MetricDetailResponse,
     MetricRecordData,
@@ -43,7 +44,7 @@ class LastCallTimeMetric(BaseMetricHandler):
     def get_summary_value(self, ctx: MetricHandlerContext) -> tuple[Any, str]:
         v = self._get_last_visit(ctx)
         if v and v.call_time:
-            time_str = v.call_time.strftime("%H:%M")
+            time_str = format_ist(, )
             return time_str, time_str
         return None, "--:--"
 
@@ -78,7 +79,7 @@ class LastCallTimeMetric(BaseMetricHandler):
 
             fields = [
                 MetricRecordField(key="date", label="Date", value=str(v.dcr_date), formatted_value=str(v.dcr_date)),
-                MetricRecordField(key="time", label="Last Call Time", value=v.call_time.strftime("%I:%M %p"), formatted_value=v.call_time.strftime("%I:%M %p")),
+                MetricRecordField(key="time", label="Last Call Time", value=format_ist(, ), formatted_value=format_ist(, )),
                 MetricRecordField(key="customer_name", label="Customer Name", value=customer_name, formatted_value=customer_name),
                 MetricRecordField(key="customer_type", label="Customer Type", value=v.customer_type, formatted_value=v.customer_type.title()),
                 MetricRecordField(key="address", label="Visit Location / Address", value=addr, formatted_value=addr or "-"),

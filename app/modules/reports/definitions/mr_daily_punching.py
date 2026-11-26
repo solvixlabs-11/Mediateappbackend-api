@@ -6,6 +6,7 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.core.timezone import format_ist
 from app.modules.attendance.models import Attendance
 from app.modules.reports.base import BaseReport
 from app.modules.reports.engine.registry import ReportEngineRegistry
@@ -44,17 +45,24 @@ class MrDailyPunchingReport(BaseReport):
         rows = []
         for r in records:
             u = user_cache.get(r.user_id)
-            pin = f"{r.check_in_time.strftime('%H:%M')} ({r.check_in_address or 'Field'})" if r.check_in_time else "-"
-            pout = f"{r.check_out_time.strftime('%H:%M')} ({r.check_out_address or 'Field'})" if r.check_out_time else "-"
-            hrs = round(float(r.working_hours or 0.0), 1)
+            pin = f"{format_ist(r.check_in_time, '%I:%M %p')} ({r.check_in_address or 'Field'})" if r.check_in_time else "-"
+            pout = f"{format_ist(r.check_out_time, '%I:%M %p')} ({r.check_out_address or 'Field'})" if r.check_out_time else "-"
+            if r.total_work_minutes is not None:
+                hrs = round(float(r.total_work_minutes) / 60.0, 1)
+            elif r.check_in_time and r.check_out_time:
+                hrs = round((r.check_out_time - r.check_in_time).total_seconds() / 3600.0, 1)
+            else:
+                hrs = 0.0
+            is_late = bool(getattr(r, "is_late", False))
+            work_type = getattr(r, "work_type", None) or r.status or "FIELD"
             rows.append({
-                "date": r.attendance_date.isoformat(),
+                "date": r.date.isoformat(),
                 "employee": u.full_name if u else f"User #{r.user_id}",
                 "punch_in": pin,
                 "punch_out": pout,
                 "hours": hrs,
-                "late": "LATE" if r.is_late else "ON_TIME",
-                "work_type": r.work_type or "FIELD",
+                "late": "LATE" if is_late else "ON_TIME",
+                "work_type": work_type,
             })
         return rows
 

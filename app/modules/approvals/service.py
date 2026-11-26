@@ -10,6 +10,7 @@ from app.modules.approvals.repository import ApprovalRepository
 from app.modules.approvals.schemas import (
     ApprovalDecisionRequest,
     ApprovalHistoryResponse,
+    ApprovalPendingCountResponse,
     ApprovalRequestResponse,
 )
 from app.modules.expenses.models import Expense
@@ -69,6 +70,16 @@ class ApprovalService:
             # MR: view their own pending submissions
             requests = self.repo.get_my_requests(current_user.id)
 
+        return [self._to_response(r) for r in requests]
+
+    def get_pending_count(self, current_user: User) -> ApprovalPendingCountResponse:
+        """Count pending approval requests scoped to the current user."""
+        pending = [r for r in self.get_inbox(current_user) if r.status == "PENDING"]
+        return ApprovalPendingCountResponse(pending_count=len(pending))
+
+    def get_my_requests(self, current_user: User) -> list[ApprovalRequestResponse]:
+        """Fetch approval requests submitted by the current user."""
+        requests = self.repo.get_my_requests(current_user.id)
         return [self._to_response(r) for r in requests]
 
     def get_request_detail(self, request_id: int, current_user: User) -> ApprovalRequestResponse:

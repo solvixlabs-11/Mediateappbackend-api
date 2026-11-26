@@ -9,6 +9,7 @@ from app.core.dependencies import get_current_user
 from app.db.session import get_db
 from app.modules.approvals.schemas import (
     ApprovalDecisionRequest,
+    ApprovalPendingCountResponse,
     ApprovalRequestResponse,
 )
 from app.modules.approvals.service import ApprovalService
@@ -29,6 +30,34 @@ def get_inbox(
     """Fetch pending approvals scoped to the user."""
     service = ApprovalService(db)
     return service.get_inbox(current_user)
+
+
+@router.get(
+    "/pending-count",
+    response_model=ApprovalPendingCountResponse,
+    summary="Get pending approvals count for current user",
+)
+def get_pending_count(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+) -> ApprovalPendingCountResponse:
+    """Return count of pending approvals scoped to the user."""
+    service = ApprovalService(db)
+    return service.get_pending_count(current_user)
+
+
+@router.get(
+    "/my-requests",
+    response_model=list[ApprovalRequestResponse],
+    summary="Get approval requests submitted by current user",
+)
+def get_my_requests(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+) -> list[ApprovalRequestResponse]:
+    """Fetch approval requests submitted by the current user."""
+    service = ApprovalService(db)
+    return service.get_my_requests(current_user)
 
 
 @router.get(

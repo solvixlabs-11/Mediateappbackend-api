@@ -47,3 +47,9 @@ class ApprovalRequestResponse(BaseModel):
     created_at: dt.datetime
     updated_at: dt.datetime
     history: list[ApprovalHistoryResponse] = []
+
+
+class ApprovalPendingCountResponse(BaseModel):
+    """Pending approvals count scoped to current user."""
+
+    pending_count: int

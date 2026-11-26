@@ -9,6 +9,7 @@ from fastapi import HTTPException, status
 from sqlalchemy import extract, func
 from sqlalchemy.orm import Session, selectinload
 
+from app.core.timezone import format_ist, to_ist
 from app.modules.approvals.models import ApprovalRequest
 from app.modules.attendance.models import Attendance
 from app.modules.customers.models import Chemist, Doctor, Stockist
@@ -567,19 +568,23 @@ class DashboardService:
             stockist_visits = sum(1 for v in u_visits if v.customer_type == "STOCKIST")
 
             # Morning (<14:00) vs Evening (>=14:00)
-            morning_calls = sum(1 for v in u_visits if v.call_time and v.call_time.hour < 14)
-            evening_calls = sum(1 for v in u_visits if v.call_time and v.call_time.hour >= 14)
+            morning_calls = sum(
+                1 for v in u_visits if v.call_time and (to_ist(v.call_time) or v.call_time).hour < 14
+            )
+            evening_calls = sum(
+                1 for v in u_visits if v.call_time and (to_ist(v.call_time) or v.call_time).hour >= 14
+            )
 
-            # Call times
+            # Call times (IST)
             call_times = [v.call_time for v in u_visits if v.call_time]
-            first_call = min(call_times).strftime("%H:%M") if call_times else None
-            last_call = max(call_times).strftime("%H:%M") if call_times else None
+            first_call = format_ist(min(call_times), "%I:%M %p") if call_times else None
+            last_call = format_ist(max(call_times), "%I:%M %p") if call_times else None
 
-            # Attendance times & duration
+            # Attendance times & duration (IST)
             check_ins = [a.check_in_time for a in u_atts if a.check_in_time]
             check_outs = [a.check_out_time for a in u_atts if a.check_out_time]
-            punch_in_time = min(check_ins).strftime("%H:%M") if check_ins else None
-            punch_out_time = max(check_outs).strftime("%H:%M") if check_outs else None
+            punch_in_time = format_ist(min(check_ins), "%I:%M %p") if check_ins else None
+            punch_out_time = format_ist(max(check_outs), "%I:%M %p") if check_outs else None
             work_duration = sum(a.total_work_minutes or 0 for a in u_atts) if u_atts else None
 
             # Working days attended
@@ -836,8 +841,9 @@ class DashboardService:
         division_ids: list[int] | None = None,
         state_id: int | None = None,
         territory_id: int | None = None,
+        format: str = "xlsx",
     ) -> bytes:
-        """Export metric drilldown table to XLSX spreadsheet bytes."""
+        """Export metric drilldown table to XLSX or PDF bytes."""
         employee = (
             self.db.query(User)
             .filter(User.id == employee_id, User.is_deleted == False)  # noqa: E712
@@ -873,6 +879,74 @@ class DashboardService:
             page=1,
             page_size=5000,
         )
+        if format.lower() == "pdf":
+            from datetime import UTC, datetime
+
+            from app.modules.reports.pdf import ReportPdfGenerator
+            from app.modules.reports.schemas import ReportColumn, ReportMeta
+
+            detail = self.get_metric_drilldown(
+                employee_id=employee_id,
+                metric_key=metric_key,
+                from_date=from_date,
+                to_date=to_date,
+                division_ids=division_ids,
+                state_id=state_id,
+                territory_id=territory_id,
+                page=1,
+                page_size=5000,
+            )
+            if detail.meta.kind == "RECORD" and detail.record:
+                columns = [
+                    ReportColumn(key="field", label="Field", type="string", align="left"),
+                    ReportColumn(key="value", label="Value", type="string", align="left"),
+                ]
+                rows = [{"field": f.label, "value": f.formatted_value} for f in detail.record.fields]
+            elif detail.meta.kind == "TIMELINE":
+                columns = [
+                    ReportColumn(key="time", label="Time", type="string", align="left"),
+                    ReportColumn(key="type", label="Event", type="string", align="left"),
+                    ReportColumn(key="title", label="Details", type="string", align="left"),
+                    ReportColumn(key="subtitle", label="Location / Notes", type="string", align="left"),
+                ]
+                rows = [
+                    {
+                        "time": ev.time,
+                        "type": ev.type,
+                        "title": ev.title,
+                        "subtitle": ev.subtitle or ev.address or "-",
+                    }
+                    for ev in detail.events
+                ]
+            else:
+                columns = [
+                    ReportColumn(
+                        key=c.key,
+                        label=c.label,
+                        type=c.type if c.type in ("string", "number", "date", "currency", "percent", "status") else "string",
+                        align=c.align if c.align in ("left", "center", "right") else "left",
+                    )
+                    for c in detail.meta.columns
+                ]
+                rows = detail.rows
+
+            meta = ReportMeta(
+                key=f"metric_{metric_key}",
+                report_key=f"metric_{metric_key}",
+                title=f"{detail.meta.title} - {employee.full_name}",
+                group="Dashboard Drilldown",
+                filters={"from_date": str(from_date), "to_date": str(to_date)},
+                scope_label=employee.full_name,
+                generated_at=datetime.now(UTC).isoformat(),
+            )
+            summary = {
+                "Employee": employee.full_name,
+                "Employee Code": employee.employee_code or "-",
+                "Date Range": f"{from_date} to {to_date}",
+                "Total Records": len(rows),
+            }
+            return ReportPdfGenerator(meta, columns).generate(rows, summary)
+
         data = handler.export_xlsx(ctx)
         if not data:
             raise HTTPException(
@@ -880,4 +954,128 @@ class DashboardService:
                 detail="Failed to generate XLSX spreadsheet export",
             )
         return data
+
+    def export_visits_summary(
+        self,
+        from_date: date,
+        to_date: date,
+        export_format: str = "xlsx",
+        employee_id: int | None = None,
+        employee_ids: list[int] | None = None,
+        state_id: int | None = None,
+        territory_id: int | None = None,
+    ) -> bytes:
+        """Export Visits Summary (single employee or filtered team) as XLSX or PDF."""
+        from datetime import UTC, datetime
+
+        from app.modules.reports.excel import ReportExcelGenerator
+        from app.modules.reports.pdf import ReportPdfGenerator
+        from app.modules.reports.schemas import ReportColumn, ReportMeta
+
+        target_ids = list(employee_ids or [])
+        if employee_id is not None and employee_id not in target_ids:
+            target_ids = [employee_id]
+
+        summary_res = self.get_visits_summary(
+            from_date=from_date,
+            to_date=to_date,
+            employee_ids=target_ids or None,
+            state_id=state_id,
+            territory_id=territory_id,
+            page=1,
+            page_size=500,
+        )
+
+        columns = [
+            ReportColumn(key="employee_name", label="Employee", type="string", align="left"),
+            ReportColumn(key="employee_code", label="Code", type="string", align="left"),
+            ReportColumn(key="hq_label", label="HQ", type="string", align="left"),
+            ReportColumn(key="doctor_visits", label="Dr Visits", type="number", align="right"),
+            ReportColumn(key="new_doctor_visits", label="New Dr", type="number", align="right"),
+            ReportColumn(key="chemist_visits", label="Chem Visits", type="number", align="right"),
+            ReportColumn(key="new_chemist_visits", label="New Chem", type="number", align="right"),
+            ReportColumn(key="stockist_visits", label="Stk Visits", type="number", align="right"),
+            ReportColumn(key="doctor_call_average", label="Dr Avg", type="number", align="right"),
+            ReportColumn(key="missing_doctor", label="Missing Dr", type="number", align="right"),
+            ReportColumn(key="punch_in_time", label="Punch In", type="string", align="center"),
+            ReportColumn(key="first_call_time", label="First Call", type="string", align="center"),
+            ReportColumn(key="last_call_time", label="Last Call", type="string", align="center"),
+            ReportColumn(key="punch_out_time", label="Punch Out", type="string", align="center"),
+            ReportColumn(key="work_duration", label="Duration", type="string", align="center"),
+            ReportColumn(key="total_pob", label="Total POB", type="currency", align="right"),
+        ]
+
+        rows: list[dict[str, Any]] = []
+        total_dr = 0
+        total_chem = 0
+        total_stk = 0
+        total_pob = 0.0
+
+        for item in summary_res.items:
+            dr = item.doctor_visits or 0
+            ch = item.chemist_visits or 0
+            st = item.stockist_visits or 0
+            pob = float(item.total_pob or 0.0)
+            total_dr += dr
+            total_chem += ch
+            total_stk += st
+            total_pob += pob
+
+            mins = item.work_duration_minutes
+            dur_str = f"{mins // 60}h {mins % 60}m" if mins is not None and mins > 0 else "-"
+
+            rows.append(
+                {
+                    "employee_name": item.employee_name,
+                    "employee_code": item.employee_code or "-",
+                    "hq_label": f"{item.hq_name} ({item.hq_code})" if item.hq_code else item.hq_name,
+                    "doctor_visits": dr,
+                    "new_doctor_visits": item.new_doctor_visits or 0,
+                    "chemist_visits": ch,
+                    "new_chemist_visits": item.new_chemist_visits or 0,
+                    "stockist_visits": st,
+                    "doctor_call_average": round(float(item.doctor_call_average or 0.0), 1),
+                    "missing_doctor": item.missing_doctor or 0,
+                    "punch_in_time": item.punch_in_time or "-",
+                    "first_call_time": item.first_call_time or "-",
+                    "last_call_time": item.last_call_time or "-",
+                    "punch_out_time": item.punch_out_time or "-",
+                    "work_duration": dur_str,
+                    "total_pob": round(pob, 2),
+                }
+            )
+
+        scope_label = (
+            summary_res.items[0].employee_name
+            if employee_id is not None and len(summary_res.items) == 1
+            else "All Filtered Field Staff"
+        )
+        title = (
+            f"Field Activity Summary - {scope_label}"
+            if employee_id is not None
+            else "Team Field Activity & Visits Summary"
+        )
+
+        meta = ReportMeta(
+            key="visits_summary",
+            report_key="visits_summary",
+            title=title,
+            group="Dashboard Activity",
+            filters={"from_date": str(from_date), "to_date": str(to_date)},
+            scope_label=scope_label,
+            generated_at=datetime.now(UTC).isoformat(),
+        )
+        summary_dict = {
+            "Date Range": f"{from_date} to {to_date}",
+            "Scope": scope_label,
+            "Employees Count": len(rows),
+            "Total Doctor Visits": total_dr,
+            "Total Chemist Visits": total_chem,
+            "Total Stockist Visits": total_stk,
+            "Total POB (INR)": round(total_pob, 2),
+        }
+
+        if export_format.lower() == "pdf":
+            return ReportPdfGenerator(meta, columns).generate(rows, summary_dict)
+        return ReportExcelGenerator(meta, columns).generate(rows, summary_dict)
 

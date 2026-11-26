@@ -23,6 +23,11 @@ router = APIRouter(prefix="/leaves", tags=["Leaves"])
     response_model=LeaveBalanceResponse,
     summary="Get current leave balances for rep",
 )
+@router.get(
+    "/balance",
+    response_model=LeaveBalanceResponse,
+    summary="Get current leave balances for rep (alias)",
+)
 def get_leave_balances(
     year: int | None = Query(default=None),
     db: Session = Depends(get_db),
