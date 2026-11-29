@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from fastapi import HTTPException, status
-from sqlalchemy import desc, or_
+from sqlalchemy import desc
 from sqlalchemy.orm import Session, joinedload
 
 from app.db.mixins import utc_now
@@ -224,92 +224,6 @@ class TourService:
 
         locks = query.order_by(desc(TourPlanLock.created_at)).all()
         return [self._to_lock_response(l) for l in locks]
-
-    # --- Standard Route Chart Methods ---
-
-    def create_route_chart(
-        self, payload: StandardRouteChartCreateRequest, user: User
-    ) -> StandardRouteChartResponse:
-        """Create a new standard route chart record."""
-        emp_id = payload.emp_id or user.id
-        chart = StandardRouteChart(
-            emp_id=emp_id,
-            territory_id=payload.territory_id,
-            name=payload.name,
-            city=payload.city,
-            allowance=payload.allowance,
-            mode=payload.mode,
-            field_type=payload.field_type,
-            status=payload.status,
-            details=payload.details,
-            created_by=user.id,
-        )
-        self.db.add(chart)
-        self.db.commit()
-        self.db.refresh(chart)
-
-        emp_name = chart.employee.full_name if chart.employee else user.full_name
-        terr_name = None
-        if chart.territory_id:
-            terr = self.db.query(Territory).filter(Territory.id == chart.territory_id).first()
-            terr_name = terr.name if terr else None
-
-        return StandardRouteChartResponse(
-            id=chart.id,
-            emp_id=chart.emp_id,
-            emp_name=emp_name,
-            territory_id=chart.territory_id,
-            territory_name=terr_name,
-            name=chart.name,
-            city=chart.city,
-            allowance=chart.allowance,
-            mode=chart.mode,
-            field_type=chart.field_type,
-            status=chart.status,
-            details=chart.details,
-            created_at=chart.created_at,
-            updated_at=chart.updated_at,
-        )
-
-    def list_route_charts(
-        self, status: str | None = None
-    ) -> list[StandardRouteChartResponse]:
-        """List standard route charts."""
-        q = (
-            self.db.query(StandardRouteChart)
-            .options(joinedload(StandardRouteChart.employee))
-            .filter(StandardRouteChart.is_deleted == False)  # noqa: E712
-        )
-        if status and status.upper() != "ALL":
-            q = q.filter(StandardRouteChart.status == status.upper())
-
-        charts = q.order_by(desc(StandardRouteChart.created_at)).all()
-        result = []
-        for c in charts:
-            emp_name = c.employee.full_name if c.employee else None
-            terr_name = None
-            if c.territory_id:
-                terr = self.db.query(Territory).filter(Territory.id == c.territory_id).first()
-                terr_name = terr.name if terr else None
-            result.append(
-                StandardRouteChartResponse(
-                    id=c.id,
-                    emp_id=c.emp_id,
-                    emp_name=emp_name,
-                    territory_id=c.territory_id,
-                    territory_name=terr_name,
-                    name=c.name,
-                    city=c.city,
-                    allowance=c.allowance,
-                    mode=c.mode,
-                    field_type=c.field_type,
-                    status=c.status,
-                    details=c.details,
-                    created_at=c.created_at,
-                    updated_at=c.updated_at,
-                )
-            )
-        return result
 
 
     def create_lock(

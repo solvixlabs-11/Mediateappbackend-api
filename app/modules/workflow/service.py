@@ -6,16 +6,14 @@ queries for Leaves, Tour Plans, and New Customer Approvals.
 
 from __future__ import annotations
 
-from datetime import datetime
 from sqlalchemy import or_
 from sqlalchemy.orm import Session, joinedload
 
-from app.core.scope import ScopeContext, UserRole, get_accessible_user_ids
 from app.modules.approvals.models import ApprovalHistory, ApprovalRequest
 from app.modules.customers.models import Chemist, Doctor, Stockist
 from app.modules.expenses.models import Expense
 from app.modules.leaves.models import LeaveRequest
-from app.modules.territories.models import Territory, UserTerritoryAssignment
+from app.modules.territories.models import UserTerritoryAssignment
 from app.modules.tours.models import StandardRouteChart, TourProgram
 from app.modules.users.models import ManagerMRAssignment, User
 from app.modules.workflow.schemas import WorkflowItemResponse, WorkflowSummaryResponse

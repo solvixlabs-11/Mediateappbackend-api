@@ -1,12 +1,10 @@
 """Tests for Wave W5 - System Configuration, Audit Trail, and Mapping Wizard."""
 
-import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
 from app.modules.audit.service import AuditService, mask_sensitive_data
 from app.modules.settings.models import AppSetting, GeofenceSetting
-from app.modules.settings.service import SettingsService
 
 
 def get_token(client: TestClient, email: str = "admin@mediatehealthcare.com", password: str = "Admin@123") -> str:

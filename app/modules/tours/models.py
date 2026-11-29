@@ -8,7 +8,7 @@ from sqlalchemy import BigInteger, Date, DateTime, ForeignKey, Integer, String, 
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base
-from app.db.mixins import StandardAuditMixin, utc_now
+from app.db.mixins import StandardAuditMixin
 from app.modules.users.models import User
 
 

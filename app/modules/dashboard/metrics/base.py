@@ -15,9 +15,6 @@ from app.modules.dashboard.schemas import (
     MetricColumnItem,
     MetricDetailResponse,
     MetricMeta,
-    MetricRecordData,
-    MetricRecordField,
-    MetricTimelineEvent,
 )
 from app.modules.users.models import User
 

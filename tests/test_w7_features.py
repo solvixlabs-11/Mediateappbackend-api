@@ -6,14 +6,12 @@ Features tested:
 3. Tour Plan Lock: cutoff enforcement, scope checks, admin override, lock & unlock lifecycle.
 """
 
-from datetime import UTC, date, datetime, timedelta
-import pytest
+from datetime import UTC, date, datetime
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
 from app.modules.dcr.models import DcrVisit, FollowUp, PlannedVisit
 from app.modules.mobile_registrations.models import MobileRegistration
-from app.modules.tours.models import TourPlanLock, TourProgram
 from app.modules.users.models import Role, User
 
 

@@ -6,7 +6,6 @@ Verifies:
 3. 16 Visits Summary metrics: card count equals total drilldown rows returned.
 """
 
-from datetime import date
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 

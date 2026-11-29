@@ -1,8 +1,23 @@
-import re
 from datetime import datetime
 from typing import Any
 
 from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
+
+from app.common.validators import (
+    require_non_blank,
+    validate_indian_mobile,
+    validate_non_negative,
+    validate_pan,
+    validate_pincode,
+)
+from app.common.validators import (
+    clean_optional_str,
+    require_non_blank,
+    validate_indian_mobile,
+    validate_non_negative,
+    validate_pan,
+    validate_pincode,
+)
 
 
 class RoleResponse(BaseModel):
@@ -157,6 +172,46 @@ class UserCreate(BaseModel):
     per_km_rate: float | None = 0.0
     minimum_km: float | None = 0.0
 
+    @field_validator("full_name", mode="before")
+    @classmethod
+    def validate_full_name(cls, v: Any) -> str:
+        return require_non_blank(str(v) if v is not None else None, "Full name")
+
+    @field_validator("phone", mode="before")
+    @classmethod
+    def validate_phone(cls, v: Any) -> str | None:
+        return validate_indian_mobile(v, field_label="Mobile number")
+
+    @field_validator("alt_phone", mode="before")
+    @classmethod
+    def validate_alt_phone(cls, v: Any) -> str | None:
+        return validate_indian_mobile(v, field_label="Alternate mobile number")
+
+    @field_validator("pincode", mode="before")
+    @classmethod
+    def check_pincode(cls, v: Any) -> str | None:
+        return validate_pincode(v)
+
+    @field_validator("pan_no", mode="before")
+    @classmethod
+    def check_pan(cls, v: Any) -> str | None:
+        return validate_pan(v)
+
+    @field_validator(
+        "delay_days",
+        "hq_allowance",
+        "ex_allowance",
+        "os_allowance",
+        "salary",
+        "mobile_exp",
+        "internet_exp",
+        "per_km_rate",
+        "minimum_km",
+    )
+    @classmethod
+    def check_non_negative_numbers(cls, v: Any) -> Any:
+        return validate_non_negative(v, "Numeric field")
+
 
 class UserUpdate(BaseModel):
     """Update user account attributes."""
@@ -206,6 +261,48 @@ class UserUpdate(BaseModel):
     per_km_rate: float | None = None
     minimum_km: float | None = None
 
+    @field_validator("full_name", mode="before")
+    @classmethod
+    def check_optional_name(cls, v: Any) -> str | None:
+        if v is None:
+            return None
+        return require_non_blank(str(v), "Full name")
+
+    @field_validator("phone", mode="before")
+    @classmethod
+    def validate_phone(cls, v: Any) -> str | None:
+        return validate_indian_mobile(v, field_label="Mobile number")
+
+    @field_validator("alt_phone", mode="before")
+    @classmethod
+    def validate_alt_phone(cls, v: Any) -> str | None:
+        return validate_indian_mobile(v, field_label="Alternate mobile number")
+
+    @field_validator("pincode", mode="before")
+    @classmethod
+    def check_pincode(cls, v: Any) -> str | None:
+        return validate_pincode(v)
+
+    @field_validator("pan_no", mode="before")
+    @classmethod
+    def check_pan(cls, v: Any) -> str | None:
+        return validate_pan(v)
+
+    @field_validator(
+        "delay_days",
+        "hq_allowance",
+        "ex_allowance",
+        "os_allowance",
+        "salary",
+        "mobile_exp",
+        "internet_exp",
+        "per_km_rate",
+        "minimum_km",
+    )
+    @classmethod
+    def check_non_negative_numbers(cls, v: Any) -> Any:
+        return validate_non_negative(v, "Numeric field")
+
 
 class UserStatusUpdate(BaseModel):
     """Activate or deactivate user account."""
@@ -241,6 +338,18 @@ class ProfileUpdateRequest(BaseModel):
     full_name: str | None = Field(default=None, min_length=2, max_length=100)
     phone: str | None = Field(default=None, max_length=20)
     profile_picture_file_id: int | None = None
+
+    @field_validator("full_name", mode="before")
+    @classmethod
+    def check_name(cls, v: Any) -> str | None:
+        if v is None:
+            return None
+        return require_non_blank(str(v), "Full name")
+
+    @field_validator("phone", mode="before")
+    @classmethod
+    def check_phone(cls, v: Any) -> str | None:
+        return validate_indian_mobile(v, field_label="Mobile number")
 
 
 class UserSummaryResponse(BaseModel):

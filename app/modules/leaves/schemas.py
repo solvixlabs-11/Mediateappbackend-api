@@ -3,8 +3,11 @@
 from __future__ import annotations
 
 import datetime as dt
+from typing import Any
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+
+from app.common.validators import require_non_blank, validate_date_order
 
 
 class LeaveBalanceResponse(BaseModel):
@@ -30,6 +33,16 @@ class LeaveApplyRequest(BaseModel):
     )
     reason: str = Field(..., min_length=3, max_length=255, description="Reason for leave")
     client_uuid: str | None = Field(default=None, max_length=64)
+
+    @field_validator("reason", mode="before")
+    @classmethod
+    def check_reason(cls, v: Any) -> str:
+        return require_non_blank(str(v) if v is not None else None, "Reason")
+
+    @model_validator(mode="after")
+    def check_dates(self) -> "LeaveApplyRequest":
+        validate_date_order(self.start_date, self.end_date)
+        return self
 
 
 class LeaveResponse(BaseModel):

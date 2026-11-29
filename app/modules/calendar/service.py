@@ -4,10 +4,9 @@ from __future__ import annotations
 
 import calendar
 from datetime import date, datetime
-from decimal import Decimal
 
 from fastapi import HTTPException, status
-from sqlalchemy import cast, Date, func, or_, select
+from sqlalchemy import cast, Date, or_
 from sqlalchemy.orm import Session
 
 from app.modules.calendar.schemas import (
@@ -19,7 +18,6 @@ from app.modules.calendar.schemas import (
 from app.modules.customers.models import Chemist, Doctor, Stockist
 from app.modules.dcr.models import DcrVisit
 from app.modules.leaves.models import LeaveRequest
-from app.modules.masters.models import MasterItem
 from app.modules.meetings.models import Meeting
 from app.modules.orders.models import Order
 from app.modules.tours.models import TourProgram

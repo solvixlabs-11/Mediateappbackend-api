@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import math
-from typing import Any
 
 from sqlalchemy import desc, func, or_
 from sqlalchemy.orm import Session, joinedload

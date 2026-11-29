@@ -11,7 +11,6 @@ from app.modules.meetings.schemas import (
     MeetingCreateRequest,
     MeetingResponse,
     MeetingSummaryResponse,
-    MeetingUpdateRequest,
 )
 from app.modules.meetings.service import MeetingService
 from app.modules.users.models import User

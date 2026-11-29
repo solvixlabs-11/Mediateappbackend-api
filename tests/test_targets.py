@@ -1,13 +1,9 @@
 
 """Tests for Sales Targets API (CRUD and Scoping)."""
 
-from datetime import datetime, timedelta
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
-from app.modules.attendance.models import Attendance
-from app.modules.customers.models import Doctor
-from app.modules.dcr.models import DcrProductDetail, DcrVisit, PlannedVisit
 from app.modules.territories.models import Territory, UserTerritoryAssignment
 from app.modules.users.models import ManagerMRAssignment, User
 

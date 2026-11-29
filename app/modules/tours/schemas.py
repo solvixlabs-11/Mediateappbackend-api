@@ -3,8 +3,11 @@
 from __future__ import annotations
 
 import datetime as dt
+from typing import Any
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+
+from app.common.validators import require_non_blank, validate_date_order
 
 
 class TourProgramCreateRequest(BaseModel):
@@ -20,6 +23,16 @@ class TourProgramCreateRequest(BaseModel):
     admin_override_reason: str | None = Field(
         default=None, description="Admin justification to override an active cutoff lock"
     )
+
+    @field_validator("title", mode="before")
+    @classmethod
+    def check_title(cls, v: Any) -> str:
+        return require_non_blank(str(v) if v is not None else None, "Tour title")
+
+    @model_validator(mode="after")
+    def check_dates(self) -> "TourProgramCreateRequest":
+        validate_date_order(self.start_date, self.end_date)
+        return self
 
 
 class TourProgramResponse(BaseModel):
@@ -117,41 +130,6 @@ class TourPlanLockResponse(BaseModel):
     unlocked_by_id: int | None = None
     unlocked_by_name: str | None = None
     unlocked_at: dt.datetime | None = None
-    created_at: dt.datetime
-    updated_at: dt.datetime
-
-
-class StandardRouteChartCreateRequest(BaseModel):
-    """Payload to create a Standard Route Chart (Draft or Applied)."""
-
-    emp_id: int | None = None
-    territory_id: int | None = None
-    name: str = Field(..., max_length=150, description="Route name")
-    city: str | None = None
-    allowance: str = Field(default="HEAD QUARTERS", description="HEAD QUARTERS, EX-STATION, OUT-STATION")
-    mode: str = Field(default="Bike", description="Bike, Car, Bus, Train, Flight")
-    field_type: str = Field(default="Field Work", description="Field Work, Meeting, Transit, Holiday, Sunday")
-    status: str = Field(default="DRAFT", description="DRAFT, APPLIED")
-    details: str | None = None
-
-
-class StandardRouteChartResponse(BaseModel):
-    """Standard Route Chart details response."""
-
-    model_config = ConfigDict(from_attributes=True)
-
-    id: int
-    emp_id: int | None = None
-    emp_name: str | None = None
-    territory_id: int | None = None
-    territory_name: str | None = None
-    name: str
-    city: str | None = None
-    allowance: str
-    mode: str
-    field_type: str
-    status: str
-    details: str | None = None
     created_at: dt.datetime
     updated_at: dt.datetime
 

@@ -5,6 +5,13 @@ from typing import Any
 
 from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator, model_validator
 
+from app.common.validators import (
+    require_non_blank,
+    validate_indian_mobile,
+    validate_landline_or_phone,
+    validate_pincode,
+)
+
 
 class HospitalSummary(BaseModel):
     """Summary of hospital mapping for doctor."""
@@ -93,6 +100,21 @@ class DoctorCreate(BaseModel):
             return None
         return v
 
+    @field_validator("full_name", mode="before")
+    @classmethod
+    def check_full_name(cls, v: Any) -> str:
+        return require_non_blank(str(v) if v is not None else None, "Full name")
+
+    @field_validator("phone", mode="before")
+    @classmethod
+    def check_phone(cls, v: Any) -> str | None:
+        return validate_indian_mobile(v, field_label="Doctor mobile number")
+
+    @field_validator("pincode", mode="before")
+    @classmethod
+    def check_pincode(cls, v: Any) -> str | None:
+        return validate_pincode(v)
+
 
 class DoctorUpdate(BaseModel):
     """Payload to update a Doctor."""
@@ -139,6 +161,23 @@ class DoctorUpdate(BaseModel):
         if v == "" or v is None:
             return None
         return v
+
+    @field_validator("full_name", mode="before")
+    @classmethod
+    def check_full_name(cls, v: Any) -> str | None:
+        if v is None:
+            return None
+        return require_non_blank(str(v), "Full name")
+
+    @field_validator("phone", mode="before")
+    @classmethod
+    def check_phone(cls, v: Any) -> str | None:
+        return validate_indian_mobile(v, field_label="Doctor mobile number")
+
+    @field_validator("pincode", mode="before")
+    @classmethod
+    def check_pincode(cls, v: Any) -> str | None:
+        return validate_pincode(v)
 
 
 # Hospitals
@@ -190,6 +229,21 @@ class HospitalCreate(BaseModel):
             return None
         return v
 
+    @field_validator("name", mode="before")
+    @classmethod
+    def check_name(cls, v: Any) -> str:
+        return require_non_blank(str(v) if v is not None else None, "Hospital name")
+
+    @field_validator("phone", mode="before")
+    @classmethod
+    def check_phone(cls, v: Any) -> str | None:
+        return validate_landline_or_phone(v, field_label="Hospital contact number")
+
+    @field_validator("pincode", mode="before")
+    @classmethod
+    def check_pincode(cls, v: Any) -> str | None:
+        return validate_pincode(v)
+
 
 class HospitalUpdate(BaseModel):
     """Payload to update a Hospital."""
@@ -214,6 +268,23 @@ class HospitalUpdate(BaseModel):
         if v == "" or v is None:
             return None
         return v
+
+    @field_validator("name", mode="before")
+    @classmethod
+    def check_name(cls, v: Any) -> str | None:
+        if v is None:
+            return None
+        return require_non_blank(str(v), "Hospital name")
+
+    @field_validator("phone", mode="before")
+    @classmethod
+    def check_phone(cls, v: Any) -> str | None:
+        return validate_landline_or_phone(v, field_label="Hospital contact number")
+
+    @field_validator("pincode", mode="before")
+    @classmethod
+    def check_pincode(cls, v: Any) -> str | None:
+        return validate_pincode(v)
 
 
 class HospitalDoctorMapRequest(BaseModel):
@@ -299,6 +370,21 @@ class ChemistCreate(BaseModel):
             return None
         return v
 
+    @field_validator("shop_name", mode="before")
+    @classmethod
+    def check_shop_name(cls, v: Any) -> str:
+        return require_non_blank(str(v) if v is not None else None, "Chemist shop name")
+
+    @field_validator("phone", mode="before")
+    @classmethod
+    def check_phone(cls, v: Any) -> str | None:
+        return validate_indian_mobile(v, field_label="Chemist mobile number")
+
+    @field_validator("pincode", mode="before")
+    @classmethod
+    def check_pincode(cls, v: Any) -> str | None:
+        return validate_pincode(v)
+
 
 class ChemistUpdate(BaseModel):
     """Payload to update a Chemist."""
@@ -346,6 +432,23 @@ class ChemistUpdate(BaseModel):
         if v == "" or v is None:
             return None
         return v
+
+    @field_validator("shop_name", mode="before")
+    @classmethod
+    def check_shop_name(cls, v: Any) -> str | None:
+        if v is None:
+            return None
+        return require_non_blank(str(v), "Chemist shop name")
+
+    @field_validator("phone", mode="before")
+    @classmethod
+    def check_phone(cls, v: Any) -> str | None:
+        return validate_indian_mobile(v, field_label="Chemist mobile number")
+
+    @field_validator("pincode", mode="before")
+    @classmethod
+    def check_pincode(cls, v: Any) -> str | None:
+        return validate_pincode(v)
 
 
 # Stockists
@@ -423,6 +526,21 @@ class StockistCreate(BaseModel):
             return None
         return v
 
+    @field_validator("agency_name", mode="before")
+    @classmethod
+    def check_agency_name(cls, v: Any) -> str:
+        return require_non_blank(str(v) if v is not None else None, "Stockist agency name")
+
+    @field_validator("phone", mode="before")
+    @classmethod
+    def check_phone(cls, v: Any) -> str | None:
+        return validate_indian_mobile(v, field_label="Stockist mobile number")
+
+    @field_validator("pincode", mode="before")
+    @classmethod
+    def check_pincode(cls, v: Any) -> str | None:
+        return validate_pincode(v)
+
 
 class StockistUpdate(BaseModel):
     """Payload to update a Stockist."""
@@ -464,6 +582,30 @@ class StockistUpdate(BaseModel):
                 if combined:
                     data["address"] = combined
         return data
+
+    @field_validator("email", mode="before")
+    @classmethod
+    def empty_email_to_none(cls, v: Any) -> Any:
+        if v == "" or v is None:
+            return None
+        return v
+
+    @field_validator("agency_name", mode="before")
+    @classmethod
+    def check_agency_name(cls, v: Any) -> str | None:
+        if v is None:
+            return None
+        return require_non_blank(str(v), "Stockist agency name")
+
+    @field_validator("phone", mode="before")
+    @classmethod
+    def check_phone(cls, v: Any) -> str | None:
+        return validate_indian_mobile(v, field_label="Stockist mobile number")
+
+    @field_validator("pincode", mode="before")
+    @classmethod
+    def check_pincode(cls, v: Any) -> str | None:
+        return validate_pincode(v)
 
 
 # Nearby Customers

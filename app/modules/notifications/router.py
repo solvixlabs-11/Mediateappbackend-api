@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.orm import Session
 
 from app.core.dependencies import get_current_user
@@ -145,6 +145,12 @@ def broadcast_notification(
     current_user: User = Depends(get_current_user),
 ) -> dict[str, str | int]:
     """Broadcast an alert to field staff."""
+    role_code = (current_user.role.code if current_user.role else "MR").upper()
+    if role_code not in ("ADMIN", "ERP ADMIN", "MANAGER"):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Broadcasting notifications is restricted to Manager and Admin roles.",
+        )
     service = NotificationService(db)
     return service.broadcast_notification(
         title=payload.title,

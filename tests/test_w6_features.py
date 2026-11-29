@@ -1,6 +1,5 @@
 """Tests for Wave W6 Features: Provisional Masters, Company Profile, Meetings, and Calendar."""
 
-import pytest
 from fastapi.testclient import TestClient
 
 

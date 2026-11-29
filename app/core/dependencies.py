@@ -69,8 +69,8 @@ def require_permission(permission_code: str) -> Callable[[User], User]:
     """Dependency factory checking that the current user's role has permission_code."""
 
     def _dependency(current_user: User = Depends(get_current_user)) -> User:
-        # ADMIN role has superuser override on all permissions
-        if current_user.role and current_user.role.code == "ADMIN":
+        # ADMIN and ERP ADMIN roles have superuser override on all permissions
+        if current_user.role and current_user.role.code in ("ADMIN", "ERP ADMIN"):
             return current_user
 
         user_permissions = (

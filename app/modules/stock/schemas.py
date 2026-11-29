@@ -1,7 +1,11 @@
 """Pydantic schemas for Sample Inventory & Stock Management."""
 
 from datetime import date, datetime
-from pydantic import BaseModel, ConfigDict, Field
+from typing import Any
+
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+
+from app.common.validators import require_non_blank, validate_date_order
 
 
 # ==================== SAMPLE INWARD SCHEMAS ====================
@@ -20,6 +24,26 @@ class SampleInwardCreate(BaseModel):
     unit_cost: float = Field(0.0, ge=0.0, description="Unit cost per sample")
     supplier_name: str | None = Field(None, description="Supplier / Manufacturing unit name")
     remarks: str | None = Field(None, description="Inspection or warehouse remarks")
+
+    @field_validator("challan_number", mode="before")
+    @classmethod
+    def check_challan(cls, v: Any) -> str:
+        return require_non_blank(str(v) if v is not None else None, "Challan number")
+
+    @field_validator("batch_number", mode="before")
+    @classmethod
+    def check_batch(cls, v: Any) -> str:
+        return require_non_blank(str(v) if v is not None else None, "Batch number")
+
+    @model_validator(mode="after")
+    def check_mfg_before_expiry(self) -> "SampleInwardCreate":
+        validate_date_order(
+            self.mfg_date,
+            self.expiry_date,
+            start_label="mfg_date",
+            end_label="expiry_date",
+        )
+        return self
 
 
 class SampleInwardResponse(BaseModel):

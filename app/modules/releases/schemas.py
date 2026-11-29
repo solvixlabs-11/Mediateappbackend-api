@@ -2,7 +2,11 @@
 
 import json
 from datetime import date, datetime
+from typing import Any
+
 from pydantic import BaseModel, ConfigDict, Field, field_validator
+
+from app.common.validators import require_non_blank, validate_optional_url
 
 
 class AppReleaseBase(BaseModel):
@@ -15,6 +19,16 @@ class AppReleaseBase(BaseModel):
     target_audience: str = Field("ALL", description="Target audience: ALL, ADMIN, MR, MANAGER")
     is_published: bool = Field(True, description="Publish status")
     apk_download_url: str | None = Field(None, max_length=500, description="Optional APK download link")
+
+    @field_validator("version", "title", "summary", mode="before")
+    @classmethod
+    def check_non_blank(cls, v: Any) -> str:
+        return require_non_blank(str(v) if v is not None else None, "Release field")
+
+    @field_validator("apk_download_url", mode="before")
+    @classmethod
+    def check_apk_url(cls, v: Any) -> str | None:
+        return validate_optional_url(v, field_label="APK download URL")
 
 
 class AppReleaseCreate(AppReleaseBase):

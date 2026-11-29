@@ -2,14 +2,8 @@
 
 from __future__ import annotations
 
-import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy.orm import Session
 
-from app.modules.customers.models import Chemist, Doctor, Stockist
-from app.modules.leaves.models import LeaveRequest
-from app.modules.tours.models import TourProgram
-from app.modules.users.models import User
 
 
 def get_token(client: TestClient, email: str = "admin@mediatehealthcare.com") -> str:

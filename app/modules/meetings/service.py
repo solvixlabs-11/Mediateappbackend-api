@@ -2,10 +2,9 @@
 
 from __future__ import annotations
 
-from datetime import datetime
 
 from fastapi import HTTPException, status
-from sqlalchemy import func, or_, select
+from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from app.modules.audit.service import AuditService
@@ -14,7 +13,6 @@ from app.modules.meetings.schemas import (
     MeetingCreateRequest,
     MeetingResponse,
     MeetingSummaryResponse,
-    MeetingUpdateRequest,
 )
 from app.modules.users.models import User
 

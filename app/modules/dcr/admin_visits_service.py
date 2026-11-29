@@ -7,10 +7,9 @@ from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from fastapi import HTTPException, status
-from sqlalchemy import desc, func
+from sqlalchemy import desc
 from sqlalchemy.orm import Session, joinedload
 
-from app.db.mixins import utc_now
 from app.modules.audit.service import AuditService
 from app.modules.dcr.admin_visits_schemas import (
     DeleteVisitsExecuteRequest,

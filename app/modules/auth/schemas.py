@@ -1,6 +1,10 @@
 """Pydantic schemas for Authentication and Session requests/responses."""
 
-from pydantic import BaseModel, ConfigDict, EmailStr, Field
+from typing import Any
+
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
+
+from app.common.validators import require_non_blank, validate_indian_mobile
 
 
 class LoginRequest(BaseModel):
@@ -61,6 +65,16 @@ class RegisterRequest(BaseModel):
     full_name: str = Field(..., min_length=2, max_length=100)
     phone: str | None = None
     role_code: str = Field(default="MR", description="Requested role: MR, MANAGER, or ADMIN")
+
+    @field_validator("full_name", mode="before")
+    @classmethod
+    def check_full_name(cls, v: Any) -> str:
+        return require_non_blank(str(v) if v is not None else None, "Full name")
+
+    @field_validator("phone", mode="before")
+    @classmethod
+    def check_phone(cls, v: Any) -> str | None:
+        return validate_indian_mobile(v, field_label="Mobile number")
 
 
 class MessageResponse(BaseModel):

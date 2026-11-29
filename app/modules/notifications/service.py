@@ -128,7 +128,6 @@ class NotificationService:
         sender_id: int | None = None,
     ) -> dict[str, Any]:
         """Broadcast an alert notification to all active field representatives or a specific role."""
-        from typing import Any
         from app.modules.users.models import Role, User
         q = self.db.query(User).filter(User.is_active == True)  # noqa: E712
         if role and role != "ALL":

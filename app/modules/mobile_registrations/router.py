@@ -2,10 +2,10 @@
 
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends, Query, status
+from fastapi import APIRouter, Depends, Query
 from sqlalchemy.orm import Session
 
-from app.core.dependencies import get_current_user, get_db, require_permission
+from app.core.dependencies import get_db, require_permission
 from app.modules.mobile_registrations.schemas import (
     MobileRegistrationBulkActionRequest,
     MobileRegistrationBulkActionResponse,

@@ -257,16 +257,48 @@ class NavigationService:
 
     @staticmethod
     def get_mobile_drawer_items(current_user: User) -> list[MobileDrawerItem]:
-        """Fetch mobile drawer menu items dynamically."""
+        """Fetch mobile drawer menu items dynamically scoped to user role."""
+        role_code = (current_user.role.code if current_user.role else "MR").upper()
+
+        if role_code in ("ADMIN", "ERP ADMIN"):
+            return [
+                MobileDrawerItem(key="admin_dashboard", label="Admin Live Overview", icon="pulse-outline", route="AdminHome"),
+                MobileDrawerItem(key="users_mgmt", label="Users & Team", icon="people-outline", route="Users"),
+                MobileDrawerItem(key="masters", label="Admin Masters", icon="layers-outline", route="Masters"),
+                MobileDrawerItem(key="approvals", label="Approvals Inbox", icon="checkmark-done-outline", route="Approvals"),
+                MobileDrawerItem(key="live_tracking", label="Live Field Tracker", icon="navigate-outline", route="LiveTracking"),
+                MobileDrawerItem(key="reports", label="All Reports", icon="bar-chart-outline", route="ReportsCatalog"),
+                MobileDrawerItem(key="change_territory", label="Change Territory", icon="location-outline", route="ChangeTerritory"),
+                MobileDrawerItem(key="my_visits", label="My Visits", icon="calendar-outline", route="MyVisits"),
+                MobileDrawerItem(key="reimbursement", label="Reimbursement", icon="cash-outline", route="ExpenseList"),
+                MobileDrawerItem(key="settings", label="Settings", icon="settings-outline", route="Settings"),
+                MobileDrawerItem(key="whats_new", label="What's New", icon="information-circle-outline", route="WhatsNew"),
+            ]
+
+        if role_code == "MANAGER":
+            return [
+                MobileDrawerItem(key="my_team", label="My Team", icon="people-outline", route="Team"),
+                MobileDrawerItem(key="approvals", label="Approvals Inbox", icon="checkmark-done-outline", route="Approvals"),
+                MobileDrawerItem(key="live_tracking", label="Team Live Tracker", icon="navigate-outline", route="LiveTracking"),
+                MobileDrawerItem(key="change_territory", label="Change Territory", icon="location-outline", route="ChangeTerritory"),
+                MobileDrawerItem(key="my_visits", label="My Visits", icon="calendar-outline", route="MyVisits"),
+                MobileDrawerItem(key="reports", label="Team Reports", icon="bar-chart-outline", route="ReportsCatalog"),
+                MobileDrawerItem(key="reimbursement", label="Reimbursement", icon="cash-outline", route="ExpenseList"),
+                MobileDrawerItem(key="near_by_me", label="Near By Me", icon="compass-outline", route="NearByMe"),
+                MobileDrawerItem(key="employee_route", label="Employee Route", icon="map-outline", route="EmployeeRoute"),
+                MobileDrawerItem(key="settings", label="Settings", icon="settings-outline", route="Settings"),
+                MobileDrawerItem(key="whats_new", label="What's New", icon="information-circle-outline", route="WhatsNew"),
+            ]
+
+        # Default: MR (Field Representative)
         return [
             MobileDrawerItem(key="change_territory", label="Change Territory", icon="location-outline", route="ChangeTerritory"),
             MobileDrawerItem(key="my_visits", label="My Visits", icon="calendar-outline", route="MyVisits"),
-            MobileDrawerItem(key="reports", label="Reports", icon="bar-chart-outline", route="ReportsCatalog"),
+            MobileDrawerItem(key="my_requests", label="My Requests", icon="list-outline", route="Approvals"),
+            MobileDrawerItem(key="reports", label="My Reports", icon="bar-chart-outline", route="ReportsCatalog"),
             MobileDrawerItem(key="sample_receive", label="Sample Receive", icon="cube-outline", route="SampleReceive"),
             MobileDrawerItem(key="reimbursement", label="Reimbursement", icon="cash-outline", route="ExpenseList"),
-            MobileDrawerItem(key="dr_monthly_business", label="Dr. Monthly Business", icon="trending-up-outline", route="MonthlyBusiness"),
             MobileDrawerItem(key="near_by_me", label="Near By Me", icon="navigate-outline", route="NearByMe"),
-            MobileDrawerItem(key="employee_route", label="Employee Route", icon="map-outline", route="EmployeeRoute"),
             MobileDrawerItem(key="settings", label="Settings", icon="settings-outline", route="Settings"),
             MobileDrawerItem(key="whats_new", label="What's New", icon="information-circle-outline", route="WhatsNew"),
         ]
