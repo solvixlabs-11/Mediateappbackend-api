@@ -190,7 +190,7 @@ INITIAL_CREDIT_TERMS = [
 
 INITIAL_EXPENSE_TYPES = [
     ("DAILY_ALLOWANCE", "Daily Allowance (DA)", "Daily standard meal/allowance in territory", 1),
-    ("TRAVEL_FARE", "Travel Fare (TA)", "Bus, rail, or taxi transit fare reimbursement", 2),
+    ("TRAVEL_FARE", "Travel Fare (TA)", "Bus, rail, or taxi transit fare allowance", 2),
     ("LODGING", "Hotel / Lodging", "Outstation hotel accommodation bill", 3),
     ("MISCELLANEOUS", "Miscellaneous", "Printing, courier, and stationery charges", 4),
 ]

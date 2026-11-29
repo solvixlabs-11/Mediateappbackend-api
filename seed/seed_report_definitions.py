@@ -1,7 +1,6 @@
-"""Seeder for Report Definitions (Catalog v3 - 48 reports)."""
+"""Seeder for Report Definitions (Catalog v3 - 34 active reports)."""
 
 from sqlalchemy.orm import Session
-from app.db.base import Base
 from app.modules.reports.models import ReportDefinition
 from seed.base import SeedResult, load_json
 
@@ -14,6 +13,13 @@ def run(session: Session, dev: bool = False) -> SeedResult:
     ReportDefinition.__table__.create(bind, checkfirst=True)
 
     items = load_json("report_definitions.json")
+    active_keys = {d["key"] for d in items}
+    if active_keys:
+        (
+            session.query(ReportDefinition)
+            .filter(~ReportDefinition.key.in_(active_keys))
+            .delete(synchronize_session=False)
+        )
 
     for d in items:
         key = d["key"]

@@ -5,8 +5,14 @@ from app.modules.settings.models import AppSetting
 from seed.base import SeedResult, load_json
 
 
+OBSOLETE_SETTING_KEYS = ("expense.limit_enforcement",)
+
+
 def run(session: Session, dev: bool = False) -> SeedResult:
     result = SeedResult(name="system_settings")
+    session.query(AppSetting).filter(AppSetting.key.in_(OBSOLETE_SETTING_KEYS)).delete(
+        synchronize_session=False
+    )
     data = load_json("system_settings.json")
     for row in data:
         key = row["key"]

@@ -8,7 +8,7 @@
   {
     "code": "TRAVEL_FARE",
     "name": "Travel / Fare (TA)",
-    "description": "Bus, train, auto or fuel distance reimbursement",
+    "description": "Bus, train, auto or fuel distance expense",
     "sort_order": 2
   },
   {

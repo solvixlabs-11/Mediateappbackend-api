@@ -68,9 +68,7 @@ INITIAL_PERMISSIONS = [
     {"code": "leaves:read", "module": "leaves", "description": "View leave requests"},
     {"code": "leaves:write", "module": "leaves", "description": "Submit leave requests"},
     {"code": "leaves:approve", "module": "leaves", "description": "Approve or reject leaves"},
-    # Orders & Tasks & Reports
-    {"code": "orders:read", "module": "orders", "description": "View orders"},
-    {"code": "orders:write", "module": "orders", "description": "Create orders"},
+    # Tasks & Reports
     {"code": "tasks:read", "module": "tasks", "description": "View tasks"},
     {"code": "tasks:write", "module": "tasks", "description": "Create and update tasks"},
     {"code": "reports:read", "module": "reports", "description": "View analytics and reports"},
@@ -158,7 +156,6 @@ def seed_database(db: Session) -> None:
         "expenses:approve",
         "leaves:read",
         "leaves:approve",
-        "orders:read",
         "tasks:read",
         "tasks:write",
         "reports:read",
@@ -188,8 +185,6 @@ def seed_database(db: Session) -> None:
         "expenses:write",
         "leaves:read",
         "leaves:write",
-        "orders:read",
-        "orders:write",
         "tasks:read",
     ]
     mr_role = role_map["MR"]

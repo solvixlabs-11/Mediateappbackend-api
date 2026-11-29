@@ -23,7 +23,6 @@ from app.db.session import SessionLocal
 from app.modules.users.models import User
 from app.modules.customers.models import Doctor, Chemist, Stockist
 from app.modules.territories.models import Territory
-from app.modules.products.models import Product
 from app.modules.expenses.models import Expense
 from app.modules.leaves.models import LeaveRequest
 from app.modules.tours.models import TourProgram
@@ -63,7 +62,6 @@ def run_smoke_matrix() -> int:
         "chemist_id": db.query(Chemist.id).first()[0] if db.query(Chemist.id).first() else 1,
         "stockist_id": db.query(Stockist.id).first()[0] if db.query(Stockist.id).first() else 1,
         "territory_id": db.query(Territory.id).first()[0] if db.query(Territory.id).first() else 1,
-        "product_id": db.query(Product.id).first()[0] if db.query(Product.id).first() else 1,
         "expense_id": db.query(Expense.id).first()[0] if db.query(Expense.id).first() else 1,
         "leave_id": db.query(LeaveRequest.id).first()[0] if db.query(LeaveRequest.id).first() else 1,
         "tour_id": db.query(TourProgram.id).first()[0] if db.query(TourProgram.id).first() else 1,
@@ -85,7 +83,6 @@ def run_smoke_matrix() -> int:
         "/api/v1/expenses/limits",
         "/api/v1/audit",
         "/api/v1/mappings",
-        "/api/v1/mobile-registrations",
         "/api/v1/tour-plan-locks",
         "/api/v1/admin",
     ]

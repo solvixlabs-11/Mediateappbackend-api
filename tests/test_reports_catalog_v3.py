@@ -12,7 +12,7 @@ def client():
 
 
 def test_reports_catalog_v3(client):
-    """Catalog endpoint returns 48 reports with groups and pagination."""
+    """Catalog endpoint returns 34 active reports with groups and pagination."""
     # Login as admin to get token
     login_res = client.post(
         "/api/v1/auth/login",
@@ -34,7 +34,7 @@ def test_reports_catalog_v3(client):
     res = client.get("/api/v1/reports", headers=headers)
     assert res.status_code == 200
     data = res.json()
-    assert data["total"] == 48
+    assert data["total"] == 34
     assert len(data["groups"]) > 0
 
     # 2. Options

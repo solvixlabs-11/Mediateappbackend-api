@@ -5,8 +5,26 @@ from app.modules.users.models import Permission, Role, RolePermission
 from seed.base import SeedResult, load_json
 
 
+OBSOLETE_PERMISSION_CODES = (
+    "expense_limits:read",
+    "expense_limits:write",
+    "orders:read",
+    "orders:write",
+)
+
+
 def run(session: Session, dev: bool = False) -> SeedResult:
     result = SeedResult(name="permissions")
+    obsolete_perms = session.query(Permission).filter(Permission.code.in_(OBSOLETE_PERMISSION_CODES)).all()
+    if obsolete_perms:
+        obsolete_ids = [p.id for p in obsolete_perms]
+        session.query(RolePermission).filter(RolePermission.permission_id.in_(obsolete_ids)).delete(
+            synchronize_session=False
+        )
+        session.query(Permission).filter(Permission.id.in_(obsolete_ids)).delete(
+            synchronize_session=False
+        )
+        session.flush()
     data = load_json("permissions.json")
     for row in data:
         code = row["code"]

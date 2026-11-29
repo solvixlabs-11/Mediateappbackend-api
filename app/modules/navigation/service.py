@@ -25,7 +25,7 @@ GROUP_METADATA: list[dict[str, Any]] = [
         "key": "masters",
         "label": "Masters",
         "iconName": "DatabaseOutlined",
-        "subgroups": ["Company", "Customers", "Direct", "Products"],
+        "subgroups": ["Company", "Customers", "Direct"],
     },
     {
         "key": "parameters",
@@ -54,7 +54,6 @@ GROUP_METADATA: list[dict[str, Any]] = [
             "Leaves",
             "Manage Routes",
             "Direct",
-            "Reimbursement",
             "Visit Approvals",
         ],
     },
@@ -128,7 +127,7 @@ class NavigationService:
                         it for it in group_candidates
                         if it.subgroup == sub_name
                     ]
-                    if sub_items or is_admin:
+                    if sub_items:
                         subgroups_list.append(
                             NavigationSubgroup(name=sub_name, items=sub_items)
                         )
@@ -231,7 +230,7 @@ class NavigationService:
                     id="masters",
                     title="Master Data",
                     subtitle="Divisions, Specializations & Classes",
-                    description="Configure company divisions, doctor categories, product catalogs, and state/city masters.",
+                    description="Configure company divisions, doctor categories, and state/city masters.",
                     path="/parameters/state",
                     icon="DatabaseOutlined",
                     color="#006A4E",
@@ -270,7 +269,7 @@ class NavigationService:
                 MobileDrawerItem(key="reports", label="All Reports", icon="bar-chart-outline", route="ReportsCatalog"),
                 MobileDrawerItem(key="change_territory", label="Change Territory", icon="location-outline", route="ChangeTerritory"),
                 MobileDrawerItem(key="my_visits", label="My Visits", icon="calendar-outline", route="MyVisits"),
-                MobileDrawerItem(key="reimbursement", label="Reimbursement", icon="cash-outline", route="ExpenseList"),
+                MobileDrawerItem(key="expenses", label="Expenses", icon="cash-outline", route="ExpenseList"),
                 MobileDrawerItem(key="settings", label="Settings", icon="settings-outline", route="Settings"),
                 MobileDrawerItem(key="whats_new", label="What's New", icon="information-circle-outline", route="WhatsNew"),
             ]
@@ -283,7 +282,7 @@ class NavigationService:
                 MobileDrawerItem(key="change_territory", label="Change Territory", icon="location-outline", route="ChangeTerritory"),
                 MobileDrawerItem(key="my_visits", label="My Visits", icon="calendar-outline", route="MyVisits"),
                 MobileDrawerItem(key="reports", label="Team Reports", icon="bar-chart-outline", route="ReportsCatalog"),
-                MobileDrawerItem(key="reimbursement", label="Reimbursement", icon="cash-outline", route="ExpenseList"),
+                MobileDrawerItem(key="expenses", label="Expenses", icon="cash-outline", route="ExpenseList"),
                 MobileDrawerItem(key="near_by_me", label="Near By Me", icon="compass-outline", route="NearByMe"),
                 MobileDrawerItem(key="employee_route", label="Employee Route", icon="map-outline", route="EmployeeRoute"),
                 MobileDrawerItem(key="settings", label="Settings", icon="settings-outline", route="Settings"),
@@ -296,8 +295,7 @@ class NavigationService:
             MobileDrawerItem(key="my_visits", label="My Visits", icon="calendar-outline", route="MyVisits"),
             MobileDrawerItem(key="my_requests", label="My Requests", icon="list-outline", route="Approvals"),
             MobileDrawerItem(key="reports", label="My Reports", icon="bar-chart-outline", route="ReportsCatalog"),
-            MobileDrawerItem(key="sample_receive", label="Sample Receive", icon="cube-outline", route="SampleReceive"),
-            MobileDrawerItem(key="reimbursement", label="Reimbursement", icon="cash-outline", route="ExpenseList"),
+            MobileDrawerItem(key="expenses", label="Expenses", icon="cash-outline", route="ExpenseList"),
             MobileDrawerItem(key="near_by_me", label="Near By Me", icon="navigate-outline", route="NearByMe"),
             MobileDrawerItem(key="settings", label="Settings", icon="settings-outline", route="Settings"),
             MobileDrawerItem(key="whats_new", label="What's New", icon="information-circle-outline", route="WhatsNew"),

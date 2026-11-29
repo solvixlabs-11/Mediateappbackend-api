@@ -195,8 +195,7 @@ class TestEndpointMobileAndFormValidation:
         )
         assert ok_res.status_code == 200, ok_res.text
 
-    def test_leave_and_financial_year_date_order(self, client: TestClient) -> None:
-        admin_token = _get_admin_token(client)
+    def test_leave_date_order(self, client: TestClient) -> None:
         mr_token = _get_mr_token(client)
 
         leave_res = client.post(
@@ -211,15 +210,3 @@ class TestEndpointMobileAndFormValidation:
             },
         )
         assert leave_res.status_code == 422
-
-        fy_res = client.post(
-            "/api/v1/financial-years",
-            headers={"Authorization": f"Bearer {admin_token}"},
-            json={
-                "name": "FY Invalid",
-                "code": "2027-2026",
-                "start_date": "2027-04-01",
-                "end_date": "2026-03-31",
-            },
-        )
-        assert fy_res.status_code == 422

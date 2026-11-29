@@ -1,11 +1,8 @@
-"""Seed provisional values for the 5 unverified masters (Wave W6).
+"""Seed provisional values for the unverified masters (Wave W6).
 
-The 5 masters:
 1. ATTACHMENT_TYPE: Customer KYC & verification document types
 2. DOCTOR_TYPE: Doctor operational classification (Consultant, RMO, GP, Super Specialist)
-3. SUPPLIER: Distributors / Vendors supplying pharmaceutical products
-4. HOSPITAL_CATEGORY: Tertiary, Super-Specialty, Nursing Home, Community
-5. PRODUCT_GALLERY: Digital detailing visual aids, clinical trial slides, pack shots
+3. SUPPLIER: Distributors / Vendors supplying promotional items
 """
 
 import logging
@@ -32,17 +29,6 @@ PROVISIONAL_MASTERS = [
     ("SUPPLIER", "SUP_CIPLA", "Cipla Distribution Hub", "Bulk finished goods supplier", 1),
     ("SUPPLIER", "SUP_SUN", "Sun Pharma C&F", "Regional consignment & forwarding agent", 2),
     ("SUPPLIER", "SUP_TORRENT", "Torrent Logistics", "Primary distributor", 3),
-
-    # 4. HOSPITAL_CATEGORY
-    ("HOSPITAL_CATEGORY", "GOVT_TERTIARY", "Government Tertiary Hospital", "State medical college & hospital", 1),
-    ("HOSPITAL_CATEGORY", "PVT_SUPER", "Private Super-Specialty", "Multi-specialty corporate hospital", 2),
-    ("HOSPITAL_CATEGORY", "NURSING_HOME", "Nursing Home / Day Care", "Local surgical nursing home", 3),
-    ("HOSPITAL_CATEGORY", "COMMUNITY_CLINIC", "Community Health Center", "Primary healthcare center", 4),
-
-    # 5. PRODUCT_GALLERY
-    ("PRODUCT_GALLERY", "SLIDE_MEDICAR_01", "Medicar-500 Mechanism of Action", "Visual detailing slide on active therapeutic action", 1),
-    ("PRODUCT_GALLERY", "SLIDE_CLINICAL_02", "Clinical Trial Phase III Efficacy", "Double-blind comparative efficacy study slide", 2),
-    ("PRODUCT_GALLERY", "PACK_SHOT_3D", "Medicar Pack Shot & Blister 3D", "Packaging visuals and dosage guidelines", 3),
 ]
 
 

@@ -4,7 +4,6 @@ from datetime import date, datetime, timedelta
 from sqlalchemy.orm import Session
 from app.modules.customers.models import Doctor, Chemist, Stockist, Hospital
 from app.modules.dcr.models import DcrVisit, PlannedVisit, DcrPostCallAnalysis, DcrProductDetail
-from app.modules.products.models import Product
 from app.modules.users.models import User, Role
 from seed.base import SeedResult
 
@@ -271,7 +270,7 @@ def run(session: Session, dev: bool = False) -> SeedResult:
     session.flush()
 
     # Seed post-call analysis and product details for all DCR visits
-    products = session.query(Product).filter(Product.is_active == True).all()  # noqa: E712
+    sample_product_names = ["Diabex 500", "Cardipres 5", "Amoxyclav 625", "Pantop 40", "Orthovita Max"]
     all_dcr = session.query(DcrVisit).all()
     for idx, dv in enumerate(all_dcr):
         existing_pca = session.query(DcrPostCallAnalysis).filter(DcrPostCallAnalysis.dcr_visit_id == dv.id).first()
@@ -299,19 +298,19 @@ def run(session: Session, dev: bool = False) -> SeedResult:
             session.add(pca)
 
         existing_pds = session.query(DcrProductDetail).filter(DcrProductDetail.dcr_visit_id == dv.id).all()
-        if not existing_pds and products:
-            p1 = products[idx % len(products)]
-            p2 = products[(idx + 1) % len(products)]
+        if not existing_pds:
+            p1_name = sample_product_names[idx % len(sample_product_names)]
+            p2_name = sample_product_names[(idx + 1) % len(sample_product_names)]
             pd1 = DcrProductDetail(
                 dcr_visit_id=dv.id,
-                product_name=p1.name,
+                product_name=p1_name,
                 sample_quantity=2 + (idx % 3),
                 gift_quantity=1 if idx % 2 == 0 else 0,
                 remarks="Product detailing conducted with visual aid presentation.",
             )
             pd2 = DcrProductDetail(
                 dcr_visit_id=dv.id,
-                product_name=p2.name,
+                product_name=p2_name,
                 sample_quantity=1 + (idx % 2),
                 gift_quantity=0,
                 remarks="Discussed dosage advantages and competitive pricing.",

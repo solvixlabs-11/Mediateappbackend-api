@@ -1,18 +1,16 @@
 """Test suite for Wave W7 backend features.
 
 Features tested:
-1. Mobile Registrations: list, bulk approve, bulk reject, device binding & account activation.
-2. Delete My Visits: preview token, atomic soft-delete, side-effect rollbacks (planned visits & follow-ups), restore window.
-3. Tour Plan Lock: cutoff enforcement, scope checks, admin override, lock & unlock lifecycle.
+1. Delete My Visits: preview token, atomic soft-delete, side-effect rollbacks (planned visits & follow-ups), restore window.
+2. Tour Plan Lock: cutoff enforcement, scope checks, admin override, lock & unlock lifecycle.
 """
 
-from datetime import UTC, date, datetime
+from datetime import date
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
 from app.modules.dcr.models import DcrVisit, FollowUp, PlannedVisit
-from app.modules.mobile_registrations.models import MobileRegistration
-from app.modules.users.models import Role, User
+from app.modules.users.models import User
 
 
 def get_token(client: TestClient, email: str = "admin@mediatehealthcare.com", password: str = "Admin@123") -> str:
@@ -20,77 +18,6 @@ def get_token(client: TestClient, email: str = "admin@mediatehealthcare.com", pa
     res = client.post("/api/v1/auth/login", json={"email": email, "password": password})
     assert res.status_code == 200, res.text
     return res.json()["access_token"]
-
-
-def test_mobile_registrations_lifecycle(client: TestClient, db_session: Session) -> None:
-    """Test list, bulk approve, and bulk reject for mobile registrations."""
-    admin_token = get_token(client)
-    headers = {"Authorization": f"Bearer {admin_token}"}
-
-    # 1. Create a dummy employee and a registration
-    role = db_session.query(Role).filter(Role.code == "MR").first()
-    test_user = User(
-        email="device.test@mediate.com",
-        hashed_password="hash",
-        full_name="Device Test Rep",
-        role_id=role.id,
-        is_active=False,  # inactive until approved
-    )
-    db_session.add(test_user)
-    db_session.flush()
-
-    reg1 = MobileRegistration(
-        registration_code="REG-TEST-001",
-        employee_id=test_user.id,
-        device_id_hash="hash-12345",
-        device_model="Samsung S23",
-        status="PENDING",
-        requested_at=datetime.now(UTC),
-    )
-    reg2 = MobileRegistration(
-        registration_code="REG-TEST-002",
-        employee_id=test_user.id,
-        device_id_hash="hash-67890",
-        device_model="Xiaomi Note 12",
-        status="PENDING",
-        requested_at=datetime.now(UTC),
-    )
-    db_session.add_all([reg1, reg2])
-    db_session.commit()
-
-    # 2. List registrations
-    res = client.get("/api/v1/mobile-registrations?status=PENDING", headers=headers)
-    assert res.status_code == 200
-    data = res.json()
-    assert data["pending_count"] >= 2
-    reg_ids = [r["id"] for r in data["items"]]
-    assert reg1.id in reg_ids
-    assert reg2.id in reg_ids
-
-    # 3. Approve reg1 -> employee should be activated
-    approve_res = client.post(
-        "/api/v1/mobile-registrations/approve",
-        json={"ids": [reg1.id], "comment": "Approved test rep phone"},
-        headers=headers,
-    )
-    assert approve_res.status_code == 200
-    app_data = approve_res.json()
-    assert app_data["success_count"] == 1
-    assert app_data["results"][0]["status"] == "APPROVED"
-
-    db_session.refresh(test_user)
-    assert test_user.is_active is True
-
-    # 4. Reject reg2
-    reject_res = client.post(
-        "/api/v1/mobile-registrations/reject",
-        json={"ids": [reg2.id], "comment": "Device unauthorized"},
-        headers=headers,
-    )
-    assert reject_res.status_code == 200
-    rej_data = reject_res.json()
-    assert rej_data["success_count"] == 1
-    assert rej_data["results"][0]["status"] == "REJECTED"
 
 
 def test_delete_my_visits_with_side_effects_and_restore(client: TestClient, db_session: Session) -> None:

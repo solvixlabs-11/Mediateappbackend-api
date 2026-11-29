@@ -144,18 +144,6 @@
     "is_provisional": true
   },
   {
-    "key": "expense.limit_enforcement",
-    "group": "EXPENSE",
-    "value": "WARN",
-    "value_type": "SELECT",
-    "unit": null,
-    "min_value": null,
-    "max_value": null,
-    "allowed_options": "[\"OFF\", \"WARN\", \"BLOCK\"]",
-    "help_text": "Policy enforcement mode when claim exceeds designation limits (OFF, WARN, BLOCK)",
-    "is_provisional": true
-  },
-  {
     "key": "expense.receipt_required_above_amount",
     "group": "EXPENSE",
     "value": "500",
@@ -164,7 +152,7 @@
     "min_value": 0,
     "max_value": 10000,
     "allowed_options": null,
-    "help_text": "Mandatory receipt upload threshold for reimbursement claims",
+    "help_text": "Mandatory receipt upload threshold for expense claims",
     "is_provisional": true
   },
   {

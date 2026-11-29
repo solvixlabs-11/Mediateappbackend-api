@@ -15,7 +15,6 @@ from app.core.scope import ScopeContext, UserRole, get_accessible_user_ids
 from app.modules.common.models import AuditLog
 from app.modules.customers.models import Chemist, Doctor, Stockist
 from app.modules.masters.models import Area, City, MasterItem, State
-from app.modules.products.models import Product
 from app.modules.reports.base import BaseReport, ReportRegistry
 from app.modules.reports.engine.registry import ReportEngineRegistry
 from app.modules.reports.engine.scope import validate_report_scope
@@ -595,13 +594,6 @@ class ReportService:
             cats = self.db.query(MasterItem).filter(MasterItem.type == "CATEGORY", MasterItem.is_active == True).all()
             for c in cats:
                 options.append(ReportOptionItem(value=c.code, label=c.name))
-
-        elif s == "products":
-            pq = self.db.query(Product).filter(Product.is_active == True)
-            if q:
-                pq = pq.filter(Product.name.ilike(f"%{q}%") | Product.code.ilike(f"%{q}%"))
-            for p in pq.order_by(Product.name.asc()).limit(page_size).all():
-                options.append(ReportOptionItem(value=p.id, label=f"{p.name} ({p.code})"))
 
         elif s == "stockists":
             sq = self.db.query(Stockist).filter(Stockist.is_active == True)

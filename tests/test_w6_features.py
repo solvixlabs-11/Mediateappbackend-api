@@ -117,27 +117,3 @@ def test_meetings_workflow(client: TestClient) -> None:
     )
     assert app_res.status_code == 200
     assert app_res.json()["status"] == "APPROVED"
-
-
-def test_calendar_month_endpoint(client: TestClient) -> None:
-    token = _login(client, "admin@mediatehealthcare.com", "Admin@123")
-    headers = {"Authorization": f"Bearer {token}"}
-
-    res = client.get(
-        "/api/v1/calendar/month?year=2026&month=11",
-        headers=headers,
-    )
-    assert res.status_code == 200
-    cal_data = res.json()
-    assert cal_data["year"] == 2026
-    assert cal_data["month"] == 11
-    assert len(cal_data["days"]) == 30  # November has 30 days
-    assert "monthly_totals" in cal_data
-
-    # Every day should have counts structure
-    for day in cal_data["days"]:
-        assert "doctor" in day["counts"]
-        assert "chemist" in day["counts"]
-        assert "stockist" in day["counts"]
-        assert "new_doctor" in day["counts"]
-        assert "events" in day
