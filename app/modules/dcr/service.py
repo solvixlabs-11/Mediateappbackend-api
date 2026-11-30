@@ -7,6 +7,7 @@ from fastapi import HTTPException, status
 from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
+from app.core.visibility import resolve_record_scope
 from app.modules.attendance.repository import AttendanceRepository
 from app.modules.customers.models import Chemist, Doctor, Hospital, Stockist
 from app.modules.customers.service import haversine_distance_meters
@@ -236,15 +237,7 @@ class DcrService:
         limit: int = 50,
     ) -> list[DcrVisitResponse]:
         """List visits for user or across team with role-based scoping."""
-        is_admin_or_mgr = bool(
-            current_user.role and current_user.role.code in ("ADMIN", "MANAGER", "SUPERADMIN", "ERP ADMIN")
-        )
-
-        effective_user_id: int | None
-        if is_admin_or_mgr:
-            effective_user_id = user_id
-        else:
-            effective_user_id = current_user.id
+        effective_user_id, allowed_ids = resolve_record_scope(self.db, current_user, user_id)
 
         visits = self.repo.list_dcr_visits(
             user_id=effective_user_id,
@@ -252,6 +245,7 @@ class DcrService:
             customer_type=customer_type,
             skip=skip,
             limit=limit,
+            user_ids=allowed_ids,
         )
         return [self._map_dcr_response(v) for v in visits]
 

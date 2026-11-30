@@ -86,6 +86,8 @@ def test_mobile_drawer_endpoint(client: TestClient) -> None:
     )
     assert res.status_code == 200
     items = res.json()
-    assert len(items) >= 10
+    assert len(items) >= 5
     assert any(i["key"] == "my_visits" for i in items)
+    # The Expenses module is not part of the product: no role may be offered it.
+    assert not any(i["key"] == "expenses" or i["route"] == "ExpenseList" for i in items)
 

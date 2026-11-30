@@ -63,17 +63,6 @@ class AuthRepository:
         user.last_login_at = datetime.now(UTC)
         self.db.flush()
 
-    def update_user_failed_attempt(
-        self,
-        user: User,
-        attempts: int,
-        locked_until: datetime | None = None,
-    ) -> None:
-        """Increment failed counter and conditionally lock account."""
-        user.failed_login_attempts = attempts
-        user.locked_until = locked_until
-        self.db.flush()
-
     def save_refresh_token(
         self,
         user_id: int,

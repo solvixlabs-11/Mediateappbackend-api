@@ -32,7 +32,7 @@ GROUP_METADATA = {
     "DCR": {"title": "Daily Call Reports (DCR)", "description": "Reporting cutoffs, edit windows, and lock rules"},
     "EXPENSE": {"title": "Expense Policies", "description": "Expense claim receipt requirements"},
     "NOTIFICATIONS": {"title": "System Alerts", "description": "Automated reminder schedules and push trigger times"},
-    "SECURITY": {"title": "Access & Security", "description": "Login lockouts, failed attempt thresholds, and session timeouts"},
+    "SECURITY": {"title": "Access & Security", "description": "Authentication policies and session security rules"},
     "AUDIT": {"title": "Audit & Compliance", "description": "Audit retention policies and compliance archiving"},
     "EXPORT": {"title": "Data Export Rules", "description": "Row limits and date-range constraints for data exports"},
 }

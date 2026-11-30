@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends
+from typing import Literal
+
+from fastapi import APIRouter, Depends, Query
 from sqlalchemy.orm import Session
 
 from app.core.dependencies import get_current_user
@@ -21,15 +23,20 @@ router = APIRouter(prefix="/approvals", tags=["Approvals"])
 @router.get(
     "/inbox",
     response_model=list[ApprovalRequestResponse],
-    summary="Get pending approvals inbox for manager or admin",
+    summary="Get approvals inbox (pending, or decided history) for manager or admin",
 )
 def get_inbox(
+    scope: Literal["PENDING", "HISTORY"] = Query(
+        default="PENDING",
+        description="PENDING = awaiting a decision (default); HISTORY = recently decided.",
+    ),
+    limit: int = Query(default=100, ge=1, le=200),
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ) -> list[ApprovalRequestResponse]:
-    """Fetch pending approvals scoped to the user."""
+    """Fetch approvals scoped to the user's role and hierarchy."""
     service = ApprovalService(db)
-    return service.get_inbox(current_user)
+    return service.get_inbox(current_user, scope=scope, limit=limit)
 
 
 @router.get(

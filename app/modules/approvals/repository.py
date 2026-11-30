@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from sqlalchemy import or_
 from sqlalchemy.orm import Session
 
 from app.modules.approvals.models import ApprovalHistory, ApprovalRequest
@@ -92,6 +93,39 @@ class ApprovalRepository:
                 ApprovalRequest.requester_id.in_(mr_ids),
             )
             .order_by(ApprovalRequest.created_at.desc())
+            .all()
+        )
+
+    def get_history_for_manager(self, manager_id: int, limit: int = 100) -> list[ApprovalRequest]:
+        """Decided (non-pending) requests from the manager's active team, or decided by the manager."""
+        team_ids = self.db.query(ManagerMRAssignment.mr_id).filter(
+            ManagerMRAssignment.manager_id == manager_id,
+            ManagerMRAssignment.is_active == True,  # noqa: E712
+        )
+        decided_by_me = self.db.query(ApprovalHistory.request_id).filter(
+            ApprovalHistory.approver_id == manager_id
+        )
+        return (
+            self.db.query(ApprovalRequest)
+            .filter(
+                ApprovalRequest.status != "PENDING",
+                or_(
+                    ApprovalRequest.requester_id.in_(team_ids),
+                    ApprovalRequest.id.in_(decided_by_me),
+                ),
+            )
+            .order_by(ApprovalRequest.updated_at.desc(), ApprovalRequest.id.desc())
+            .limit(limit)
+            .all()
+        )
+
+    def get_all_history(self, limit: int = 100) -> list[ApprovalRequest]:
+        """Admin view of recently decided requests across the organization."""
+        return (
+            self.db.query(ApprovalRequest)
+            .filter(ApprovalRequest.status != "PENDING")
+            .order_by(ApprovalRequest.updated_at.desc(), ApprovalRequest.id.desc())
+            .limit(limit)
             .all()
         )
 
