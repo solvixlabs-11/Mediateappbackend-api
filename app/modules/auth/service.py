@@ -42,6 +42,9 @@ from app.modules.users.models import User
 logger = logging.getLogger(__name__)
 settings = get_settings()
 
+REGISTRABLE_ROLE_CODES = frozenset({"ADMIN", "MANAGER", "MR"})
+ADMIN_ROLE_CODES = frozenset({"ADMIN", "ERP ADMIN"})
+
 
 def ensure_utc(dt: datetime) -> datetime:
     """Ensure datetime is timezone-aware in UTC."""
@@ -397,10 +400,28 @@ class AuthService:
     def register(
         self,
         request: RegisterRequest,
+        actor: User,
         ip_address: str | None = None,
         user_agent: str | None = None,
     ) -> UserSummary:
-        """Register a new user account."""
+        """Register a new user account on behalf of an already-authorized actor.
+
+        The requested role is validated against an explicit allow-list and creating an
+        ADMIN requires the actor to be an ADMIN; the client can never self-assign privilege.
+        """
+        requested_code = request.role_code.strip().upper()
+        if requested_code not in REGISTRABLE_ROLE_CODES:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Invalid role requested",
+            )
+        actor_role = actor.role.code if actor.role else ""
+        if requested_code == "ADMIN" and actor_role not in ADMIN_ROLE_CODES:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Only administrators may create administrator accounts",
+            )
+
         existing = self.repo.get_user_by_email(request.email)
         if existing:
             raise HTTPException(
@@ -408,11 +429,11 @@ class AuthService:
                 detail="An account with this email address already exists",
             )
 
-        role = self.repo.get_role_by_code(request.role_code.upper())
+        role = self.repo.get_role_by_code(requested_code)
         if not role:
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
-                detail=f"Role '{request.role_code}' does not exist",
+                detail="Invalid role requested",
             )
 
         new_user = User(
@@ -428,7 +449,7 @@ class AuthService:
         self.repo.create_audit_log(
             action=AUTH_REGISTER,
             user_id=new_user.id,
-            details=f"User registered with role {role.code}",
+            details=f"User registered with role {role.code} by user {actor.id}",
             ip_address=ip_address,
             user_agent=user_agent,
         )

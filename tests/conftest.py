@@ -61,3 +61,14 @@ def client(db_session: Session) -> Generator[TestClient, None, None]:
     with TestClient(app) as test_client:
         yield test_client
     app.dependency_overrides.clear()
+
+
+@pytest.fixture
+def admin_headers(client: TestClient) -> dict[str, str]:
+    """Authorization header for the seeded test ADMIN account."""
+    res = client.post(
+        "/api/v1/auth/login",
+        json={"email": "admin@mediatehealthcare.com", "password": "Admin@123"},
+    )
+    assert res.status_code == 200, res.text
+    return {"Authorization": f"Bearer {res.json()['access_token']}"}
