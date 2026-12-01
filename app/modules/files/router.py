@@ -1,6 +1,7 @@
 """Files HTTP endpoints."""
 
-from fastapi import APIRouter, Depends, File, Response, UploadFile, status
+from fastapi import APIRouter, Depends, File, Request, Response, Security, UploadFile, status
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.orm import Session
 
 from app.core.dependencies import get_current_user
@@ -41,6 +42,7 @@ def get_file_metadata(
     """Get metadata for an existing file record."""
     service = FileService(db)
     record = service.get_file_record(file_id)
+    service.require_access(record, current_user)
     return service.to_response(record)
 
 
@@ -50,11 +52,15 @@ def get_file_metadata(
 )
 def download_file(
     file_id: int,
+    request: Request,
+    credentials: HTTPAuthorizationCredentials | None = Security(HTTPBearer(auto_error=False)),
     db: Session = Depends(get_db),
 ) -> Response:
-    """Serve binary file bytes."""
+    """Serve binary file bytes: public for company branding, otherwise only to people allowed to see the file."""
     service = FileService(db)
+    user = get_current_user(request, credentials, db) if credentials else None
     record, content = service.get_file_content(file_id)
+    service.require_access(record, user)
     return Response(
         content=content,
         media_type=record.mime_type,

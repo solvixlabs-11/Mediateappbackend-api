@@ -16,6 +16,10 @@ class AttendanceCheckInRequest(BaseModel):
     accuracy: float | None = Field(default=None, description="GPS accuracy in meters")
     address: str | None = Field(default=None, max_length=255)
     mock_location_flag: bool = False
+    location_timestamp: dt.datetime | None = Field(
+        default=None, description="Time the GPS fix was taken on the device (used for staleness checks)"
+    )
+    location_provider: str | None = Field(default=None, max_length=30)
     remarks: str | None = None
     client_uuid: str | None = Field(default=None, max_length=64)
 
@@ -28,6 +32,8 @@ class AttendanceCheckOutRequest(BaseModel):
     accuracy: float | None = Field(default=None, description="GPS accuracy in meters")
     address: str | None = Field(default=None, max_length=255)
     mock_location_flag: bool = False
+    location_timestamp: dt.datetime | None = None
+    location_provider: str | None = Field(default=None, max_length=30)
     remarks: str | None = None
 
 

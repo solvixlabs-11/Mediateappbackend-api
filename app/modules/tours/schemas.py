@@ -30,7 +30,7 @@ class TourProgramCreateRequest(BaseModel):
         return require_non_blank(str(v) if v is not None else None, "Tour title")
 
     @model_validator(mode="after")
-    def check_dates(self) -> "TourProgramCreateRequest":
+    def check_dates(self) -> TourProgramCreateRequest:
         validate_date_order(self.start_date, self.end_date)
         return self
 

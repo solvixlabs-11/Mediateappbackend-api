@@ -303,8 +303,9 @@ class TestApprovalAuthorization:
     def test_manager_cannot_decide_own_request(
         self, client: TestClient, mgr_headers: dict[str, str]
     ) -> None:
-        app_id = _submit_tour(client, mgr_headers)
-        assert _decide(client, mgr_headers, app_id).status_code == 403
+        # Managers cannot submit tours/leaves/expenses at all, so there is no own request to approve
+        res = client.post("/api/v1/tours", headers=mgr_headers, json={})
+        assert res.status_code == 403
 
     def test_admin_can_approve_and_reject(
         self,
@@ -322,15 +323,6 @@ class TestApprovalAuthorization:
     ) -> None:
         app_id = _submit_tour(client, admin_headers)
         assert _decide(client, admin_headers, app_id).status_code == 403
-
-    def test_manager_request_decided_by_admin_only(
-        self,
-        client: TestClient,
-        mgr_headers: dict[str, str],
-        admin_headers: dict[str, str],
-    ) -> None:
-        app_id = _submit_leave(client, mgr_headers)[1]
-        assert _decide(client, admin_headers, app_id).status_code == 200
 
     def test_duplicate_and_conflicting_decisions_return_409(
         self,
@@ -367,21 +359,17 @@ class TestApprovalAuthorization:
         # still pending afterwards
         assert _decide(client, mgr_headers, app_id).status_code == 200
 
-    def test_cancelled_leave_cannot_be_approved(
+    def test_mr_cannot_cancel_a_submitted_leave(
         self,
         client: TestClient,
         mr_headers: dict[str, str],
         mgr_headers: dict[str, str],
     ) -> None:
         leave_id, app_id = _submit_leave(client, mr_headers)
-        bal_before = client.get("/api/v1/leaves/balances", headers=mr_headers).json()
-        cancel = client.post(f"/api/v1/leaves/{leave_id}/cancel", headers=mr_headers)
-        assert cancel.status_code == 200
-        assert _decide(client, mgr_headers, app_id).status_code == 409
-        bal_after = client.get("/api/v1/leaves/balances", headers=mr_headers).json()
-        assert bal_after["casual_leave_balance"] == bal_before["casual_leave_balance"]
+        assert client.post(f"/api/v1/leaves/{leave_id}/cancel", headers=mr_headers).status_code == 403
         leaves = client.get("/api/v1/leaves", headers=mr_headers).json()
-        assert next(x for x in leaves if x["id"] == leave_id)["status"] == "CANCELLED"
+        assert next(x for x in leaves if x["id"] == leave_id)["status"] == "PENDING"
+        assert _decide(client, mgr_headers, app_id).status_code == 200
 
     def test_manager_without_type_permission_cannot_approve_that_type(
         self,

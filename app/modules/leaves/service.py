@@ -8,6 +8,7 @@ from fastapi import HTTPException, status
 from sqlalchemy.orm import Session
 
 from app.modules.approvals.models import ApprovalRequest
+from app.core.visibility import visible_user_ids
 from app.modules.approvals.repository import ApprovalRepository
 from app.modules.leaves.models import LeaveRequest
 from app.modules.leaves.repository import LeaveRepository
@@ -180,7 +181,5 @@ class LeaveService:
 
     def list_leaves(self, current_user: User) -> list[LeaveResponse]:
         """List leaves scoped to user."""
-        role_code = current_user.role.code if current_user.role else "MR"
-        user_id = None if role_code in ("ADMIN", "MANAGER") else current_user.id
-        leaves = self.repo.list_leaves(user_id=user_id)
+        leaves = self.repo.list_leaves(user_ids=visible_user_ids(self.db, current_user))
         return [self._to_response(item) for item in leaves]

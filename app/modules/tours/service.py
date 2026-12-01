@@ -6,6 +6,7 @@ from fastapi import HTTPException, status
 from sqlalchemy import desc
 from sqlalchemy.orm import Session, joinedload
 
+from app.core.visibility import can_view_user, visible_user_ids
 from app.db.mixins import utc_now
 from app.modules.approvals.repository import ApprovalRepository
 from app.modules.audit.service import AuditService
@@ -179,15 +180,13 @@ class TourService:
 
     def list_tours(self, current_user: User) -> list[TourProgramResponse]:
         """List tours scoped to user (MR sees own, Manager/Admin sees team/all)."""
-        role_code = current_user.role.code if current_user.role else "MR"
-        user_id = None if role_code in ("ADMIN", "MANAGER") else current_user.id
-        tours = self.repo.list_tours(user_id=user_id)
+        tours = self.repo.list_tours(user_ids=visible_user_ids(self.db, current_user))
         return [self._to_response(t) for t in tours]
 
-    def get_tour(self, tour_id: int) -> TourProgramResponse:
-        """Fetch tour program by id."""
+    def get_tour(self, tour_id: int, current_user: User) -> TourProgramResponse:
+        """Fetch tour program by id (404 when it belongs to someone outside the caller's scope)."""
         tour = self.repo.get_by_id(tour_id)
-        if not tour:
+        if not tour or not can_view_user(self.db, current_user, tour.user_id):
             raise HTTPException(
                 status_code=status.HTTP_404_NOT_FOUND,
                 detail=f"Tour program {tour_id} not found.",

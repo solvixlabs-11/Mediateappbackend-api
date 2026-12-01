@@ -17,6 +17,8 @@ from pathlib import Path
 _APP_DB_DIR = tempfile.mkdtemp(prefix="mediate_pytest_")
 os.environ["DATABASE_URL"] = f"sqlite:///{Path(_APP_DB_DIR, 'app.db').as_posix()}"
 atexit.register(shutil.rmtree, _APP_DB_DIR, ignore_errors=True)
+# Many tests share one client IP; rate limiting is switched on explicitly by the tests that cover it.
+os.environ["RATE_LIMIT_ENABLED"] = "false"
 
 import pytest  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402

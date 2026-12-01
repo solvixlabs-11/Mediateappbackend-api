@@ -136,6 +136,7 @@ class DcrRepository:
         stockist_id: int | None = None,
         planned_visit_id: int | None = None,
         visit_type: str = "INDEPENDENT",
+        call_purpose: str | None = None,
         joint_manager_id: int | None = None,
         call_time: datetime | None = None,
         call_duration_minutes: int = 15,
@@ -162,6 +163,7 @@ class DcrRepository:
             stockist_id=stockist_id,
             planned_visit_id=planned_visit_id,
             visit_type=visit_type,
+            call_purpose=call_purpose,
             joint_manager_id=joint_manager_id,
             call_time=call_time or datetime.utcnow(),
             call_duration_minutes=call_duration_minutes,
@@ -233,6 +235,7 @@ class DcrRepository:
         skip: int = 0,
         limit: int = 50,
         user_ids: list[int] | None = None,
+        call_purpose: str | None = None,
     ) -> list[DcrVisit]:
         """List DCR visits with filters."""
         query = self.db.query(DcrVisit)
@@ -244,6 +247,8 @@ class DcrRepository:
             query = query.filter(DcrVisit.dcr_date == dcr_date)
         if customer_type:
             query = query.filter(DcrVisit.customer_type == customer_type)
+        if call_purpose:
+            query = query.filter(DcrVisit.call_purpose == call_purpose)
         return (
             query.options(
                 joinedload(DcrVisit.doctor),

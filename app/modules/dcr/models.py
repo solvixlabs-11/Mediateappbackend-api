@@ -109,6 +109,9 @@ class DcrVisit(Base):
     visit_type: Mapped[str] = mapped_column(
         String(50), default="INDEPENDENT"
     )  # INDEPENDENT, JOINT_WITH_MANAGER, HOSPITAL_OPD
+    call_purpose: Mapped[str | None] = mapped_column(
+        String(20), nullable=True, index=True
+    )  # GROUP, REGULAR, REMINDER (null on visits recorded before the field existed)
     joint_manager_id: Mapped[int | None] = mapped_column(
         Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True
     )

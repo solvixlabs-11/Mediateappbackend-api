@@ -1,6 +1,7 @@
 """DCR REST API endpoints."""
 
 from datetime import date
+from typing import Literal
 
 from fastapi import APIRouter, Depends, Query, status
 from sqlalchemy.orm import Session
@@ -48,6 +49,9 @@ def list_dcr_visits(
     user_id: int | None = Query(default=None, description="Filter by user ID (Admin/Manager only)"),
     dcr_date: date | None = Query(default=None),
     customer_type: str | None = Query(default=None),
+    call_purpose: Literal["GROUP", "REGULAR", "REMINDER"] | None = Query(
+        default=None, description="Filter by call purpose"
+    ),
     skip: int = Query(default=0, ge=0),
     limit: int = Query(default=50, ge=1, le=500),
     db: Session = Depends(get_db),
@@ -62,6 +66,7 @@ def list_dcr_visits(
         customer_type=customer_type,
         skip=skip,
         limit=limit,
+        call_purpose=call_purpose,
     )
 
 

@@ -51,10 +51,13 @@ class ExpenseRepository:
         user_id: int | None = None,
         start_date: date | None = None,
         end_date: date | None = None,
+        user_ids: list[int] | None = None,
     ) -> list[Expense]:
         query = self.db.query(Expense)
         if user_id:
             query = query.filter(Expense.user_id == user_id)
+        if user_ids is not None:
+            query = query.filter(Expense.user_id.in_(user_ids))
         if start_date:
             query = query.filter(Expense.expense_date >= start_date)
         if end_date:

@@ -63,7 +63,7 @@ def get_tour(
 ) -> TourProgramResponse:
     """Fetch tour by ID."""
     service = TourService(db)
-    return service.get_tour(tour_id)
+    return service.get_tour(tour_id, current_user)
 
 
 # --- Tour Plan Lock Endpoints ---

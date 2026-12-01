@@ -7,7 +7,7 @@ from fastapi import HTTPException, status
 from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
-from app.core.visibility import resolve_record_scope
+from app.core.visibility import can_view_user, resolve_record_scope
 from app.modules.attendance.repository import AttendanceRepository
 from app.modules.customers.models import Chemist, Doctor, Hospital, Stockist
 from app.modules.customers.service import haversine_distance_meters
@@ -24,6 +24,8 @@ from app.modules.dcr.schemas import (
     PlannedVisitCreate,
     PlannedVisitResponse,
 )
+from app.modules.security.gps import GpsRiskEngine
+from app.modules.security.guard import enforce_device_posture
 from app.modules.settings.service import SettingsService
 from app.modules.users.models import User
 
@@ -94,6 +96,38 @@ class DcrService:
             if existing:
                 return self._map_dcr_response(existing)
 
+        # 1b. Device posture and GPS plausibility (evidence is stored even when the visit is refused)
+        enforce_device_posture(self.db, current_user, "Visit submission")
+        if payload.latitude is not None and payload.longitude is not None:
+            mock_blocked = False
+            if payload.is_mock_location:
+                action = (
+                    SettingsService(self.db)
+                    .get_setting_value("gps.mock_location_action", "FLAG")
+                    .upper()
+                    .strip()
+                )
+                mock_blocked = action == "BLOCK"
+            decision = GpsRiskEngine(self.db).evaluate(
+                current_user,
+                kind="VISIT",
+                latitude=payload.latitude,
+                longitude=payload.longitude,
+                accuracy_m=payload.location_accuracy,
+                mock_flag=payload.is_mock_location,
+                client_timestamp=payload.location_timestamp,
+                provider=payload.location_provider,
+                mock_blocked_by_setting=mock_blocked,
+                entity_type="DcrVisit",
+            )
+            self.db.commit()
+            if decision.blocked:
+                raise HTTPException(
+                    status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                    detail="Location could not be verified. Turn off mock/fake location apps and retry.",
+                    headers={"X-Error-Code": "GPS_REJECTED"},
+                )
+
         # 2. Check-in validation rule (BR-03)
         today_att = self.attendance_repo.get_by_date(current_user.id, payload.dcr_date)
         if not today_att or not today_att.check_in_time:
@@ -159,6 +193,7 @@ class DcrService:
             stockist_id=payload.stockist_id,
             planned_visit_id=payload.planned_visit_id,
             visit_type=payload.visit_type,
+            call_purpose=payload.call_purpose,
             joint_manager_id=payload.joint_manager_id,
             call_time=payload.call_time,
             call_duration_minutes=payload.call_duration_minutes,
@@ -235,6 +270,7 @@ class DcrService:
         customer_type: str | None = None,
         skip: int = 0,
         limit: int = 50,
+        call_purpose: str | None = None,
     ) -> list[DcrVisitResponse]:
         """List visits for user or across team with role-based scoping."""
         effective_user_id, allowed_ids = resolve_record_scope(self.db, current_user, user_id)
@@ -246,6 +282,7 @@ class DcrService:
             skip=skip,
             limit=limit,
             user_ids=allowed_ids,
+            call_purpose=call_purpose,
         )
         return [self._map_dcr_response(v) for v in visits]
 
@@ -253,6 +290,12 @@ class DcrService:
         """Get DCR record by ID."""
         dcr = self.repo.get_dcr_visit_by_id(dcr_id)
         if not dcr:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail=f"DCR visit #{dcr_id} not found",
+            )
+        # Same answer as "not found" so ids of other teams' visits cannot be probed
+        if not can_view_user(self.db, current_user, dcr.user_id):
             raise HTTPException(
                 status_code=status.HTTP_404_NOT_FOUND,
                 detail=f"DCR visit #{dcr_id} not found",
@@ -428,6 +471,7 @@ class DcrService:
             address=address,
             planned_visit_id=dcr.planned_visit_id,
             visit_type=dcr.visit_type,
+            call_purpose=dcr.call_purpose,
             joint_manager_id=dcr.joint_manager_id,
             call_time=dcr.call_time,
             call_duration_minutes=dcr.call_duration_minutes,

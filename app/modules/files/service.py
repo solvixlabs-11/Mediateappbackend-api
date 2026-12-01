@@ -7,10 +7,12 @@ from fastapi import HTTPException, UploadFile, status
 from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
+from app.core.visibility import can_view_user
 from app.integrations.storage import get_storage_provider
 from app.modules.files.models import FileRecord
 from app.modules.files.repository import FileRepository
 from app.modules.files.schemas import FileResponse
+from app.modules.users.models import User
 
 ALLOWED_MIME_TYPES = {
     "image/jpeg",
@@ -102,6 +104,30 @@ class FileService:
                 detail="File storage payload missing",
             ) from exc
         return record, content
+
+    def _is_public_asset(self, file_id: int) -> bool:
+        """Company branding (logo/signature) is shown on the login screen, so it is intentionally public."""
+        from app.modules.company_profile.models import CompanyProfile
+
+        profile = self.db.query(CompanyProfile).first()
+        return bool(profile and file_id in (profile.logo_file_id, profile.signature_file_id))
+
+    def can_access(self, record: FileRecord, user: "User | None") -> bool:
+        """Public branding; otherwise the uploader, an Admin, the uploader's Manager, or a user's avatar."""
+        if self._is_public_asset(record.id):
+            return True
+        if user is None:
+            return False
+        if record.uploaded_by is not None and can_view_user(self.db, user, record.uploaded_by):
+            return True
+        return (
+            self.db.query(User.id).filter(User.profile_picture_file_id == record.id).first() is not None
+        )
+
+    def require_access(self, record: FileRecord, user: "User | None") -> None:
+        """404 (not 403) so file ids cannot be enumerated."""
+        if not self.can_access(record, user):
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="File not found")
 
     def get_file_record(self, file_id: int) -> FileRecord:
         """Fetch FileRecord metadata or raise 404."""

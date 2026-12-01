@@ -86,8 +86,9 @@ class AuditService:
         after: Any = None,
         ip_address: str | None = None,
         user_agent: str | None = None,
+        flush: bool = True,
     ) -> AuditLog:
-        """Create and persist an immutable audit trail entry."""
+        """Create and persist an immutable audit trail entry (``flush=False`` inside a flush hook)."""
         log = AuditLog(
             user_id=user_id,
             module=module,
@@ -105,7 +106,8 @@ class AuditService:
             user_agent=user_agent[:500] if user_agent else None,
         )
         db.add(log)
-        db.flush()
+        if flush:
+            db.flush()
         return log
 
     def list_logs(

@@ -45,7 +45,11 @@ def test_file_upload_and_download(client: TestClient) -> None:
     assert meta_res.json()["id"] == file_id
 
     # 3. Download binary content
-    download_res = client.get(f"/api/v1/files/{file_id}/download")
+    # (files are private: only the uploader/Admin/their Manager may download; anonymous callers get 404)
+    assert client.get(f"/api/v1/files/{file_id}/download").status_code == 404
+    download_res = client.get(
+        f"/api/v1/files/{file_id}/download", headers={"Authorization": f"Bearer {token}"}
+    )
     assert download_res.status_code == 200
     assert download_res.content == fake_image_content
     assert download_res.headers["content-type"] == "image/png"

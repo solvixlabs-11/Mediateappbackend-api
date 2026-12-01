@@ -7,6 +7,7 @@ from datetime import date
 from fastapi import HTTPException, status
 from sqlalchemy.orm import Session
 
+from app.core.visibility import visible_user_ids
 from app.modules.approvals.repository import ApprovalRepository
 from app.modules.expenses.models import Expense
 from app.modules.expenses.repository import ExpenseRepository
@@ -90,10 +91,8 @@ class ExpenseService:
         end_date: date | None = None,
     ) -> list[ExpenseResponse]:
         """List expenses scoped to role."""
-        role_code = current_user.role.code if current_user.role else "MR"
-        user_id = None if role_code in ("ADMIN", "MANAGER") else current_user.id
         expenses = self.repo.list_expenses(
-            user_id=user_id,
+            user_ids=visible_user_ids(self.db, current_user),
             start_date=start_date,
             end_date=end_date,
         )

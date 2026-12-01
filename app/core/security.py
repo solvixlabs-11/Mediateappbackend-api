@@ -43,8 +43,10 @@ def create_access_token(
     role: str,
     permissions: list[str] | None = None,
     expires_delta: timedelta | None = None,
+    session_id: str | None = None,
+    device_id: str | None = None,
 ) -> tuple[str, datetime]:
-    """Generate a signed JWT access token."""
+    """Generate a signed JWT access token bound to a session (``sid``) and optional device (``did``)."""
     now = datetime.now(UTC)
     if expires_delta:
         expire = now + expires_delta
@@ -56,9 +58,17 @@ def create_access_token(
         "role": role,
         "permissions": permissions or [],
         "type": "access",
+        "iss": settings.JWT_ISSUER,
+        "aud": settings.JWT_AUDIENCE,
+        "jti": uuid.uuid4().hex,
         "iat": int(now.timestamp()),
+        "nbf": int(now.timestamp()),
         "exp": int(expire.timestamp()),
     }
+    if session_id:
+        to_encode["sid"] = session_id
+    if device_id:
+        to_encode["did"] = device_id
 
     encoded_jwt = jwt.encode(to_encode, settings.SECRET_KEY, algorithm=settings.ALGORITHM)
     return encoded_jwt, expire
@@ -90,10 +100,19 @@ def decode_access_token(token: str) -> dict[str, Any]:
         headers={"WWW-Authenticate": "Bearer"},
     )
     try:
+        # Pin the algorithm list (never trust the token header) and validate issuer/audience.
+        # Tokens minted before iss/aud existed are accepted only while JWT_ACCEPT_LEGACY_TOKENS is on.
+        unverified = jwt.get_unverified_claims(token)
+        is_legacy = "iss" not in unverified and "aud" not in unverified
+        if is_legacy and not settings.JWT_ACCEPT_LEGACY_TOKENS:
+            raise JWTError("legacy token no longer accepted")
         payload = jwt.decode(
             token,
             settings.SECRET_KEY,
             algorithms=[settings.ALGORITHM],
+            audience=None if is_legacy else settings.JWT_AUDIENCE,
+            issuer=None if is_legacy else settings.JWT_ISSUER,
+            options={"verify_aud": not is_legacy, "verify_iss": not is_legacy},
         )
         token_type = payload.get("type")
         if token_type != "access":
@@ -109,6 +128,6 @@ def decode_access_token(token: str) -> dict[str, Any]:
     except JWTError as exc:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
-            detail=f"Token validation failed: {exc}",
+            detail="Could not validate credentials",
             headers={"WWW-Authenticate": "Bearer"},
         ) from exc

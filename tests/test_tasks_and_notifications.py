@@ -24,6 +24,7 @@ def test_tasks_crud_and_comments(client: TestClient) -> None:
     """Test full operational lifecycle of a Task with discussion comments."""
     mr_token = get_auth_token(client, "mr")
     mgr_token = get_auth_token(client, "manager")
+    admin_token = get_auth_token(client, "admin")
 
     # Get MR info
     mr_me_resp = client.get("/api/v1/auth/me", headers={"Authorization": f"Bearer {mr_token}"})
@@ -51,11 +52,17 @@ def test_tasks_crud_and_comments(client: TestClient) -> None:
     tasks = list_resp.json()
     assert isinstance(tasks, list)
 
-    # 3. Create a new task by Manager assigned to MR
+    # 3. Create a new task: only ADMIN may create; MANAGER and MR get 403 (strict RBAC policy)
     due_date = dt.date.today() + dt.timedelta(days=3)
+    for denied in (mgr_token, mr_token):
+        assert client.post(
+            "/api/v1/tasks",
+            headers={"Authorization": f"Bearer {denied}"},
+            json={"title": "Not allowed", "due_date": due_date.isoformat(), "assigned_to_id": mr_user_id},
+        ).status_code == 403
     create_resp = client.post(
         "/api/v1/tasks",
-        headers={"Authorization": f"Bearer {mgr_token}"},
+        headers={"Authorization": f"Bearer {admin_token}"},
         json={
             "title": "Collect Clinical Feedback on Diabex 500",
             "description": "Urgent feedback required for regional review meeting.",

@@ -86,8 +86,12 @@ class LeaveRepository:
         self.db.flush()
         return req
 
-    def list_leaves(self, user_id: int | None = None) -> list[LeaveRequest]:
+    def list_leaves(
+        self, user_id: int | None = None, user_ids: list[int] | None = None
+    ) -> list[LeaveRequest]:
         query = self.db.query(LeaveRequest)
         if user_id:
             query = query.filter(LeaveRequest.user_id == user_id)
+        if user_ids is not None:
+            query = query.filter(LeaveRequest.user_id.in_(user_ids))
         return query.order_by(LeaveRequest.start_date.desc()).all()
