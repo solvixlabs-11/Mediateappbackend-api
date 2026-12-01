@@ -6,7 +6,8 @@ from contextlib import asynccontextmanager
 from fastapi import Depends, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.trustedhost import TrustedHostMiddleware
-from fastapi.responses import RedirectResponse
+from fastapi.responses import HTMLResponse, RedirectResponse
+from scalar_fastapi import get_scalar_api_reference
 
 from app.core.config import get_settings
 from app.core.errors import register_error_handlers
@@ -15,14 +16,14 @@ from app.core.http_security import (
     RateLimitMiddleware,
     SecurityHeadersMiddleware,
 )
-from app.core.rbac import enforce_role_policy
 from app.core.logging import get_logger, setup_logging
+from app.core.rbac import enforce_role_policy
 from app.core.request_id import RequestIdMiddleware
 from app.modules.approvals.reviews import router as reviews_router
 from app.modules.approvals.router import router as approvals_router
 from app.modules.attendance.router import router as attendance_router
-from app.modules.audit.router import router as audit_router
 from app.modules.audit.hooks import register_audit_hooks
+from app.modules.audit.router import router as audit_router
 from app.modules.auth.router import router as auth_router
 from app.modules.company_profile.router import router as company_profile_router
 from app.modules.customers.router import router as customers_router
@@ -102,12 +103,13 @@ register_error_handlers(app)
 @app.get("", include_in_schema=False)
 @app.get("/", include_in_schema=False)
 def root_index() -> dict[str, str]:
-    """Root endpoint showing API metadata and Swagger docs location."""
+    """Root endpoint showing API metadata and documentation locations."""
     info = {"name": settings.PROJECT_NAME, "status": "online", "health_url": "/health"}
     if _docs:  # version, docs and API prefix are only advertised where docs are enabled
         info.update(
             version=settings.VERSION,
             docs_url=f"{settings.API_V1_PREFIX}/docs",
+            scalar_url=f"{settings.API_V1_PREFIX}/scalar",
             api_v1=settings.API_V1_PREFIX,
         )
     return info
@@ -119,6 +121,19 @@ if _docs:
     def docs_shortcut() -> RedirectResponse:
         """Shortcut redirect to versioned Swagger documentation."""
         return RedirectResponse(url=f"{settings.API_V1_PREFIX}/docs")
+
+    @app.get("/scalar", include_in_schema=False)
+    def scalar_shortcut() -> RedirectResponse:
+        """Shortcut redirect to versioned Scalar API reference."""
+        return RedirectResponse(url=f"{settings.API_V1_PREFIX}/scalar")
+
+    @app.get(f"{settings.API_V1_PREFIX}/scalar", include_in_schema=False)
+    def scalar_docs() -> HTMLResponse:
+        """Render interactive Scalar API reference backed by the OpenAPI schema."""
+        return get_scalar_api_reference(
+            openapi_url=app.openapi_url,
+            title=f"{settings.PROJECT_NAME} - Scalar API Reference",
+        )
 
 
 # Every non-auth router passes the default-deny role policy (see app/core/rbac.py)

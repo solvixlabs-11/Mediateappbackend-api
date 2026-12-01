@@ -210,7 +210,12 @@ class SecurityHeadersMiddleware:
             return
         settings = get_settings()
         path: str = scope["path"]
-        is_docs = "/docs" in path or "/redoc" in path or path.endswith("openapi.json")
+        is_docs = (
+            "/docs" in path
+            or "/redoc" in path
+            or "/scalar" in path
+            or path.endswith("openapi.json")
+        )
 
         async def send_with_headers(message: Message) -> None:
             if message["type"] == "http.response.start":

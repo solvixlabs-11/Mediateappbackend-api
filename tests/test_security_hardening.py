@@ -525,3 +525,16 @@ def test_create_access_token_honours_custom_expiry() -> None:
     token, expire = create_access_token("5", "MR", session_id="s", expires_delta=timedelta(seconds=30))
     claims = jwt.get_unverified_claims(token)
     assert claims["exp"] - claims["iat"] == 30 and expire > datetime.now(UTC)
+
+
+def test_scalar_docs_enabled_and_csp_exempt(client: TestClient) -> None:
+    res = client.get("/api/v1/scalar")
+    assert res.status_code == 200
+    assert "text/html" in res.headers.get("content-type", "")
+    assert "/api/v1/openapi.json" in res.text
+    assert "scalar" in res.text.lower()
+    assert "content-security-policy" not in res.headers
+
+    redirect_res = client.get("/scalar", follow_redirects=False)
+    assert redirect_res.status_code in (302, 307)
+    assert redirect_res.headers.get("location", "").endswith("/api/v1/scalar")
