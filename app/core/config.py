@@ -49,7 +49,7 @@ class Settings(BaseSettings):
 
     # Database
     DATABASE_URL: str = (
-        "mssql+pyodbc://sa:YourStrongPassword123!@localhost:1433/mediate_db"
+        "mssql+pyodbc://sa:YourStrongPassword123!@localhost:1433/mediate_mr_db"
         "?driver=ODBC+Driver+18+for+SQL+Server&TrustServerCertificate=yes"
     )
     DB_POOL_SIZE: int = 10

@@ -33,7 +33,7 @@ Built as a robust modular monolith following clean architecture standards (Model
 
 Create `.env` file in the root of `Mediateappbackend-api`:
 ```ini
-DATABASE_URL=mssql+pyodbc://sa:YourPassword@127.0.0.1,1433/mediate_healthcare?driver=ODBC+Driver+18+for+SQL+Server&TrustServerCertificate=yes
+DATABASE_URL=mssql+pyodbc://sa:YourPassword@127.0.0.1,1433/mediate_mr_db?driver=ODBC+Driver+18+for+SQL+Server&TrustServerCertificate=yes
 JWT_SECRET_KEY=your-secure-jwt-secret-key-at-least-32-chars
 JWT_ALGORITHM=HS256
 ACCESS_TOKEN_EXPIRE_MINUTES=15

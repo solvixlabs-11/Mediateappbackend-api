@@ -27,7 +27,7 @@ services:
     environment:
       - ENVIRONMENT=development
       - DEBUG=True
-      - DATABASE_URL=mssql+pyodbc://sa:YourStrongPassword123!@sqlserver:1433/mediate_db?driver=ODBC+Driver+18+for+SQL+Server&TrustServerCertificate=yes
+      - DATABASE_URL=mssql+pyodbc://sa:YourStrongPassword123!@sqlserver:1433/mediate_mr_db?driver=ODBC+Driver+18+for+SQL+Server&TrustServerCertificate=yes
       - SECRET_KEY=development-secret-key-change-in-production-must-be-32-chars-min
       - STORAGE_PROVIDER=local
       - LOCAL_STORAGE_PATH=/app/storage
