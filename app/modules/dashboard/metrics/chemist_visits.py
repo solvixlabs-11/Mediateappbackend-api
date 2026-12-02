@@ -48,7 +48,6 @@ class ChemistVisitsMetric(BaseMetricHandler):
             MetricColumnItem(key="visit_type", label="Visit Type", type="string"),
             MetricColumnItem(key="address", label="Address", type="string"),
             MetricColumnItem(key="verified", label="Verified", type="status"),
-            MetricColumnItem(key="pob_amount", label="POB Amount", type="currency", align="right"),
         ]
 
         visits = (
@@ -74,7 +73,6 @@ class ChemistVisitsMetric(BaseMetricHandler):
                 "visit_type": v.visit_type or "Regular",
                 "address": ch.address if ch else "-",
                 "verified": "VERIFIED" if v.is_geofence_verified else "UNVERIFIED",
-                "pob_amount": float(v.pob_amount or 0.0),
             })
 
         return MetricDetailResponse(

@@ -94,7 +94,6 @@ class AdminVisitsService:
                     employee_id=v.user_id,
                     employee_name=v.user.full_name if v.user else None,
                     city=str(getattr(v.doctor, "city_id", "")) if v.doctor else None,
-                    pob_amount=float(v.pob_amount or 0.0),
                 )
             )
 

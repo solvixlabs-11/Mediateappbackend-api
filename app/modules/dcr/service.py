@@ -207,7 +207,6 @@ class DcrService:
             geofence_radius_meters=radius,
             is_mock_location=payload.is_mock_location,
             remarks=payload.remarks,
-            pob_amount=payload.pob_amount,
             status="SUBMITTED",
             client_uuid=payload.client_uuid or str(uuid.uuid4()),
         )
@@ -370,7 +369,6 @@ class DcrService:
         hsp_count = sum(1 for v in visits if v.customer_type == "HOSPITAL")
         stk_count = sum(1 for v in visits if v.customer_type == "STOCKIST")
         verified_count = sum(1 for v in visits if v.is_geofence_verified)
-        pob_total = sum(float(v.pob_amount or 0.0) for v in visits)
 
         planned_count = len(plans)
         missed_count = sum(1 for p in plans if p.status == "MISSED")
@@ -383,7 +381,6 @@ class DcrService:
             hospital_calls=hsp_count,
             stockist_calls=stk_count,
             geofence_verified_count=verified_count,
-            total_pob_amount=pob_total,
             planned_calls_count=planned_count,
             missed_calls_count=missed_count,
         )
@@ -483,7 +480,6 @@ class DcrService:
             geofence_radius_meters=dcr.geofence_radius_meters,
             is_mock_location=dcr.is_mock_location,
             remarks=dcr.remarks,
-            pob_amount=float(dcr.pob_amount or 0.0),
             status=dcr.status,
             client_uuid=dcr.client_uuid,
             user_name=dcr.user.full_name if dcr.user else None,

@@ -30,7 +30,6 @@ class VisitSampleItem(BaseModel):
     employee_id: int
     employee_name: str | None = None
     city: str | None = None
-    pob_amount: float = 0.0
 
 
 class DeleteVisitsPreviewResponse(BaseModel):

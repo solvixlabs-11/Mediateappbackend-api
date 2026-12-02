@@ -143,7 +143,6 @@ class DcrVisitCreate(BaseModel):
     location_provider: str | None = Field(default=None, max_length=30)
 
     remarks: str | None = None
-    pob_amount: float = Field(default=0.0, ge=0.0)
 
     post_call_analysis: DcrPostCallAnalysisCreate | None = None
     product_details: list[DcrProductDetailCreate] = Field(default_factory=list)
@@ -203,7 +202,6 @@ class DcrVisitResponse(BaseModel):
     is_mock_location: bool
 
     remarks: str | None = None
-    pob_amount: float
     status: str
     client_uuid: str | None = None
     user_name: str | None = None
@@ -267,6 +265,5 @@ class DcrDailySummary(BaseModel):
     hospital_calls: int
     stockist_calls: int
     geofence_verified_count: int
-    total_pob_amount: float
     planned_calls_count: int
     missed_calls_count: int

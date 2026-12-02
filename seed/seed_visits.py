@@ -69,7 +69,7 @@ def run(session: Session, dev: bool = False) -> SeedResult:
             "plan_date": p_date,
             "status": status,
             "priority": "MEDIUM",
-            "visit_purpose": "POB booking & stock movement reconciliation",
+            "visit_purpose": "Stock movement reconciliation & relationship review",
             "client_uuid": f"seed-pv-chm-{chm.id}-{p_date.isoformat()}-{user.id}",
         })
 
@@ -141,7 +141,6 @@ def run(session: Session, dev: bool = False) -> SeedResult:
         pv_id = pv_mapping.get(pv_key)
 
         status = "APPROVED" if day_offset > 2 else ("SUBMITTED" if day_offset > 0 else "DRAFT")
-        pob = 3000.0 + (i * 350.0) if i % 2 == 0 else 0.0
 
         dcr_visits.append({
             "user_id": user.id,
@@ -155,7 +154,6 @@ def run(session: Session, dev: bool = False) -> SeedResult:
             "call_time": now - timedelta(days=day_offset, hours=(i % 8) + 1),
             "call_duration_minutes": 15 + (i % 15),
             "visit_type": "INDEPENDENT" if i % 3 != 0 else "JOINT_WITH_MANAGER",
-            "pob_amount": pob,
             "is_geofence_verified": (i % 6 != 0),
             "distance_to_customer_meters": 45.0 + (i * 3),
             "latitude": 28.6139 + (i * 0.005),
@@ -186,7 +184,6 @@ def run(session: Session, dev: bool = False) -> SeedResult:
             "call_time": now - timedelta(days=day_offset, hours=(i % 6) + 2),
             "call_duration_minutes": 12 + (i % 8),
             "visit_type": "INDEPENDENT",
-            "pob_amount": 4500.0 + (i * 500.0),
             "is_geofence_verified": (i % 7 != 0),
             "distance_to_customer_meters": 30.0 + (i * 4),
             "latitude": 19.0760 + (i * 0.005),
@@ -217,7 +214,6 @@ def run(session: Session, dev: bool = False) -> SeedResult:
             "call_time": now - timedelta(days=day_offset, hours=3),
             "call_duration_minutes": 30 + (i % 15),
             "visit_type": "INDEPENDENT",
-            "pob_amount": 28000.0 + (i * 4000.0),
             "is_geofence_verified": True,
             "distance_to_customer_meters": 22.0,
             "latitude": 12.9716 + (i * 0.005),
@@ -248,7 +244,6 @@ def run(session: Session, dev: bool = False) -> SeedResult:
             "call_time": now - timedelta(days=day_offset, hours=4),
             "call_duration_minutes": 25 + (i % 10),
             "visit_type": "INDEPENDENT",
-            "pob_amount": 15000.0 + (i * 2500.0),
             "is_geofence_verified": True,
             "distance_to_customer_meters": 35.0,
             "latitude": 22.5726 + (i * 0.005),

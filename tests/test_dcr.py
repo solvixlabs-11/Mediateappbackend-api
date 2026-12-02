@@ -141,7 +141,6 @@ def test_dcr_visit_flow_with_geofence_and_followup(client: TestClient) -> None:
         "latitude": 19.05205,
         "longitude": 72.82912,
         "remarks": "Doctor interested in cardio formulation",
-        "pob_amount": 15000.0,
         "client_uuid": "dcr-uuid-001",
         "post_call_analysis": {
             "call_outcome": "HIGHLY_INTERESTED",
@@ -173,7 +172,7 @@ def test_dcr_visit_flow_with_geofence_and_followup(client: TestClient) -> None:
     assert dcr_data["is_geofence_verified"] is True
     assert dcr_data["distance_to_customer_meters"] is not None
     assert dcr_data["distance_to_customer_meters"] < 50.0
-    assert dcr_data["pob_amount"] == 15000.0
+    assert "pob_amount" not in dcr_data
 
     # Verify Post-call analysis and products
     assert dcr_data["post_call_analysis"] is not None
@@ -220,7 +219,7 @@ def test_dcr_visit_flow_with_geofence_and_followup(client: TestClient) -> None:
     assert summary["total_calls"] >= 1
     assert summary["doctor_calls"] >= 1
     assert summary["geofence_verified_count"] >= 1
-    assert summary["total_pob_amount"] >= 15000.0
+    assert "total_pob_amount" not in summary
 
 
 def test_multiple_dcr_visits_without_client_uuid_no_duplicate_error(client: TestClient) -> None:

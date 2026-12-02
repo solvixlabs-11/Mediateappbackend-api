@@ -148,7 +148,6 @@ class DcrRepository:
         geofence_radius_meters: float = 200.0,
         is_mock_location: bool = False,
         remarks: str | None = None,
-        pob_amount: float = 0.0,
         status: str = "SUBMITTED",
         client_uuid: str | None = None,
     ) -> DcrVisit:
@@ -175,7 +174,6 @@ class DcrRepository:
             geofence_radius_meters=geofence_radius_meters,
             is_mock_location=is_mock_location,
             remarks=remarks,
-            pob_amount=pob_amount,
             status=status,
             client_uuid=client_uuid or str(uuid.uuid4()),
         )

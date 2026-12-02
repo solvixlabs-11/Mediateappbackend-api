@@ -30,7 +30,6 @@ class MrWiseVisitsAnalysisReport(BaseReport):
             ReportColumn(key="stockist_visits", label="Stockist / Hospital", type="number", align="right"),
             ReportColumn(key="verified_visits", label="Verified Visits", type="number", align="right"),
             ReportColumn(key="verified_pct", label="Verified %", type="percent", align="right"),
-            ReportColumn(key="pob_total", label="Total POB (₹)", type="currency", align="right"),
         ]
 
     def run_query(self, db: Session, filters: Any, user_ids: list[int] | None, start_utc: datetime | None, end_utc: datetime | None) -> list[dict[str, Any]]:
@@ -50,7 +49,6 @@ class MrWiseVisitsAnalysisReport(BaseReport):
             chm_c = sum(1 for v in visits if v.customer_type == "CHEMIST")
             stk_c = sum(1 for v in visits if v.customer_type in ("STOCKIST", "HOSPITAL"))
             ver_c = sum(1 for v in visits if v.is_geofence_verified)
-            pob = sum(float(v.pob_amount or 0.0) for v in visits)
             pct = round((ver_c / total) * 100, 1) if total else 0.0
 
             rows.append({
@@ -61,19 +59,16 @@ class MrWiseVisitsAnalysisReport(BaseReport):
                 "stockist_visits": stk_c,
                 "verified_visits": ver_c,
                 "verified_pct": f"{pct}%",
-                "pob_total": round(pob, 2),
             })
         return rows
 
     def calculate_summary(self, items: list[dict[str, Any]]) -> dict[str, Any]:
         tot_v = sum(int(i.get("total_visits", 0)) for i in items)
         tot_ver = sum(int(i.get("verified_visits", 0)) for i in items)
-        tot_pob = sum(float(i.get("pob_total", 0.0)) for i in items)
         overall_pct = round((tot_ver / tot_v) * 100, 1) if tot_v else 0.0
         return {
             "total_visits": tot_v,
             "overall_verified_pct": f"{overall_pct}%",
-            "total_pob_collected": round(tot_pob, 2),
         }
 
 ReportEngineRegistry.register(MrWiseVisitsAnalysisReport)

@@ -10,6 +10,8 @@ from fastapi.responses import StreamingResponse
 from sqlalchemy.orm import Session
 
 from app.core.dependencies import get_current_user
+from app.core.scope import UserRole
+from app.core.timezone import ist_today
 from app.db.session import get_db
 from app.modules.dashboard.schemas import (
     AdminLiveActivityResponse,
@@ -20,13 +22,24 @@ from app.modules.dashboard.schemas import (
 )
 from app.modules.dashboard.service import DashboardService
 from app.modules.users.models import ManagerMRAssignment, User
+from app.modules.users.service import UserService
 
 router = APIRouter(prefix="/dashboard", tags=["Dashboard"])
 
 
+def _get_manager_scoped_user_ids(current_user: User, db: Session) -> list[int] | None:
+    """Return allowed MR user IDs for a Manager, or None for Admin."""
+    scope = UserService(db).get_user_scope_context(current_user)
+    if scope.role == UserRole.ADMIN:
+        return None
+    if scope.role == UserRole.MANAGER:
+        return list(dict.fromkeys(scope.team_member_ids))
+    return [current_user.id]
+
+
 def _enforce_drilldown_scope(current_user: User, target_employee_id: int, db: Session) -> None:
     """Validate caller has permission to view employee's drilldown data."""
-    role_code = current_user.role.code if current_user.role else "MR"
+    role_code = current_user.role.code.upper() if current_user.role else "MR"
     if role_code == "ADMIN":
         return
 
@@ -51,13 +64,10 @@ def _enforce_drilldown_scope(current_user: User, target_employee_id: int, db: Se
             .first()
         )
         if not assigned:
-            # Fallback: if no explicit assignment exists in dev seed, check team scope
-            all_mrs = db.query(User).filter(User.id == target_employee_id, User.is_active == True).first()  # noqa: E712
-            if not all_mrs:
-                raise HTTPException(
-                    status_code=status.HTTP_403_FORBIDDEN,
-                    detail="REPORT_SCOPE_DENIED: Manager cannot access metrics outside their assigned team.",
-                )
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="REPORT_SCOPE_DENIED: Manager cannot access metrics outside their assigned team.",
+            )
         return
 
 
@@ -67,8 +77,8 @@ def _enforce_drilldown_scope(current_user: User, target_employee_id: int, db: Se
     summary="Get aggregated visits summary per field employee (Admin Inventory Section 3)",
 )
 def get_visits_summary(
-    from_date: date = Query(default_factory=date.today, alias="from"),
-    to_date: date = Query(default_factory=date.today, alias="to"),
+    from_date: date = Query(default_factory=ist_today, alias="from"),
+    to_date: date = Query(default_factory=ist_today, alias="to"),
     employee_ids: list[int] | None = Query(None),
     state_id: int | None = Query(None),
     territory_id: int | None = Query(None),
@@ -83,6 +93,14 @@ def get_visits_summary(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Access restricted to Admin and Manager roles",
         )
+    allowed_user_ids = _get_manager_scoped_user_ids(current_user, db)
+    if allowed_user_ids is not None and employee_ids:
+        for req_id in employee_ids:
+            if req_id not in allowed_user_ids and req_id != current_user.id:
+                raise HTTPException(
+                    status_code=status.HTTP_403_FORBIDDEN,
+                    detail="REPORT_SCOPE_DENIED: Requested employee is outside your assigned team.",
+                )
     service = DashboardService(db)
     return service.get_visits_summary(
         from_date=from_date,
@@ -92,6 +110,7 @@ def get_visits_summary(
         territory_id=territory_id,
         page=page,
         page_size=page_size,
+        allowed_user_ids=allowed_user_ids,
     )
 
 
@@ -101,8 +120,8 @@ def get_visits_summary(
 )
 def export_visits_summary(
     format: str = Query("xlsx", pattern="^(xlsx|pdf)$"),  # noqa: A002
-    from_date: date = Query(default_factory=date.today, alias="from"),
-    to_date: date = Query(default_factory=date.today, alias="to"),
+    from_date: date = Query(default_factory=ist_today, alias="from"),
+    to_date: date = Query(default_factory=ist_today, alias="to"),
     employee_id: int | None = Query(None),
     employee_ids: list[int] | None = Query(None),
     state_id: int | None = Query(None),
@@ -119,6 +138,15 @@ def export_visits_summary(
             detail="Access restricted to Admin and Manager roles",
         )
 
+    allowed_user_ids = _get_manager_scoped_user_ids(current_user, db)
+    if allowed_user_ids is not None and employee_ids:
+        for req_id in employee_ids:
+            if req_id not in allowed_user_ids and req_id != current_user.id:
+                raise HTTPException(
+                    status_code=status.HTTP_403_FORBIDDEN,
+                    detail="REPORT_SCOPE_DENIED: Requested employee is outside your assigned team.",
+                )
+
     service = DashboardService(db)
     file_bytes = service.export_visits_summary(
         from_date=from_date,
@@ -128,6 +156,7 @@ def export_visits_summary(
         employee_ids=employee_ids,
         state_id=state_id,
         territory_id=territory_id,
+        allowed_user_ids=allowed_user_ids,
     )
     ext = "pdf" if format.lower() == "pdf" else "xlsx"
     media_type = (
@@ -240,8 +269,9 @@ def get_admin_live_activity(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Access restricted to Admin and Manager roles",
         )
+    allowed_user_ids = _get_manager_scoped_user_ids(current_user, db)
     service = DashboardService(db)
-    return service.get_admin_live_activity()
+    return service.get_admin_live_activity(allowed_user_ids=allowed_user_ids)
 
 
 @router.get(
@@ -253,7 +283,7 @@ def get_mr_dashboard(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ) -> MrDashboardResponse:
-    """Fetch personal visits, POB, attendance state, and follow-ups for the authenticated MR."""
+    """Fetch personal visits, attendance state, and follow-ups for the authenticated MR."""
     service = DashboardService(db)
     return service.get_mr_dashboard(current_user.id)
 

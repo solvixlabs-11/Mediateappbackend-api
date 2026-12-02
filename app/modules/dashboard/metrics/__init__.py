@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from app.modules.dashboard.metrics.base import BaseMetricHandler, MetricHandlerContext
+from app.modules.dashboard.metrics.chemist_call_average import ChemistCallAverageMetric
 from app.modules.dashboard.metrics.chemist_visits import ChemistVisitsMetric
 from app.modules.dashboard.metrics.doctor_call_average import DoctorCallAverageMetric
 from app.modules.dashboard.metrics.doctor_visits import DoctorVisitsMetric
@@ -17,11 +18,11 @@ from app.modules.dashboard.metrics.new_stockist_visits import NewStockistVisitsM
 from app.modules.dashboard.metrics.punch_in_time import PunchInTimeMetric
 from app.modules.dashboard.metrics.punch_out_time import PunchOutTimeMetric
 from app.modules.dashboard.metrics.registry import MetricRegistry, metric_registry
+from app.modules.dashboard.metrics.stockist_call_average import StockistCallAverageMetric
 from app.modules.dashboard.metrics.stockist_visits import StockistVisitsMetric
-from app.modules.dashboard.metrics.total_pob import TotalPobMetric
 from app.modules.dashboard.metrics.work_duration import WorkDurationMetric
 
-# Register all 16 metrics in exact canonical reference order
+# Register all active metrics in exact canonical reference order
 _handlers: list[BaseMetricHandler] = [
     ChemistVisitsMetric(),
     NewChemistVisitsMetric(),
@@ -30,6 +31,8 @@ _handlers: list[BaseMetricHandler] = [
     StockistVisitsMetric(),
     NewStockistVisitsMetric(),
     DoctorCallAverageMetric(),
+    ChemistCallAverageMetric(),
+    StockistCallAverageMetric(),
     MissingDoctorMetric(),
     PunchInTimeMetric(),
     FirstCallTimeMetric(),
@@ -38,7 +41,6 @@ _handlers: list[BaseMetricHandler] = [
     MorningCallsMetric(),
     EveningCallsMetric(),
     WorkDurationMetric(),
-    TotalPobMetric(),
 ]
 
 for _h in _handlers:
