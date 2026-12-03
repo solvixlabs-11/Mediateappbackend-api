@@ -29,7 +29,6 @@ class VisitAnalysisReport(BaseReport):
             ReportColumn(key="calls_done", label="Total Calls", type="number", align="right"),
             ReportColumn(key="verified_calls", label="Verified Calls", type="number", align="right"),
             ReportColumn(key="verified_pct", label="Verified %", type="percent", align="right"),
-            ReportColumn(key="pob_total", label="Total POB (₹)", type="currency", align="right"),
             ReportColumn(key="productivity_index", label="Productivity Index", type="string", align="center"),
         ]
 
@@ -44,7 +43,6 @@ class VisitAnalysisReport(BaseReport):
             visits = db.execute(select(DcrVisit).where(DcrVisit.user_id == u.id)).scalars().all()
             tot = len(visits)
             ver = sum(1 for v in visits if v.is_geofence_verified)
-            pob = sum(float(v.pob_amount or 0.0) for v in visits)
             pct = round((ver / tot) * 100, 1) if tot else 0.0
             idx = "HIGH" if tot >= 10 else ("MEDIUM" if tot >= 5 else "LOW")
 
@@ -55,7 +53,6 @@ class VisitAnalysisReport(BaseReport):
                 "calls_done": tot,
                 "verified_calls": ver,
                 "verified_pct": f"{pct}%",
-                "pob_total": round(pob, 2),
                 "productivity_index": idx,
             })
         return rows
@@ -64,7 +61,6 @@ class VisitAnalysisReport(BaseReport):
         return {
             "total_employees_tracked": len(items),
             "total_calls_analyzed": sum(int(i.get("calls_done", 0)) for i in items),
-            "total_pob_generated": round(sum(float(i.get("pob_total", 0.0)) for i in items), 2),
         }
 
 ReportEngineRegistry.register(VisitAnalysisReport)

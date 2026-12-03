@@ -330,7 +330,6 @@ class ReportService:
         chem_calls = sum(1 for v in visits if v.customer_type == "CHEMIST")
         hosp_calls = sum(1 for v in visits if v.customer_type == "HOSPITAL")
         stock_calls = sum(1 for v in visits if v.customer_type == "STOCKIST")
-        total_pob = sum(float(v.pob_amount or 0.0) for v in visits)
 
         att_stmt = self.db.query(Attendance)
         if user_ids is not None:
@@ -356,7 +355,6 @@ class ReportService:
                 email=mr.email,
                 territory_name="General Field",
                 total_calls=sum(1 for v in visits if v.user_id == mr.id),
-                total_pob=sum(float(v.pob_amount or 0.0) for v in visits if v.user_id == mr.id),
                 call_average=round(
                     sum(1 for v in visits if v.user_id == mr.id) / max(total_att, 1), 1
                 ),
@@ -387,7 +385,6 @@ class ReportService:
                 chemist_calls=chem_calls,
                 hospital_calls=hosp_calls,
                 stockist_calls=stock_calls,
-                total_pob=total_pob,
                 average_calls_per_day=round(total_calls / max(total_att, 1), 1),
                 total_attendance_days=total_att,
                 geofence_compliance_rate=compliance,

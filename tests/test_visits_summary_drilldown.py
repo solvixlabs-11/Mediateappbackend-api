@@ -57,10 +57,11 @@ def mr_token(mr_user):
     return token
 
 
-def test_metric_registry_contains_16_metrics():
-    """Verify registry loads all 16 canonical metrics."""
+def test_metric_registry_contains_17_metrics():
+    """Verify registry loads all 17 canonical metrics without total_pob."""
     keys = metric_registry.get_keys()
-    assert len(keys) == 16
+    assert len(keys) == 17
+    assert "total_pob" not in keys
     expected = [
         "chemist_visits",
         "new_chemist_visits",
@@ -69,6 +70,8 @@ def test_metric_registry_contains_16_metrics():
         "stockist_visits",
         "new_stockist_visits",
         "doctor_call_average",
+        "chemist_call_average",
+        "stockist_call_average",
         "missing_doctor",
         "punch_in_time",
         "first_call_time",
@@ -77,7 +80,6 @@ def test_metric_registry_contains_16_metrics():
         "morning_calls",
         "evening_calls",
         "work_duration",
-        "total_pob",
     ]
     for k in expected:
         assert k in keys
@@ -101,26 +103,42 @@ def test_visits_summary_returns_dynamic_metrics(client, admin_token, mr_user):
 
     emp = data["items"][0]
     assert "metrics" in emp
-    assert len(emp["metrics"]) == 16
+    assert len(emp["metrics"]) == 17
+    assert "total_pob" not in emp
+    assert emp["call_average_target"] == 8
 
     # Verify metric keys present
     metric_keys = [m["key"] for m in emp["metrics"]]
     assert "chemist_visits" in metric_keys
     assert "doctor_call_average" in metric_keys
-    assert "total_pob" in metric_keys
+    assert "chemist_call_average" in metric_keys
+    assert "stockist_call_average" in metric_keys
+    assert "total_pob" not in metric_keys
 
-    # Verify colors
+    # Verify colors & targets
     color_map = {m["key"]: m["color_group"] for m in emp["metrics"]}
     assert color_map["doctor_visits"] == "primary"
     assert color_map["doctor_call_average"] == "success"
+    assert color_map["chemist_call_average"] == "success"
+    assert color_map["stockist_call_average"] == "success"
     assert color_map["missing_doctor"] == "success"
-    assert color_map["total_pob"] == "danger"
+    target_map = {m["key"]: m.get("target") for m in emp["metrics"]}
+    assert target_map["doctor_call_average"] == 8
+    assert target_map["chemist_call_average"] == 8
+    assert target_map["stockist_call_average"] == 8
 
 
 def test_metric_drilldown_table_metrics(client, admin_token, mr_user):
     """Verify TABLE kind metric drilldown returns correct schema, meta, and rows."""
     headers = {"Authorization": f"Bearer {admin_token}"}
-    for metric_key in ["chemist_visits", "doctor_visits", "stockist_visits"]:
+    for metric_key in [
+        "chemist_visits",
+        "doctor_visits",
+        "stockist_visits",
+        "doctor_call_average",
+        "chemist_call_average",
+        "stockist_call_average",
+    ]:
         res = client.get(
             f"/api/v1/dashboard/visits-summary/{mr_user.id}/metrics/{metric_key}",
             params={"from": "2020-01-01", "to": "2030-12-31", "page": 1, "page_size": 10},
@@ -164,19 +182,14 @@ def test_metric_drilldown_timeline_metric(client, admin_token, mr_user):
     assert "events" in data
 
 
-def test_total_pob_coming_soon(client, admin_token, mr_user):
-    """Verify total_pob returns status COMING_SOON and no fake rows."""
+def test_total_pob_removed(client, admin_token, mr_user):
+    """Verify total_pob metric is completely removed and returns 400."""
     headers = {"Authorization": f"Bearer {admin_token}"}
     res = client.get(
         f"/api/v1/dashboard/visits-summary/{mr_user.id}/metrics/total_pob",
         headers=headers,
     )
-    assert res.status_code == 200
-    data = res.json()
-    assert data["meta"]["status"] == "COMING_SOON"
-    assert data["meta"]["unavailable_reason"] is not None
-    assert len(data["rows"]) == 0
-    assert data["total"] == 0
+    assert res.status_code == 400
 
 
 def test_scope_enforcement(client, mr_token, mr_user, db_session):

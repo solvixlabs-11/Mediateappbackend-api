@@ -7,6 +7,7 @@ from fastapi import APIRouter, Depends, Query, status
 from sqlalchemy.orm import Session
 
 from app.core.dependencies import get_current_user
+from app.core.timezone import ist_today
 from app.db.session import get_db
 from app.modules.dcr.schemas import (
     DcrDailySummary,
@@ -91,7 +92,7 @@ def get_dcr_visit(
     summary="Get daily DCR metrics and call counts",
 )
 def get_daily_summary(
-    dcr_date: date = Query(default_factory=date.today),
+    dcr_date: date = Query(default_factory=ist_today),
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ) -> DcrDailySummary:

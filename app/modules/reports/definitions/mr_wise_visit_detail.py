@@ -31,7 +31,6 @@ class MrWiseVisitDetailReport(BaseReport):
             ReportColumn(key="customer_type", label="Type", type="string", align="center"),
             ReportColumn(key="speciality", label="Speciality / Details", type="string"),
             ReportColumn(key="verified", label="Geofence Verified", type="status", align="center"),
-            ReportColumn(key="pob_amount", label="POB Amount (₹)", type="currency", align="right"),
             ReportColumn(key="remarks", label="Remarks", type="string"),
         ]
 
@@ -73,19 +72,16 @@ class MrWiseVisitDetailReport(BaseReport):
                 "customer_type": v.customer_type,
                 "speciality": spec,
                 "verified": "VERIFIED" if v.is_geofence_verified else "UNVERIFIED",
-                "pob_amount": float(v.pob_amount or 0.0),
                 "remarks": v.remarks or "-",
             })
         return rows
 
     def calculate_summary(self, items: list[dict[str, Any]]) -> dict[str, Any]:
-        total_pob = sum(float(i.get("pob_amount", 0.0)) for i in items)
         verified_cnt = sum(1 for i in items if i.get("verified") == "VERIFIED")
         v_pct = round((verified_cnt / len(items)) * 100, 1) if items else 0.0
         return {
             "total_visits": len(items),
             "verified_percentage": f"{v_pct}%",
-            "total_pob_amount": round(total_pob, 2),
         }
 
 ReportEngineRegistry.register(MrWiseVisitDetailReport)

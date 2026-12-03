@@ -122,7 +122,6 @@ class ReportsSummaryResponse(BaseModel):
     chemist_calls: int = 0
     hospital_calls: int = 0
     stockist_calls: int = 0
-    total_pob: float = 0.0
     average_calls_per_day: float = 0.0
     total_attendance_days: int = 0
     geofence_compliance_rate: float = 0.0
@@ -138,7 +137,6 @@ class MRPerformanceReportItem(BaseModel):
     email: str
     territory_name: str | None = None
     total_calls: int = 0
-    total_pob: float = 0.0
     call_average: float = 0.0
     geofence_verified_calls: int = 0
     geofence_compliance: float = 0.0

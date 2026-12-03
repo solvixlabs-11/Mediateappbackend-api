@@ -117,6 +117,7 @@ def run_smoke_matrix() -> int:
             query_params: dict[str, Any] = {
                 "page": 1,
                 "page_size": 5,
+                "employee_id": user_ids_by_role["MR"],
                 "from": "2020-01-01",
                 "to": "2030-12-31",
                 "month": 11,

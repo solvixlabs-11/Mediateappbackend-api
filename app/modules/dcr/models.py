@@ -129,7 +129,6 @@ class DcrVisit(Base):
     is_mock_location: Mapped[bool] = mapped_column(Boolean, default=False)
 
     remarks: Mapped[str | None] = mapped_column(Text, nullable=True)
-    pob_amount: Mapped[float] = mapped_column(Numeric(12, 2), default=0.0)
     status: Mapped[str] = mapped_column(
         String(50), default="SUBMITTED", index=True
     )  # DRAFT, SUBMITTED, APPROVED, REJECTED

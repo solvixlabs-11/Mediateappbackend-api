@@ -68,7 +68,6 @@ class EveningCallsMetric(BaseMetricHandler):
             MetricColumnItem(key="area", label="Area", type="string"),
             MetricColumnItem(key="city", label="City", type="string"),
             MetricColumnItem(key="verified", label="Verified", type="status"),
-            MetricColumnItem(key="pob_amount", label="POB Amount", type="currency", align="right"),
         ]
 
         paged_visits = filtered[(ctx.page - 1) * ctx.page_size : ctx.page * ctx.page_size]
@@ -99,7 +98,6 @@ class EveningCallsMetric(BaseMetricHandler):
                 "area": city,
                 "city": city,
                 "verified": "VERIFIED" if v.is_geofence_verified else "UNVERIFIED",
-                "pob_amount": float(v.pob_amount or 0.0),
             })
 
         return MetricDetailResponse(

@@ -235,7 +235,7 @@
     "status": "PARTIAL",
     "tier": "T2",
     "ourApp": "Visit type is a fixed list today",
-    "purpose": "Configurable visit types: Regular, Joint Call, Campaign, Follow-up, POB Booking."
+    "purpose": "Configurable visit types: Regular, Joint Call, Campaign, Follow-up."
   },
   {
     "id": 18,
@@ -341,7 +341,7 @@
     "status": "HAVE",
     "tier": "T1",
     "ourApp": "DCR (P4)",
-    "purpose": "Review and record field calls made to chemist shops, POB bookings, stockist linkages."
+    "purpose": "Review and record field calls made to chemist shops and stockist linkages."
   },
   {
     "id": 40,
