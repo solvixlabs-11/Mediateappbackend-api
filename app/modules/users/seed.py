@@ -72,6 +72,9 @@ INITIAL_PERMISSIONS = [
     {"code": "tasks:read", "module": "tasks", "description": "View tasks"},
     {"code": "tasks:write", "module": "tasks", "description": "Create and update tasks"},
     {"code": "reports:read", "module": "reports", "description": "View analytics and reports"},
+    # Security monitoring (ADMIN only)
+    {"code": "security:read", "module": "security", "description": "View security events, devices and GPS evidence"},
+    {"code": "security:manage", "module": "security", "description": "Block devices and revoke user sessions"},
 ]
 
 DEV_SAMPLE_USERS = [

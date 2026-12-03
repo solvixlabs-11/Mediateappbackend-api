@@ -4,7 +4,7 @@ import json
 from functools import lru_cache
 from typing import Literal
 
-from pydantic import field_validator
+from pydantic import field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -49,7 +49,7 @@ class Settings(BaseSettings):
 
     # Database
     DATABASE_URL: str = (
-        "mssql+pyodbc://sa:YourStrongPassword123!@localhost:1433/mediate_db"
+        "mssql+pyodbc://sa:YourStrongPassword123!@localhost:1433/mediate_mr_db"
         "?driver=ODBC+Driver+18+for+SQL+Server&TrustServerCertificate=yes"
     )
     DB_POOL_SIZE: int = 10
@@ -64,6 +64,50 @@ class Settings(BaseSettings):
     ARGON2_MEMORY_COST: int = 65536
     ARGON2_PARALLELISM: int = 2
 
+    # JWT hardening (see docs: SECURITY_CONFIGURATION_GUIDE.md)
+    JWT_ISSUER: str = "mediate-mr-api"
+    JWT_AUDIENCE: str = "mediate-mr-clients"
+    # Accept access tokens issued before iss/aud/jti/sid were added. Turn OFF 15+ minutes after deploying.
+    JWT_ACCEPT_LEGACY_TOKENS: bool = True
+
+    # Brute-force protection
+    LOGIN_MAX_FAILED_ATTEMPTS: int = 5
+    LOGIN_LOCKOUT_MINUTES: int = 15
+
+    # Sessions & devices
+    MAX_ACTIVE_DEVICES_MR: int = 1
+    MAX_ACTIVE_DEVICES_OTHER: int = 3
+    DEVELOPER_OPTIONS_POLICY: Literal["BLOCK", "FLAG", "OFF"] = "BLOCK"  # blocks attendance/visit submissions
+    ROOT_POLICY: Literal["BLOCK", "FLAG", "OFF"] = "FLAG"
+    EMULATOR_POLICY: Literal["BLOCK", "FLAG", "OFF"] = "FLAG"
+
+    # Rate limiting (in-memory, per process; use a shared store when running several workers)
+    RATE_LIMIT_ENABLED: bool = True
+    RATE_LIMIT_LOGIN_PER_MINUTE: int = 20  # per client IP
+    RATE_LIMIT_REFRESH_PER_MINUTE: int = 60  # per client IP
+    RATE_LIMIT_GENERAL_PER_MINUTE: int = 600  # per client IP
+
+    # HTTP hardening
+    MAX_REQUEST_BODY_BYTES: int = 1_048_576  # 1 MiB for JSON endpoints
+    MAX_UPLOAD_BODY_BYTES: int = 12 * 1024 * 1024  # file uploads (files endpoint allows 10 MB payload)
+    TRUSTED_PROXY_IPS: list[str] = []  # only these peers may set X-Forwarded-For
+    ALLOWED_HOSTS: list[str] = []  # empty = do not enforce the Host header
+    EXPOSE_API_DOCS: bool | None = None  # None = on in development, off in production
+    HSTS_ENABLED: bool | None = None  # None = on in production only
+
+    # GPS risk engine (all thresholds documented in SECURITY_CONFIGURATION_GUIDE.md)
+    GPS_ENFORCEMENT_MODE: Literal["OBSERVE", "ENFORCE"] = "OBSERVE"
+    GPS_MAX_ACCURACY_M: float = 100.0  # reject above (ENFORCE)
+    GPS_WARN_ACCURACY_M: float = 50.0  # flag above
+    GPS_MAX_AGE_SECONDS: int = 120  # location older than this is stale
+    GPS_MAX_FUTURE_SKEW_SECONDS: int = 60
+    GPS_MAX_SPEED_KMH: float = 120.0
+    GPS_JUMP_KM: float = 5.0
+    GPS_JUMP_WINDOW_SECONDS: int = 60
+    GPS_DUPLICATE_WINDOW_SECONDS: int = 300
+    GPS_CLIENT_TIME_SKEW_SECONDS: int = 600
+    SECURITY_NOTIFY_ADMINS: bool = True
+
     # Storage
     STORAGE_PROVIDER: Literal["local", "s3", "azure"] = "local"
     LOCAL_STORAGE_PATH: str = "./storage"
@@ -77,6 +121,31 @@ class Settings(BaseSettings):
     VISITS_MORNING_CUTOFF_HOUR: int = 14
     VISITS_MISSING_DOCTOR_DAYS: int = 30
     VISITS_CALL_AVERAGE_DAYS: int = 30
+
+
+    @model_validator(mode="after")
+    def _production_guards(self) -> "Settings":
+        """Refuse to start staging/production with development defaults."""
+        if self.ENVIRONMENT in ("staging", "production"):
+            problems: list[str] = []
+            default_secret = type(self).model_fields["SECRET_KEY"].default
+            if self.SECRET_KEY == default_secret or len(self.SECRET_KEY) < 32:
+                problems.append("SECRET_KEY must be a unique random value of at least 32 characters")
+            if self.DEBUG:
+                problems.append("DEBUG must be False")
+            if "*" in self.ALLOWED_ORIGINS:
+                problems.append("ALLOWED_ORIGINS must list explicit origins (no '*')")
+            if problems:
+                raise ValueError("Unsafe " + self.ENVIRONMENT + " configuration: " + "; ".join(problems))
+        return self
+
+    @property
+    def docs_enabled(self) -> bool:
+        return self.EXPOSE_API_DOCS if self.EXPOSE_API_DOCS is not None else self.ENVIRONMENT != "production"
+
+    @property
+    def hsts_enabled(self) -> bool:
+        return self.HSTS_ENABLED if self.HSTS_ENABLED is not None else self.ENVIRONMENT == "production"
 
 
 @lru_cache

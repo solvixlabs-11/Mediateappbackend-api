@@ -35,5 +35,5 @@ def test_reports_endpoint(client: TestClient) -> None:
         summary = data["summary"]
         assert "total_calls" in summary
         assert "doctor_calls" in summary
-        assert "total_pob" in summary
+        assert "total_pob" not in summary
         assert "average_calls_per_day" in summary

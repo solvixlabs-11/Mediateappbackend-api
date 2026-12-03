@@ -43,7 +43,6 @@ def test_delete_my_visits_with_side_effects_and_restore(client: TestClient, db_s
         customer_type="DOCTOR",
         planned_visit_id=planned.id,
         status="SUBMITTED",
-        pob_amount=1500.0,
     )
     db_session.add(visit)
     db_session.flush()

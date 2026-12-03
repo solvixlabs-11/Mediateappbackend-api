@@ -9,11 +9,15 @@ from fastapi import HTTPException, status
 from sqlalchemy import extract, func
 from sqlalchemy.orm import Session, selectinload
 
-from app.core.timezone import format_ist, to_ist
+from app.core.timezone import format_ist, ist_today, to_ist
 from app.modules.approvals.models import ApprovalRequest
 from app.modules.attendance.models import Attendance
 from app.modules.customers.models import Chemist, Doctor, Stockist
 from app.modules.dashboard.metrics import MetricHandlerContext, metric_registry
+from app.modules.dashboard.metrics.call_average_base import (
+    CALL_AVERAGE_TARGET,
+    compute_call_average,
+)
 from app.modules.dashboard.schemas import (
     AdminLiveActivityResponse,
     EmployeeVisitSummaryItem,
@@ -38,20 +42,24 @@ class DashboardService:
     def __init__(self, db: Session) -> None:
         self.db = db
 
-    def get_admin_live_activity(self) -> AdminLiveActivityResponse:
+    def get_admin_live_activity(
+        self, allowed_user_ids: list[int] | None = None
+    ) -> AdminLiveActivityResponse:
         """Fetch real-time field activity summary and per-MR status (Section 8.2)."""
-        today = date.today()
+        today = ist_today()
         now = datetime.utcnow()
 
-        # 1. Fetch field MR users
-        mr_users = (
+        # 1. Fetch field MR users (scoped to allowed_user_ids when caller is a Manager)
+        mr_query = (
             self.db.query(User)
             .join(User.role)
             .filter(Role.code == "MR", User.is_active == True, User.is_deleted == False)  # noqa: E712
-            .all()
         )
-        if not mr_users:
-            # Fallback to non-admin users for development/test environments
+        if allowed_user_ids is not None:
+            mr_query = mr_query.filter(User.id.in_(allowed_user_ids)) if allowed_user_ids else mr_query.filter(User.id == -1)
+        mr_users = mr_query.all()
+        if not mr_users and allowed_user_ids is None:
+            # Fallback to non-admin users only for Admin in dev/test environments
             mr_users = (
                 self.db.query(User)
                 .join(User.role)
@@ -134,7 +142,6 @@ class DashboardService:
         total_calls_today = len(visits)
         doctors_visited = sum(1 for v in visits if v.customer_type == "DOCTOR")
         chemists_visited = sum(1 for v in visits if v.customer_type == "CHEMIST")
-        total_pob_today = float(sum(float(v.pob_amount or 0.0) for v in visits))
 
         for user in mr_users:
             att = attendance_by_user.get(user.id)
@@ -239,7 +246,6 @@ class DashboardService:
             total_calls_today=total_calls_today,
             doctors_visited=doctors_visited,
             chemists_visited=chemists_visited,
-            total_pob_today=round(total_pob_today, 2),
             attendance_pct=attendance_pct,
             not_checked_in_count=not_checked_in_count,
         )
@@ -259,7 +265,7 @@ class DashboardService:
 
     def get_mr_dashboard(self, user_id: int) -> MrDashboardResponse:
         """Fetch personal performance and KPI rollup for field MR."""
-        today = date.today()
+        today = ist_today()
 
         # 1. Today's attendance
         att = (
@@ -283,9 +289,10 @@ class DashboardService:
         visits_today = len(today_visits)
         doctors_visited = sum(1 for v in today_visits if v.customer_type == "DOCTOR")
         chemists_visited = sum(1 for v in today_visits if v.customer_type == "CHEMIST")
-        pob_today = float(sum(float(v.pob_amount or 0.0) for v in today_visits))
+        stockists_visited = sum(1 for v in today_visits if v.customer_type == "STOCKIST")
+        today_working_days = 1 if (att or today_visits) else 0
 
-        # 3. Monthly visits and POB
+        # 3. Monthly visits
         month_visits = (
             self.db.query(DcrVisit)
             .filter(
@@ -296,7 +303,6 @@ class DashboardService:
             .all()
         )
         monthly_visits = len(month_visits)
-        monthly_pob = float(sum(float(v.pob_amount or 0.0) for v in month_visits))
 
         # 4. Pending followups
         pending_followups = (
@@ -319,16 +325,19 @@ class DashboardService:
             visits_target=12,
             doctors_visited=doctors_visited,
             chemists_visited=chemists_visited,
-            pob_today=round(pob_today, 2),
+            stockists_visited=stockists_visited,
+            doctor_call_average=compute_call_average(doctors_visited, today_working_days),
+            chemist_call_average=compute_call_average(chemists_visited, today_working_days),
+            stockist_call_average=compute_call_average(stockists_visited, today_working_days),
+            call_average_target=CALL_AVERAGE_TARGET,
             monthly_visits=monthly_visits,
             monthly_target=240,
-            monthly_pob=round(monthly_pob, 2),
             pending_followups_count=int(pending_followups),
         )
 
     def get_manager_dashboard(self, manager_id: int) -> ManagerDashboardResponse:
         """Fetch team performance and pending approvals overview for Manager."""
-        today = date.today()
+        today = ist_today()
 
         # 1. Fetch assigned MRs
         assigned_mrs = (
@@ -373,7 +382,6 @@ class DashboardService:
             .all()
         )
         calls_today = len(team_visits)
-        total_pob_today = float(sum(float(v.pob_amount or 0.0) for v in team_visits))
 
         # 4. Pending approvals count
         pending_approvals = (
@@ -394,7 +402,6 @@ class DashboardService:
             team_size=team_size,
             checked_in_today=int(checked_in),
             calls_today=calls_today,
-            total_pob_today=round(total_pob_today, 2),
             pending_approvals_count=int(pending_approvals),
             team_coverage_pct=min(100.0, coverage_pct),
         )
@@ -408,6 +415,7 @@ class DashboardService:
         territory_id: int | None = None,
         page: int = 1,
         page_size: int = 20,
+        allowed_user_ids: list[int] | None = None,
     ) -> VisitsSummaryResponse:
         """Fetch aggregated visits summary per field employee within date range."""
         query = (
@@ -419,6 +427,9 @@ class DashboardService:
                 User.is_deleted == False,  # noqa: E712
             )
         )
+
+        if allowed_user_ids is not None:
+            query = query.filter(User.id.in_(allowed_user_ids)) if allowed_user_ids else query.filter(User.id == -1)
 
         if employee_ids:
             query = query.filter(User.id.in_(employee_ids))
@@ -587,9 +598,11 @@ class DashboardService:
             punch_out_time = format_ist(max(check_outs), "%I:%M %p") if check_outs else None
             work_duration = sum(a.total_work_minutes or 0 for a in u_atts) if u_atts else None
 
-            # Working days attended
+            # Working days attended & category call averages (target = 8)
             working_days = len(u_atts) if u_atts else (1 if u_visits else 0)
-            doc_avg = round(doctor_visits / working_days, 1) if working_days > 0 else 0.0
+            doc_avg = compute_call_average(doctor_visits, working_days)
+            chem_avg = compute_call_average(chemist_visits, working_days)
+            stk_avg = compute_call_average(stockist_visits, working_days)
 
             # Missing doctors calculation
             user_terr_ids = [a.territory_id for a in assignments if getattr(a, "unassigned_at", None) is None and a.territory_id]
@@ -663,6 +676,27 @@ class DashboardService:
                     label="DOCTOR CALL AVERAGE",
                     value=doc_avg,
                     formatted_value=f"{doc_avg:.1f}",
+                    target=CALL_AVERAGE_TARGET,
+                    kind="TABLE",
+                    color_group="success",
+                    status="AVAILABLE",
+                ),
+                MetricCardRowItem(
+                    key="chemist_call_average",
+                    label="CHEMIST CALL AVERAGE",
+                    value=chem_avg,
+                    formatted_value=f"{chem_avg:.1f}",
+                    target=CALL_AVERAGE_TARGET,
+                    kind="TABLE",
+                    color_group="success",
+                    status="AVAILABLE",
+                ),
+                MetricCardRowItem(
+                    key="stockist_call_average",
+                    label="STOCKIST CALL AVERAGE",
+                    value=stk_avg,
+                    formatted_value=f"{stk_avg:.1f}",
+                    target=CALL_AVERAGE_TARGET,
                     kind="TABLE",
                     color_group="success",
                     status="AVAILABLE",
@@ -739,16 +773,6 @@ class DashboardService:
                     color_group="primary",
                     status="AVAILABLE",
                 ),
-                MetricCardRowItem(
-                    key="total_pob",
-                    label="TOTAL POB",
-                    value=None,
-                    formatted_value="-",
-                    kind="TABLE",
-                    color_group="danger",
-                    status="COMING_SOON",
-                    unavailable_reason="Order billing and POB processing module will be activated in Phase 8",
-                ),
             ]
 
             items.append(
@@ -768,6 +792,9 @@ class DashboardService:
                     stockist_visits=stockist_visits,
                     new_stockist_visits=new_stock,
                     doctor_call_average=doc_avg,
+                    chemist_call_average=chem_avg,
+                    stockist_call_average=stk_avg,
+                    call_average_target=CALL_AVERAGE_TARGET,
                     missing_doctor=missing_docs_count,
                     punch_in_time=punch_in_time,
                     first_call_time=first_call,
@@ -776,7 +803,6 @@ class DashboardService:
                     morning_calls=morning_calls,
                     evening_calls=evening_calls,
                     work_duration_minutes=work_duration,
-                    total_pob=None,
                     metrics=metric_rows,
                 )
             )
@@ -964,6 +990,7 @@ class DashboardService:
         employee_ids: list[int] | None = None,
         state_id: int | None = None,
         territory_id: int | None = None,
+        allowed_user_ids: list[int] | None = None,
     ) -> bytes:
         """Export Visits Summary (single employee or filtered team) as XLSX or PDF."""
         from datetime import UTC, datetime
@@ -984,6 +1011,7 @@ class DashboardService:
             territory_id=territory_id,
             page=1,
             page_size=500,
+            allowed_user_ids=allowed_user_ids,
         )
 
         columns = [
@@ -995,31 +1023,30 @@ class DashboardService:
             ReportColumn(key="chemist_visits", label="Chem Visits", type="number", align="right"),
             ReportColumn(key="new_chemist_visits", label="New Chem", type="number", align="right"),
             ReportColumn(key="stockist_visits", label="Stk Visits", type="number", align="right"),
-            ReportColumn(key="doctor_call_average", label="Dr Avg", type="number", align="right"),
+            ReportColumn(key="new_stockist_visits", label="New Stk", type="number", align="right"),
+            ReportColumn(key="doctor_call_average", label="Dr Avg (T:8)", type="number", align="right"),
+            ReportColumn(key="chemist_call_average", label="Chem Avg (T:8)", type="number", align="right"),
+            ReportColumn(key="stockist_call_average", label="Stk Avg (T:8)", type="number", align="right"),
             ReportColumn(key="missing_doctor", label="Missing Dr", type="number", align="right"),
             ReportColumn(key="punch_in_time", label="Punch In", type="string", align="center"),
             ReportColumn(key="first_call_time", label="First Call", type="string", align="center"),
             ReportColumn(key="last_call_time", label="Last Call", type="string", align="center"),
             ReportColumn(key="punch_out_time", label="Punch Out", type="string", align="center"),
             ReportColumn(key="work_duration", label="Duration", type="string", align="center"),
-            ReportColumn(key="total_pob", label="Total POB", type="currency", align="right"),
         ]
 
         rows: list[dict[str, Any]] = []
         total_dr = 0
         total_chem = 0
         total_stk = 0
-        total_pob = 0.0
 
         for item in summary_res.items:
             dr = item.doctor_visits or 0
             ch = item.chemist_visits or 0
             st = item.stockist_visits or 0
-            pob = float(item.total_pob or 0.0)
             total_dr += dr
             total_chem += ch
             total_stk += st
-            total_pob += pob
 
             mins = item.work_duration_minutes
             dur_str = f"{mins // 60}h {mins % 60}m" if mins is not None and mins > 0 else "-"
@@ -1034,14 +1061,16 @@ class DashboardService:
                     "chemist_visits": ch,
                     "new_chemist_visits": item.new_chemist_visits or 0,
                     "stockist_visits": st,
+                    "new_stockist_visits": item.new_stockist_visits or 0,
                     "doctor_call_average": round(float(item.doctor_call_average or 0.0), 1),
+                    "chemist_call_average": round(float(item.chemist_call_average or 0.0), 1),
+                    "stockist_call_average": round(float(item.stockist_call_average or 0.0), 1),
                     "missing_doctor": item.missing_doctor or 0,
                     "punch_in_time": item.punch_in_time or "-",
                     "first_call_time": item.first_call_time or "-",
                     "last_call_time": item.last_call_time or "-",
                     "punch_out_time": item.punch_out_time or "-",
                     "work_duration": dur_str,
-                    "total_pob": round(pob, 2),
                 }
             )
 
@@ -1072,7 +1101,6 @@ class DashboardService:
             "Total Doctor Visits": total_dr,
             "Total Chemist Visits": total_chem,
             "Total Stockist Visits": total_stk,
-            "Total POB (INR)": round(total_pob, 2),
         }
 
         if export_format.lower() == "pdf":

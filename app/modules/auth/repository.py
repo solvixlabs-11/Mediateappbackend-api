@@ -69,14 +69,21 @@ class AuthRepository:
         token_hash: str,
         family_id: str,
         expires_at: datetime,
+        device_id: str | None = None,
+        ip_address: str | None = None,
+        user_agent: str | None = None,
     ) -> RefreshToken:
-        """Store newly generated hashed refresh token with family tracking."""
+        """Store newly generated hashed refresh token with family tracking and session metadata."""
         token_entry = RefreshToken(
             user_id=user_id,
             token_hash=token_hash,
             family_id=family_id,
             is_revoked=False,
             expires_at=expires_at,
+            device_id=device_id,
+            ip_address=ip_address,
+            user_agent=(user_agent or "")[:255] or None,
+            last_used_at=datetime.now(UTC),
         )
         self.db.add(token_entry)
         self.db.flush()
@@ -109,6 +116,34 @@ class AuthRepository:
         count = (
             self.db.query(RefreshToken)
             .filter(
+                RefreshToken.family_id == family_id,
+                RefreshToken.is_revoked == False,  # noqa: E712
+            )
+            .update({"is_revoked": True})
+        )
+        self.db.flush()
+        return count
+
+    def list_active_sessions(self, user_id: int) -> list[RefreshToken]:
+        """Currently valid refresh tokens (one per session family), most recently used first."""
+        return (
+            self.db.query(RefreshToken)
+            .filter(
+                RefreshToken.user_id == user_id,
+                RefreshToken.is_revoked == False,  # noqa: E712
+                RefreshToken.expires_at > datetime.now(UTC),
+                RefreshToken.is_deleted == False,  # noqa: E712
+            )
+            .order_by(RefreshToken.last_used_at.desc())
+            .all()
+        )
+
+    def revoke_session(self, user_id: int, family_id: str) -> int:
+        """Revoke one session family belonging to the user."""
+        count = (
+            self.db.query(RefreshToken)
+            .filter(
+                RefreshToken.user_id == user_id,
                 RefreshToken.family_id == family_id,
                 RefreshToken.is_revoked == False,  # noqa: E712
             )

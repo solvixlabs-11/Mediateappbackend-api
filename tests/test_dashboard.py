@@ -41,7 +41,7 @@ def test_admin_live_activity_endpoint(client: TestClient) -> None:
     assert "total_calls_today" in summary
     assert "doctors_visited" in summary
     assert "chemists_visited" in summary
-    assert "total_pob_today" in summary
+    assert "total_pob_today" not in summary
     assert "attendance_pct" in summary
     assert "not_checked_in_count" in summary
 
@@ -101,10 +101,14 @@ def test_mr_dashboard_endpoint(client: TestClient) -> None:
     assert data["attendance_status"] in ("CHECKED_IN", "CHECKED_OUT", "NOT_CHECKED_IN")
     assert "visits_today" in data
     assert "visits_target" in data
-    assert "pob_today" in data
+    assert "pob_today" not in data
+    assert "doctor_call_average" in data
+    assert "chemist_call_average" in data
+    assert "stockist_call_average" in data
+    assert data["call_average_target"] == 8
     assert "monthly_visits" in data
     assert "monthly_target" in data
-    assert "monthly_pob" in data
+    assert "monthly_pob" not in data
     assert "pending_followups_count" in data
 
 
@@ -123,7 +127,7 @@ def test_manager_dashboard_endpoint(client: TestClient) -> None:
     assert "team_size" in data
     assert "checked_in_today" in data
     assert "calls_today" in data
-    assert "total_pob_today" in data
+    assert "total_pob_today" not in data
     assert "pending_approvals_count" in data
     assert "team_coverage_pct" in data
 

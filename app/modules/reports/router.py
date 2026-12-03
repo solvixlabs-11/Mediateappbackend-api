@@ -12,7 +12,17 @@ from fastapi.responses import StreamingResponse
 from sqlalchemy.orm import Session
 
 from app.core.dependencies import get_current_user
+from app.core.timezone import ist_today
 from app.db.session import get_db
+from app.modules.reports.mr_activity_export import (
+    generate_mr_activity_excel,
+    generate_mr_activity_pdf,
+)
+from app.modules.reports.mr_activity_schemas import (
+    MrActivityEmployeeOption,
+    MrActivityReportResponse,
+)
+from app.modules.reports.mr_activity_service import MrActivityReportService
 from app.modules.reports.schemas import (
     ReportCatalogV3Response,
     ReportDefinitionItem,
@@ -101,6 +111,82 @@ def get_reports_dashboard(
         context=scope,
         start_date=start_date,
         end_date=end_date,
+    )
+
+
+@router.get(
+    "/mr-activity/mrs",
+    response_model=list[MrActivityEmployeeOption],
+    summary="List authorized MRs for the Individual MR Activity Report",
+)
+def list_mr_activity_employees(
+    search: str | None = Query(None, description="Search MR by name or employee code"),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+) -> list[MrActivityEmployeeOption]:
+    """Return all MRs for Admin, or strictly assigned MRs for Manager."""
+    scope = UserService(db).get_user_scope_context(current_user)
+    return MrActivityReportService(db).list_authorized_mrs(scope, search=search)
+
+
+@router.get(
+    "/mr-activity",
+    response_model=MrActivityReportResponse,
+    summary="Get complete Individual MR Activity Report for a selected MR and date range",
+)
+def get_individual_mr_activity_report(
+    employee_id: int = Query(..., description="Target MR employee ID"),
+    from_date: date = Query(default_factory=ist_today, description="Start date (inclusive)"),
+    to_date: date = Query(default_factory=ist_today, description="End date (inclusive)"),
+    search: str | None = Query(None, description="Optional search term for detail tables"),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+) -> MrActivityReportResponse:
+    """Return full Individual MR Activity Report with strict Admin/Manager/MR scoping."""
+    scope = UserService(db).get_user_scope_context(current_user)
+    return MrActivityReportService(db).build_report(
+        context=scope,
+        employee_id=employee_id,
+        from_date=from_date,
+        to_date=to_date,
+        search=search,
+    )
+
+
+@router.get(
+    "/mr-activity/export",
+    summary="Export Individual MR Activity Report as multi-sheet Excel (XLSX) or PDF",
+)
+def export_individual_mr_activity_report(
+    employee_id: int = Query(..., description="Target MR employee ID"),
+    from_date: date = Query(default_factory=ist_today, description="Start date (inclusive)"),
+    to_date: date = Query(default_factory=ist_today, description="End date (inclusive)"),
+    format: str = Query("xlsx", pattern="^(xlsx|pdf)$"),  # noqa: A002
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+) -> StreamingResponse:
+    """Export Individual MR Activity Report for the selected MR and date range."""
+    scope = UserService(db).get_user_scope_context(current_user)
+    report = MrActivityReportService(db).build_report(
+        context=scope,
+        employee_id=employee_id,
+        from_date=from_date,
+        to_date=to_date,
+    )
+    ext = format.lower()
+    if ext == "pdf":
+        file_bytes = generate_mr_activity_pdf(report)
+        media_type = "application/pdf"
+    else:
+        file_bytes = generate_mr_activity_excel(report)
+        media_type = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+
+    safe_code = (report.header.employee_code or f"MR_{employee_id}").replace(" ", "_")
+    filename = f"mr_activity_{safe_code}_{from_date}_{to_date}.{ext}"
+    return StreamingResponse(
+        io.BytesIO(file_bytes),
+        media_type=media_type,
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
     )
 
 

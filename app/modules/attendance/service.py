@@ -2,7 +2,7 @@
 
 """Attendance business logic service."""
 
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 
 from fastapi import HTTPException, status
 from sqlalchemy.orm import Session
@@ -17,6 +17,8 @@ from app.modules.attendance.schemas import (
     AttendanceResponse,
 )
 from app.modules.audit.service import AuditService
+from app.modules.security.gps import GpsRiskEngine
+from app.modules.security.guard import enforce_device_posture
 from app.modules.settings.service import SettingsService
 from app.modules.users.models import User
 
@@ -37,6 +39,45 @@ class AttendanceService:
             res.user_name = u.full_name
             res.employee_code = u.employee_code
         return res
+
+    def _enforce_gps(
+        self,
+        user: User,
+        kind: str,
+        payload: AttendanceCheckInRequest | AttendanceCheckOutRequest,
+    ) -> None:
+        """Run the GPS risk engine; persist the evidence and reject the request when it is blocked."""
+        mock_blocked = False
+        if payload.mock_location_flag:
+            action = (
+                SettingsService(self.db).get_setting_value("gps.mock_location_action", "FLAG").upper().strip()
+            )
+            mock_blocked = action == "BLOCK"
+        decision = GpsRiskEngine(self.db).evaluate(
+            user,
+            kind=kind,
+            latitude=payload.latitude,
+            longitude=payload.longitude,
+            accuracy_m=payload.accuracy,
+            mock_flag=payload.mock_location_flag,
+            client_timestamp=payload.location_timestamp,
+            provider=payload.location_provider,
+            mock_blocked_by_setting=mock_blocked,
+            entity_type="Attendance",
+        )
+        # Evidence and security events are kept even when the submission is refused
+        self.db.commit()
+        if decision.blocked:
+            detail = (
+                "Location could not be verified. Turn off mock/fake location apps and try again."
+                if "MOCK_LOCATION" in decision.reasons
+                else "Location could not be verified. Move to an open area with a clear GPS signal and retry."
+            )
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                detail=detail,
+                headers={"X-Error-Code": "GPS_REJECTED"},
+            )
 
     def get_today_attendance(self, user: User) -> AttendanceResponse | None:
         """Fetch today's attendance for the logged-in user."""
@@ -64,15 +105,17 @@ class AttendanceService:
                 detail=f"Attendance check-in already recorded for {target_date}.",
             )
 
-        # Enforce mock GPS policy via SettingsService
-        settings_svc = SettingsService(self.db)
-        if payload.mock_location_flag:
-            mock_action = settings_svc.get_setting_value("gps.mock_location_action", "FLAG").upper().strip()
-            if mock_action == "BLOCK":
-                raise HTTPException(
-                    status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-                    detail="Check-in failed: Mock location detected and blocked by security policy.",
-                )
+        # The server, not the client, decides which day a check-in belongs to
+        today = ist_today()
+        if target_date > today or target_date < today - timedelta(days=1):
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                detail="Attendance can only be recorded for today (or yesterday for late offline sync).",
+            )
+
+        # Device posture (blocked device, Developer Options, root, emulator) and GPS plausibility
+        enforce_device_posture(self.db, user, "Attendance check-in")
+        self._enforce_gps(user, "ATTENDANCE_IN", payload)
 
         now = datetime.utcnow()
         attendance = self.repo.create_check_in(
@@ -119,6 +162,9 @@ class AttendanceService:
             mapped = self._map_response(existing, user)
             if mapped:
                 return mapped
+
+        enforce_device_posture(self.db, user, "Attendance check-out")
+        self._enforce_gps(user, "ATTENDANCE_OUT", payload)
 
         now = datetime.utcnow()
         attendance = self.repo.record_check_out(

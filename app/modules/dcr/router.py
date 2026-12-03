@@ -1,11 +1,13 @@
 """DCR REST API endpoints."""
 
 from datetime import date
+from typing import Literal
 
 from fastapi import APIRouter, Depends, Query, status
 from sqlalchemy.orm import Session
 
 from app.core.dependencies import get_current_user
+from app.core.timezone import ist_today
 from app.db.session import get_db
 from app.modules.dcr.schemas import (
     DcrDailySummary,
@@ -48,6 +50,9 @@ def list_dcr_visits(
     user_id: int | None = Query(default=None, description="Filter by user ID (Admin/Manager only)"),
     dcr_date: date | None = Query(default=None),
     customer_type: str | None = Query(default=None),
+    call_purpose: Literal["GROUP", "REGULAR", "REMINDER"] | None = Query(
+        default=None, description="Filter by call purpose"
+    ),
     skip: int = Query(default=0, ge=0),
     limit: int = Query(default=50, ge=1, le=500),
     db: Session = Depends(get_db),
@@ -62,6 +67,7 @@ def list_dcr_visits(
         customer_type=customer_type,
         skip=skip,
         limit=limit,
+        call_purpose=call_purpose,
     )
 
 
@@ -86,7 +92,7 @@ def get_dcr_visit(
     summary="Get daily DCR metrics and call counts",
 )
 def get_daily_summary(
-    dcr_date: date = Query(default_factory=date.today),
+    dcr_date: date = Query(default_factory=ist_today),
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ) -> DcrDailySummary:

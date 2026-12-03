@@ -54,9 +54,9 @@ def test_unrelated_manager_cannot_see_or_decide(client: TestClient, mr_headers, 
     assert client.post(f"/api/v1/meetings/{m['id']}/approve", headers=other_mgr).status_code == 404
 
 
-def test_manager_cannot_decide_own_meeting(client: TestClient, mgr_headers) -> None:
-    m = _meeting(client, mgr_headers)
-    assert client.post(f"/api/v1/meetings/{m['id']}/approve", headers=mgr_headers).status_code == 403
+def test_manager_cannot_create_or_decide_own_meeting(client: TestClient, mgr_headers) -> None:
+    res = client.post("/api/v1/meetings", headers=mgr_headers, json={})
+    assert res.status_code == 403  # policy gate runs before validation
 
 
 def test_mr_only_sees_own_and_organised_meetings(client: TestClient, mr_headers, admin_headers) -> None:

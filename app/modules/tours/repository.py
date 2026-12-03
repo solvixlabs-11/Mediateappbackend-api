@@ -69,9 +69,13 @@ class TourRepository:
         self.db.flush()
         return tour
 
-    def list_tours(self, user_id: int | None = None) -> list[TourProgram]:
-        """List tours with optional user filtering."""
+    def list_tours(
+        self, user_id: int | None = None, user_ids: list[int] | None = None
+    ) -> list[TourProgram]:
+        """List tours with optional user filtering (``user_ids`` = visibility scope)."""
         query = self.db.query(TourProgram)
         if user_id:
             query = query.filter(TourProgram.user_id == user_id)
+        if user_ids is not None:
+            query = query.filter(TourProgram.user_id.in_(user_ids))
         return query.order_by(TourProgram.start_date.desc()).all()

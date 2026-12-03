@@ -1,9 +1,10 @@
 """Users and Team HTTP endpoints."""
 
-from fastapi import APIRouter, Depends, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.orm import Session
 
 from app.core.dependencies import get_current_user, require_permission
+from app.core.visibility import can_view_user
 from app.db.session import get_db
 from app.modules.users.models import User
 from app.modules.users.schemas import (
@@ -288,7 +289,9 @@ def get_assignment_history(
     db: Session = Depends(get_db),
     current_user: User = Depends(require_permission("users:read")),
 ) -> list[ManagerMRAssignmentResponse]:
-    """Retrieve full manager assignment audit history for an MR."""
+    """Retrieve full manager assignment audit history for an MR (own team only for managers)."""
+    if not can_view_user(db, current_user, user_id):
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"User with ID {user_id} not found")
     service = UserService(db)
     return service.get_assignment_history(user_id)
 

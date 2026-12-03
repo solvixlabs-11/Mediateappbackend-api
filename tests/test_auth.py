@@ -28,31 +28,32 @@ def test_login_invalid_password(client: TestClient) -> None:
     assert "Invalid email or password" in res.json()["detail"]
 
 
-def test_login_repeated_failures_do_not_lock_account(
+def test_login_repeated_failures_temporarily_lock_account(
     client: TestClient, admin_headers: dict[str, str]
 ) -> None:
-    """Ensure repeated failed login attempts never lock the account."""
-    email = "nolockout.test@mediatehealthcare.com"
+    """Repeated failures lock only that account for a short time; other accounts are unaffected."""
+    email = "lockout.test@mediatehealthcare.com"
     reg = client.post(
         "/api/v1/auth/register",
-        json={"email": email, "password": "Password@123", "full_name": "No Lockout Tester"},
+        json={"email": email, "password": "Password@123", "full_name": "Lockout Tester"},
         headers=admin_headers,
     )
     assert reg.status_code == 201
 
-    for _ in range(6):
-        res = client.post(
-            "/api/v1/auth/login",
-            json={"email": email, "password": "BadPassword"},
-        )
+    for _ in range(5):
+        res = client.post("/api/v1/auth/login", json={"email": email, "password": "BadPassword"})
         assert res.status_code == 401
 
-    # Valid credentials still succeed immediately
-    ok_res = client.post(
+    # Even the correct password is refused while locked (429, no information about validity)
+    locked = client.post("/api/v1/auth/login", json={"email": email, "password": "Password@123"})
+    assert locked.status_code == 429
+
+    # A different account is not affected
+    other = client.post(
         "/api/v1/auth/login",
-        json={"email": email, "password": "Password@123"},
+        json={"email": "admin@mediatehealthcare.com", "password": "Admin@123"},
     )
-    assert ok_res.status_code == 200
+    assert other.status_code == 200
 
 
 def test_token_refresh_rotation(client: TestClient) -> None:

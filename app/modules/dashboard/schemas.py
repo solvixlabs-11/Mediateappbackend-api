@@ -18,7 +18,6 @@ class LiveActivitySummary(BaseModel):
     total_calls_today: int
     doctors_visited: int
     chemists_visited: int
-    total_pob_today: float
     attendance_pct: float
     not_checked_in_count: int
 
@@ -83,10 +82,13 @@ class MrDashboardResponse(BaseModel):
     visits_target: int = 12
     doctors_visited: int = 0
     chemists_visited: int = 0
-    pob_today: float = 0.0
+    stockists_visited: int = 0
+    doctor_call_average: float = 0.0
+    chemist_call_average: float = 0.0
+    stockist_call_average: float = 0.0
+    call_average_target: int = 8
     monthly_visits: int = 0
     monthly_target: int = 240
-    monthly_pob: float = 0.0
     pending_followups_count: int = 0
 
 
@@ -98,7 +100,6 @@ class ManagerDashboardResponse(BaseModel):
     team_size: int = 0
     checked_in_today: int = 0
     calls_today: int = 0
-    total_pob_today: float = 0.0
     pending_approvals_count: int = 0
     team_coverage_pct: float = 0.0
 
@@ -117,7 +118,7 @@ class EmployeeVisitSummaryItem(BaseModel):
     hq_code: str
     division_name: str | None = None
 
-    # 16 Metrics
+    # Dynamic Metrics
     chemist_visits: int | None = None
     new_chemist_visits: int | None = None
     doctor_visits: int | None = None
@@ -125,6 +126,9 @@ class EmployeeVisitSummaryItem(BaseModel):
     stockist_visits: int | None = None
     new_stockist_visits: int | None = None
     doctor_call_average: float | None = None
+    chemist_call_average: float | None = None
+    stockist_call_average: float | None = None
+    call_average_target: int = 8
     missing_doctor: int | None = None
     punch_in_time: str | None = None
     first_call_time: str | None = None
@@ -133,7 +137,6 @@ class EmployeeVisitSummaryItem(BaseModel):
     morning_calls: int | None = None
     evening_calls: int | None = None
     work_duration_minutes: int | None = None
-    total_pob: float | None = None
 
     # Dynamic metrics list for schema-driven card rendering (no hardcoding on web)
     metrics: list[MetricCardRowItem] = Field(default_factory=list)
@@ -148,6 +151,7 @@ class MetricCardRowItem(BaseModel):
     label: str
     value: Any = None
     formatted_value: str = "-"
+    target: float | int | None = None
     kind: str = "TABLE"  # TABLE, RECORD, TIMELINE
     color_group: str = "primary"  # primary (blue), success (green), danger (red)
     status: str = "AVAILABLE"  # AVAILABLE, COMING_SOON, EMPTY

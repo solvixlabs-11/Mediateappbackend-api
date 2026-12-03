@@ -3,6 +3,7 @@
 from fastapi import APIRouter, Depends, Request, status
 from sqlalchemy.orm import Session
 
+from app.core.client import get_client_ip
 from app.core.dependencies import get_current_user, require_permission
 from app.db.session import get_db
 from app.modules.auth.schemas import (
@@ -13,6 +14,7 @@ from app.modules.auth.schemas import (
     MessageResponse,
     RefreshTokenRequest,
     RegisterRequest,
+    SessionInfo,
     TokenResponse,
     UserSummary,
 )
@@ -23,11 +25,8 @@ router = APIRouter(prefix="/auth", tags=["Authentication"])
 
 
 def _get_client_ip(request: Request) -> str | None:
-    """Extract client IP from request headers or client socket."""
-    forwarded = request.headers.get("x-forwarded-for")
-    if forwarded:
-        return forwarded.split(",")[0].strip()
-    return request.client.host if request.client else None
+    """Client IP; X-Forwarded-For is honoured only from configured trusted proxies."""
+    return get_client_ip(request)
 
 
 def _get_user_agent(request: Request) -> str | None:
@@ -69,6 +68,7 @@ def login(
         request=payload,
         ip_address=_get_client_ip(request),
         user_agent=_get_user_agent(request),
+        request_id=getattr(request.state, "request_id", None),
     )
 
 
@@ -91,6 +91,7 @@ def refresh(
         refresh_token_raw=payload.refresh_token,
         ip_address=_get_client_ip(request),
         user_agent=_get_user_agent(request),
+        request_id=getattr(request.state, "request_id", None),
     )
 
 
@@ -135,6 +136,40 @@ def logout_all(
         user_agent=_get_user_agent(request),
     )
     return MessageResponse(message=f"Logged out from all devices ({count} session(s) revoked)")
+
+
+@router.get(
+    "/sessions",
+    response_model=list[SessionInfo],
+    summary="List my active sessions",
+    description="Active login sessions (devices) of the authenticated user; the current one is flagged.",
+)
+def list_sessions(
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> list[SessionInfo]:
+    return AuthService(db).list_sessions(current_user)
+
+
+@router.delete(
+    "/sessions/{session_id}",
+    response_model=MessageResponse,
+    summary="Sign out one of my sessions",
+    description="Revokes a single session (device) belonging to the authenticated user.",
+)
+def revoke_session(
+    session_id: str,
+    request: Request,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> MessageResponse:
+    AuthService(db).revoke_session(
+        current_user,
+        session_id,
+        ip_address=_get_client_ip(request),
+        user_agent=_get_user_agent(request),
+    )
+    return MessageResponse(message="Session revoked")
 
 
 @router.get(

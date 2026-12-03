@@ -30,7 +30,6 @@ class MrWisePromotionalCallReport(BaseReport):
             ReportColumn(key="speciality", label="Speciality", type="string"),
             ReportColumn(key="visit_type", label="Visit Type", type="string", align="center"),
             ReportColumn(key="verified", label="Geofence Verified", type="status", align="center"),
-            ReportColumn(key="pob", label="POB Amount (₹)", type="currency", align="right"),
         ]
 
     def run_query(self, db: Session, filters: Any, user_ids: list[int] | None, start_utc: datetime | None, end_utc: datetime | None) -> list[dict[str, Any]]:
@@ -55,14 +54,12 @@ class MrWisePromotionalCallReport(BaseReport):
                 "speciality": d.specialization if d else "-",
                 "visit_type": v.visit_type or "REGULAR SAMPLE CALL",
                 "verified": "VERIFIED" if v.is_geofence_verified else "UNVERIFIED",
-                "pob": float(v.pob_amount or 0.0),
             })
         return rows
 
     def calculate_summary(self, items: list[dict[str, Any]]) -> dict[str, Any]:
         return {
             "total_promotional_calls": len(items),
-            "total_pob": round(sum(float(i.get("pob", 0.0)) for i in items), 2),
         }
 
 ReportEngineRegistry.register(MrWisePromotionalCallReport)

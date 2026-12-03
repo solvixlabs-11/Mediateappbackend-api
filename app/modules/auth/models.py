@@ -32,4 +32,10 @@ class RefreshToken(Base, StandardAuditMixin):
     )
     replaced_by_token_id: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
 
+    # Session metadata (one refresh-token family == one login session)
+    device_id: Mapped[str | None] = mapped_column(String(64), nullable=True, index=True)
+    ip_address: Mapped[str | None] = mapped_column(String(45), nullable=True)
+    user_agent: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    last_used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
     user: Mapped[User] = relationship("User", back_populates="refresh_tokens")

@@ -13,6 +13,7 @@ from app.modules.approvals.schemas import (
     ApprovalPendingCountResponse,
     ApprovalRequestResponse,
 )
+from app.modules.audit.service import AuditService
 from app.modules.expenses.models import Expense
 from app.modules.leaves.models import LeaveBalance, LeaveRequest
 from app.modules.tours.models import TourProgram
@@ -287,6 +288,23 @@ class ApprovalService:
                         0.0, balance.earned_leave_balance - entity.days_count
                     )
 
+        AuditService.record(
+            self.db,
+            user_id=approver.id,
+            module="APPROVALS",
+            action=decision,
+            entity_type=req.entity_type.title(),
+            entity_id=str(req.entity_id),
+            request_id=getattr(approver, "request_id", None),
+            summary=(
+                f"{self._role_code(approver)} {approver.id} {decision.lower()} "
+                f"{req.entity_type.lower()} request #{req.id} of user {req.requester_id}"
+            ),
+            details=payload.comments,
+            before={"status": "PENDING"},
+            after={"status": decision, "approval_request_id": req.id, "approver_id": approver.id},
+            ip_address=getattr(approver, "request_ip", None),
+        )
         self.db.commit()
         self.db.refresh(req)
         return self._to_response(req)

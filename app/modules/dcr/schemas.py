@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from datetime import date, datetime
-from typing import Any
+from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
@@ -125,6 +125,9 @@ class DcrVisitCreate(BaseModel):
         default="INDEPENDENT",
         description="INDEPENDENT, JOINT_WITH_MANAGER, HOSPITAL_OPD",
     )
+    call_purpose: Literal["GROUP", "REGULAR", "REMINDER"] | None = Field(
+        default=None, description="Why the call was made: GROUP, REGULAR or REMINDER"
+    )
     joint_manager_id: int | None = None
     call_time: datetime | None = None
     call_duration_minutes: int = Field(default=15, ge=1, le=480)
@@ -134,9 +137,12 @@ class DcrVisitCreate(BaseModel):
     longitude: float | None = None
     location_accuracy: float | None = None
     is_mock_location: bool = False
+    location_timestamp: datetime | None = Field(
+        default=None, description="Time the GPS fix was taken on the device"
+    )
+    location_provider: str | None = Field(default=None, max_length=30)
 
     remarks: str | None = None
-    pob_amount: float = Field(default=0.0, ge=0.0)
 
     post_call_analysis: DcrPostCallAnalysisCreate | None = None
     product_details: list[DcrProductDetailCreate] = Field(default_factory=list)
@@ -181,6 +187,7 @@ class DcrVisitResponse(BaseModel):
     address: str | None = None
     planned_visit_id: int | None = None
     visit_type: str
+    call_purpose: str | None = None
     joint_manager_id: int | None = None
     call_time: datetime
     call_duration_minutes: int
@@ -195,7 +202,6 @@ class DcrVisitResponse(BaseModel):
     is_mock_location: bool
 
     remarks: str | None = None
-    pob_amount: float
     status: str
     client_uuid: str | None = None
     user_name: str | None = None
@@ -259,6 +265,5 @@ class DcrDailySummary(BaseModel):
     hospital_calls: int
     stockist_calls: int
     geofence_verified_count: int
-    total_pob_amount: float
     planned_calls_count: int
     missed_calls_count: int

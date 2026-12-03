@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from datetime import datetime
 
-from sqlalchemy import DateTime, ForeignKey, Integer, String, Text
+from sqlalchemy import BigInteger, DateTime, ForeignKey, Integer, String, Text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base
@@ -60,3 +60,26 @@ class ApprovalHistory(Base):
 
     request: Mapped[ApprovalRequest] = relationship("ApprovalRequest", back_populates="history")
     approver: Mapped[User] = relationship("User", foreign_keys=[approver_id])  # type: ignore # noqa: F821
+
+
+class RecordReview(Base):
+    """Manager/Admin review (approve/reject) of an MR's attendance or visit.
+
+    Decisions are stored as separate rows so the submitted record itself is never altered; an Admin may
+    supersede an earlier decision with a new row and the full history is kept.
+    """
+
+    __tablename__ = "record_reviews"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    entity_type: Mapped[str] = mapped_column(String(20), nullable=False, index=True)  # ATTENDANCE | VISIT
+    entity_id: Mapped[int] = mapped_column(Integer, nullable=False, index=True)
+    owner_id: Mapped[int] = mapped_column(
+        BigInteger, ForeignKey("users.id"), nullable=False, index=True
+    )
+    reviewer_id: Mapped[int] = mapped_column(
+        BigInteger, ForeignKey("users.id"), nullable=False, index=True
+    )
+    decision: Mapped[str] = mapped_column(String(20), nullable=False)  # APPROVED | REJECTED
+    comments: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow, nullable=False, index=True)

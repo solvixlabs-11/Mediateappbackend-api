@@ -190,16 +190,9 @@ def test_leave_management_and_balance_rules(client: TestClient) -> None:
     ).json()
     assert bal_after["casual_leave_balance"] == initial_casual - 2.0
 
-    # 5. Cancel leave and verify balance restored (BR-10)
+    # 5. Submitted records are read-only for the MR: cancelling is refused (contact Manager/Admin)
     cancel_resp = client.post(
         f"/api/v1/leaves/{leave_data['id']}/cancel",
         headers={"Authorization": f"Bearer {mr_token}"},
     )
-    assert cancel_resp.status_code == 200, cancel_resp.text
-    assert cancel_resp.json()["status"] == "CANCELLED"
-
-    bal_restored = client.get(
-        "/api/v1/leaves/balances",
-        headers={"Authorization": f"Bearer {mr_token}"},
-    ).json()
-    assert bal_restored["casual_leave_balance"] == initial_casual
+    assert cancel_resp.status_code == 403, cancel_resp.text

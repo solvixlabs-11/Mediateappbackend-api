@@ -1,6 +1,7 @@
 """Navigation menu business service."""
 
 import json
+from app.core.rbac import effective_permissions
 from pathlib import Path
 from typing import Any
 
@@ -77,7 +78,7 @@ class NavigationService:
             and current_user.role.code in ("ADMIN", "ERP ADMIN", "SUPERADMIN")
         )
         user_permissions = (
-            {p.code for p in current_user.role.permissions}
+            set(effective_permissions(current_user.role.code, {p.code for p in current_user.role.permissions}))
             if current_user.role and current_user.role.permissions
             else set()
         )

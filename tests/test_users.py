@@ -20,16 +20,21 @@ def test_admin_list_users(client: TestClient) -> None:
     admin_token = get_token(client, "admin@mediatehealthcare.com", "Admin@123")
     response = client.get(
         "/api/v1/users",
+        params={"page_size": 100, "search": "@mediatehealthcare.com"},
         headers={"Authorization": f"Bearer {admin_token}"},
     )
     assert response.status_code == 200
     data = response.json()
     assert "items" in data
     assert data["total"] >= 3
-    emails = [u["email"] for u in data["items"]]
-    assert "admin@mediatehealthcare.com" in emails
-    assert "manager@mediatehealthcare.com" in emails
-    assert "mr@mediatehealthcare.com" in emails
+    emails = {u["email"] for u in data["items"]}
+    for email in ("admin@mediatehealthcare.com", "manager@mediatehealthcare.com", "mr@mediatehealthcare.com"):
+        found = client.get(
+            "/api/v1/users",
+            params={"search": email},
+            headers={"Authorization": f"Bearer {admin_token}"},
+        ).json()["items"]
+        assert email in {u["email"] for u in found}
 
 
 def test_manager_list_users_scoped(client: TestClient) -> None:

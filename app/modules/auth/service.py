@@ -1,12 +1,13 @@
 """Authentication domain business logic and session security."""
 
 import logging
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 from fastapi import HTTPException, status
 from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
+from app.core.rbac import effective_permissions
 from app.core.security import (
     create_access_token,
     create_refresh_token,
@@ -31,13 +32,20 @@ from app.modules.auth.schemas import (
     DemoAccount,
     LoginRequest,
     RegisterRequest,
+    SessionInfo,
     TokenResponse,
     UserSummary,
 )
+from app.modules.security import events as sec_events
+from app.modules.security.devices import DeviceService
+from app.modules.security.events import SecurityEventService
 from app.modules.users.models import User
 
 logger = logging.getLogger(__name__)
 settings = get_settings()
+
+# Verified against when the account does not exist, so unknown/known emails take similar time.
+_DUMMY_HASH = hash_password("not-a-real-password-timing-equaliser")
 
 REGISTRABLE_ROLE_CODES = frozenset({"ADMIN", "MANAGER", "MR"})
 ADMIN_ROLE_CODES = frozenset({"ADMIN", "ERP ADMIN"})
@@ -46,6 +54,20 @@ ADMIN_ROLE_CODES = frozenset({"ADMIN", "ERP ADMIN"})
 def ensure_utc(dt: datetime) -> datetime:
     """Ensure datetime is timezone-aware in UTC."""
     return dt if dt.tzinfo else dt.replace(tzinfo=UTC)
+
+
+def password_policy_problem(password: str, email: str | None = None) -> str | None:
+    """Return a human-readable reason a new password is unacceptable, or None when it passes."""
+    if len(password) < 8:
+        return "Password must be at least 8 characters"
+    if not any(c.isalpha() for c in password) or not any(c.isdigit() for c in password):
+        return "Password must contain both letters and numbers"
+    lowered = password.lower()
+    if email and (lowered == email.lower() or lowered == email.split("@")[0].lower()):
+        return "Password must not be your email address"
+    if lowered in {"password1", "password123", "12345678a", "qwerty123", "admin1234", "welcome123"}:
+        return "Password is too common"
+    return None
 
 
 class AuthService:
@@ -64,7 +86,7 @@ class AuthService:
 
             all_perms = self.db.query(Permission).all()
             return [p.code for p in all_perms]
-        return [p.code for p in user.role.permissions]
+        return effective_permissions(user.role.code, {p.code for p in user.role.permissions})
 
     def _build_user_summary(self, user: User) -> UserSummary:
         """Construct UserSummary with permissions."""
@@ -85,72 +107,108 @@ class AuthService:
         request: LoginRequest,
         ip_address: str | None = None,
         user_agent: str | None = None,
+        request_id: str | None = None,
     ) -> TokenResponse:
         """Authenticate user credentials and issue tokens."""
         now = datetime.now(UTC)
         user = self.repo.get_user_by_email(request.email)
 
-        # Unknown user
-        if not user:
+        device_info = request.device
+        device_id = device_info.device_id if device_info else None
+
+        def fail(user_id: int | None, event: str, risk: str, why: str) -> None:
             self.repo.create_audit_log(
                 action=AUTH_LOGIN_FAILED,
-                entity_id=request.email,
-                details="Login failed: user not found",
+                user_id=user_id,
+                entity_id=None if user_id else "unknown",
+                details=why,
                 ip_address=ip_address,
                 user_agent=user_agent,
             )
+            SecurityEventService.record(
+                self.db,
+                event,
+                risk=risk,
+                user_id=user_id,
+                device_id=device_id,
+                ip_address=ip_address,
+                request_id=request_id,
+                description=why,
+            )
             self.db.commit()
+
+        # Unknown user: spend comparable time hashing so response timing does not reveal existence
+        if not user:
+            verify_password(request.password, _DUMMY_HASH)
+            fail(None, sec_events.LOGIN_FAILED, "LOW", "Login failed: unknown account")
             raise HTTPException(
                 status_code=status.HTTP_401_UNAUTHORIZED,
                 detail="Invalid email or password",
             )
 
-        # Deactivated or soft-deleted user
-        if not user.is_active or user.is_deleted:
-            self.repo.create_audit_log(
-                action=AUTH_LOGIN_FAILED,
-                user_id=user.id,
-                details="Login rejected: account deactivated",
-                ip_address=ip_address,
-                user_agent=user_agent,
+        # Temporary lockout after repeated failures
+        if user.locked_until and ensure_utc(user.locked_until) > now:
+            fail(user.id, sec_events.LOGIN_LOCKED, "MEDIUM", "Login refused: account temporarily locked")
+            raise HTTPException(
+                status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                detail="Too many failed attempts. Try again later.",
             )
-            self.db.commit()
+
+        # Password check (before revealing anything about the account state)
+        if not verify_password(request.password, user.hashed_password):
+            user.failed_login_attempts = (user.failed_login_attempts or 0) + 1
+            locked = user.failed_login_attempts >= settings.LOGIN_MAX_FAILED_ATTEMPTS
+            if locked:
+                user.locked_until = now + timedelta(minutes=settings.LOGIN_LOCKOUT_MINUTES)
+                user.failed_login_attempts = 0
+            fail(
+                user.id,
+                sec_events.LOGIN_LOCKED if locked else sec_events.LOGIN_FAILED,
+                "HIGH" if locked else "LOW",
+                "Account locked after repeated failed logins" if locked else "Login failed: bad password",
+            )
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="Invalid email or password",
+            )
+
+        # Deactivated or soft-deleted user (only disclosed to someone who knows the password)
+        if not user.is_active or user.is_deleted:
+            fail(user.id, sec_events.LOGIN_FAILED, "MEDIUM", "Login rejected: account deactivated")
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
                 detail="User account is deactivated. Contact your administrator.",
             )
 
-        # Password check
-        if not verify_password(request.password, user.hashed_password):
-            self.repo.create_audit_log(
-                action=AUTH_LOGIN_FAILED,
-                user_id=user.id,
-                details="Login failed: bad password",
-                ip_address=ip_address,
-                user_agent=user_agent,
-            )
-            self.db.commit()
-            raise HTTPException(
-                status_code=status.HTTP_401_UNAUTHORIZED,
-                detail="Invalid email or password",
+        # Device registration, block list and active-device limit
+        if device_info:
+            devices = DeviceService(self.db)
+            devices.register_for_login(user, device_info, ip_address=ip_address, request_id=request_id)
+            devices.enforce_device_limit(
+                user, device_info.device_id, ip_address=ip_address, request_id=request_id
             )
 
         # Authentication succeeded: reset counters and record last login
         self.repo.update_user_login_success(user)
 
-        # Issue access token and rotating refresh token
+        # Issue access token (bound to the session) and rotating refresh token
         user_summary = self._build_user_summary(user)
+        raw_refresh, token_hash, family_id, refresh_expire = create_refresh_token()
         access_token, expire_at = create_access_token(
             subject=user.id,
             role=user_summary.role,
             permissions=user_summary.permissions,
+            session_id=family_id,
+            device_id=device_id,
         )
-        raw_refresh, token_hash, family_id, refresh_expire = create_refresh_token()
         self.repo.save_refresh_token(
             user_id=user.id,
             token_hash=token_hash,
             family_id=family_id,
             expires_at=refresh_expire,
+            device_id=device_id,
+            ip_address=ip_address,
+            user_agent=user_agent,
         )
 
         self.repo.create_audit_log(
@@ -159,6 +217,16 @@ class AuthService:
             details=f"Login successful for role {user_summary.role}",
             ip_address=ip_address,
             user_agent=user_agent,
+        )
+        SecurityEventService.record(
+            self.db,
+            sec_events.LOGIN_SUCCESS,
+            risk="LOW",
+            user_id=user.id,
+            device_id=device_id,
+            ip_address=ip_address,
+            request_id=request_id,
+            description=f"Login successful ({user_summary.role})",
         )
         self.db.commit()
 
@@ -176,6 +244,7 @@ class AuthService:
         refresh_token_raw: str,
         ip_address: str | None = None,
         user_agent: str | None = None,
+        request_id: str | None = None,
     ) -> TokenResponse:
         """Rotate refresh token: revoke existing, issue new pair, detect reuse."""
         now = datetime.now(UTC)
@@ -207,6 +276,17 @@ class AuthService:
                 ),
                 ip_address=ip_address,
                 user_agent=user_agent,
+            )
+            SecurityEventService.record(
+                self.db,
+                sec_events.TOKEN_REUSE,
+                risk="CRITICAL",
+                user_id=token_record.user_id,
+                device_id=token_record.device_id,
+                ip_address=ip_address,
+                request_id=request_id,
+                description="Refresh token reuse detected; session revoked",
+                metadata={"revoked_tokens": revoked_count},
             )
             self.db.commit()
             raise HTTPException(
@@ -244,6 +324,9 @@ class AuthService:
             token_hash=new_token_hash,
             family_id=token_record.family_id,
             expires_at=new_refresh_expire,
+            device_id=token_record.device_id,
+            ip_address=ip_address,
+            user_agent=user_agent,
         )
 
         # Revoke the consumed token and link to successor
@@ -254,6 +337,8 @@ class AuthService:
             subject=user.id,
             role=user_summary.role,
             permissions=user_summary.permissions,
+            session_id=token_record.family_id,
+            device_id=token_record.device_id,
         )
 
         self.repo.create_audit_log(
@@ -281,12 +366,19 @@ class AuthService:
         ip_address: str | None = None,
         user_agent: str | None = None,
     ) -> None:
-        """Revoke current refresh token and log audit event."""
+        """Revoke the whole current session (refresh family) and log audit event."""
+        family_ids: set[str] = set()
+        sid = getattr(user, "session_id", None)
+        if sid:
+            family_ids.add(sid)
         if refresh_token_raw:
             token_hash = hash_token(refresh_token_raw)
             token_record = self.repo.get_refresh_token_by_hash(token_hash)
             if token_record and token_record.user_id == user.id:
                 self.repo.revoke_refresh_token(token_record)
+                family_ids.add(token_record.family_id)
+        for family_id in family_ids:
+            self.repo.revoke_session(user.id, family_id)
 
         self.repo.create_audit_log(
             action=AUTH_LOGOUT,
@@ -294,6 +386,62 @@ class AuthService:
             details="User logged out",
             ip_address=ip_address,
             user_agent=user_agent,
+        )
+        SecurityEventService.record(
+            self.db,
+            sec_events.LOGOUT,
+            risk="LOW",
+            user_id=user.id,
+            device_id=getattr(user, "session_device_id", None),
+            ip_address=ip_address,
+            request_id=getattr(user, "request_id", None),
+            description="User logged out",
+        )
+        self.db.commit()
+
+    def list_sessions(self, user: User) -> list[SessionInfo]:
+        """Active sessions (devices) of the user; the caller's own session is flagged."""
+        current = getattr(user, "session_id", None)
+        return [
+            SessionInfo(
+                session_id=t.family_id,
+                device_id=t.device_id,
+                ip_address=t.ip_address,
+                user_agent=t.user_agent,
+                created_at=t.created_at,
+                last_used_at=t.last_used_at,
+                expires_at=t.expires_at,
+                current=bool(current and t.family_id == current),
+            )
+            for t in self.repo.list_active_sessions(user.id)
+        ]
+
+    def revoke_session(
+        self,
+        user: User,
+        session_id: str,
+        ip_address: str | None = None,
+        user_agent: str | None = None,
+    ) -> None:
+        """Sign one of the user's own sessions out (404 when it is not theirs, never leaking others')."""
+        count = self.repo.revoke_session(user.id, session_id)
+        if not count:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Session not found")
+        self.repo.create_audit_log(
+            action=AUTH_LOGOUT,
+            user_id=user.id,
+            details="Session revoked by user",
+            ip_address=ip_address,
+            user_agent=user_agent,
+        )
+        SecurityEventService.record(
+            self.db,
+            sec_events.SESSION_REVOKED,
+            risk="LOW",
+            user_id=user.id,
+            ip_address=ip_address,
+            request_id=getattr(user, "request_id", None),
+            description="User revoked one of their sessions",
         )
         self.db.commit()
 
@@ -335,9 +483,23 @@ class AuthService:
                 detail="New password must be different from current password",
             )
 
+        problem = password_policy_problem(request.new_password, user.email)
+        if problem:
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=problem)
+
         user.hashed_password = hash_password(request.new_password)
         user.force_password_change = False
         self.repo.revoke_all_user_tokens(user.id)
+        SecurityEventService.record(
+            self.db,
+            sec_events.PASSWORD_CHANGE,
+            risk="MEDIUM",
+            user_id=user.id,
+            device_id=getattr(user, "session_device_id", None),
+            ip_address=ip_address,
+            request_id=getattr(user, "request_id", None),
+            description="Password changed; all sessions revoked",
+        )
 
         self.repo.create_audit_log(
             action=AUTH_PASSWORD_CHANGED,
@@ -376,6 +538,10 @@ class AuthService:
                 status_code=status.HTTP_403_FORBIDDEN,
                 detail="Only administrators may create administrator accounts",
             )
+
+        problem = password_policy_problem(request.password, request.email)
+        if problem:
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=problem)
 
         existing = self.repo.get_user_by_email(request.email)
         if existing:

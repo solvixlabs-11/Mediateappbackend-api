@@ -86,7 +86,6 @@ class LastCallTimeMetric(BaseMetricHandler):
                 MetricRecordField(key="address", label="Visit Location / Address", value=addr, formatted_value=addr or "-"),
                 MetricRecordField(key="verified", label="Geofence Verification", value=v.is_geofence_verified, formatted_value="VERIFIED (Within Geofence)" if v.is_geofence_verified else "UNVERIFIED"),
                 MetricRecordField(key="distance", label="Distance from Geofence Target", value=dist, formatted_value=f"{dist:.1f} meters"),
-                MetricRecordField(key="pob_amount", label="POB Booked", value=float(v.pob_amount or 0.0), formatted_value=f"₹{float(v.pob_amount or 0.0):,.2f}"),
             ]
         else:
             fields = [

@@ -45,3 +45,43 @@ def resolve_record_scope(
             return requested_user_id, None
         return None, allowed
     return current_user.id, None
+
+
+def can_view_user(db: Session, current_user: User, owner_id: int | None) -> bool:
+    """True when ``current_user`` may see records owned by ``owner_id`` (self, own active team, or admin)."""
+    if owner_id is None:
+        return False
+    role = current_user.role.code if current_user.role else ""
+    if role in ADMIN_CODES or owner_id == current_user.id:
+        return True
+    if role == "MANAGER":
+        return (
+            db.query(ManagerMRAssignment.id)
+            .filter(
+                ManagerMRAssignment.manager_id == current_user.id,
+                ManagerMRAssignment.mr_id == owner_id,
+                ManagerMRAssignment.is_active == True,  # noqa: E712
+            )
+            .first()
+            is not None
+        )
+    return False
+
+
+def visible_user_ids(db: Session, current_user: User) -> list[int] | None:
+    """User ids whose records ``current_user`` may list: ``None`` = everyone (admin), else self (+ team for managers)."""
+    role = current_user.role.code if current_user.role else ""
+    if role in ADMIN_CODES:
+        return None
+    if role == "MANAGER":
+        team = [
+            row[0]
+            for row in db.query(ManagerMRAssignment.mr_id)
+            .filter(
+                ManagerMRAssignment.manager_id == current_user.id,
+                ManagerMRAssignment.is_active == True,  # noqa: E712
+            )
+            .all()
+        ]
+        return [current_user.id, *team]
+    return [current_user.id]
