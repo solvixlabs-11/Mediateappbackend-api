@@ -7,6 +7,7 @@ from datetime import date
 from fastapi import HTTPException, status
 from sqlalchemy.orm import Session
 
+from app.modules.approvals.models import ApprovalRequest
 from app.modules.approvals.repository import ApprovalRepository
 from app.modules.leaves.models import LeaveRequest
 from app.modules.leaves.repository import LeaveRepository
@@ -149,6 +150,19 @@ class LeaveService:
 
         was_approved = leave.status == "APPROVED"
         leave.status = "CANCELLED"
+
+        # Close any still-pending approval so it cannot be decided on a cancelled leave.
+        if leave.approval_request_id:
+            pending_req = (
+                self.db.query(ApprovalRequest)
+                .filter(
+                    ApprovalRequest.id == leave.approval_request_id,
+                    ApprovalRequest.status == "PENDING",
+                )
+                .first()
+            )
+            if pending_req:
+                pending_req.status = "CANCELLED"
 
         # BR-10: Restore deducted balance on cancel
         if was_approved:

@@ -28,13 +28,14 @@ def test_login_invalid_password(client: TestClient) -> None:
     assert "Invalid email or password" in res.json()["detail"]
 
 
-def test_login_account_lockout(client: TestClient) -> None:
+def test_login_account_lockout(client: TestClient, admin_headers: dict[str, str]) -> None:
     """Ensure account locks out after 5 consecutive failed attempts."""
     email = "lockout.test@mediatehealthcare.com"
     # Register dedicated test user
     reg = client.post(
         "/api/v1/auth/register",
         json={"email": email, "password": "Password@123", "full_name": "Lockout Tester"},
+        headers=admin_headers,
     )
     assert reg.status_code == 201
 
@@ -149,7 +150,7 @@ def test_logout_all(client: TestClient) -> None:
     assert refresh_res.status_code == 401
 
 
-def test_change_password(client: TestClient) -> None:
+def test_change_password(client: TestClient, admin_headers: dict[str, str]) -> None:
     """Ensure password change updates credentials and invalidates active tokens."""
     # Register a new user to test password change
     reg_res = client.post(
@@ -160,6 +161,7 @@ def test_change_password(client: TestClient) -> None:
             "full_name": "Password Test User",
             "role_code": "MR",
         },
+        headers=admin_headers,
     )
     assert reg_res.status_code == 201
 

@@ -64,7 +64,7 @@ class RegisterRequest(BaseModel):
     password: str = Field(..., min_length=8)
     full_name: str = Field(..., min_length=2, max_length=100)
     phone: str | None = None
-    role_code: str = Field(default="MR", description="Requested role: MR, MANAGER, or ADMIN")
+    role_code: str = Field(default="MR", description="Role to assign: MR, MANAGER, or ADMIN (ADMIN requires an admin caller)")
 
     @field_validator("full_name", mode="before")
     @classmethod

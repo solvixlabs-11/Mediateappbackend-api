@@ -3,7 +3,7 @@
 from fastapi import APIRouter, Depends, Request, status
 from sqlalchemy.orm import Session
 
-from app.core.dependencies import get_current_user
+from app.core.dependencies import get_current_user, require_permission
 from app.db.session import get_db
 from app.modules.auth.schemas import (
     AuthConfigResponse,
@@ -181,17 +181,22 @@ def change_password(
     "/register",
     response_model=UserSummary,
     status_code=status.HTTP_201_CREATED,
-    summary="Register a new user account",
-    description="Creates a new account with specified role.",
+    summary="Register a new user account (authorized administrators only)",
+    description=(
+        "Creates a new account with the specified role. Requires an authenticated caller "
+        "holding 'users:write'; creating ADMIN accounts additionally requires an ADMIN caller."
+    ),
 )
 def register(
     payload: RegisterRequest,
     request: Request,
+    actor: User = Depends(require_permission("users:write")),
     db: Session = Depends(get_db),
 ) -> UserSummary:
     service = AuthService(db)
     return service.register(
         request=payload,
+        actor=actor,
         ip_address=_get_client_ip(request),
         user_agent=_get_user_agent(request),
     )

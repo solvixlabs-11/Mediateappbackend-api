@@ -94,7 +94,9 @@ class TestEndpointMobileAndFormValidation:
         "bad_mobile",
         ["987654321", "98765432101", "1234567890", "98765abc10"],
     )
-    def test_register_rejects_invalid_mobile(self, client: TestClient, bad_mobile: str) -> None:
+    def test_register_rejects_invalid_mobile(
+        self, client: TestClient, admin_headers: dict[str, str], bad_mobile: str
+    ) -> None:
         res = client.post(
             "/api/v1/auth/register",
             json={
@@ -103,6 +105,7 @@ class TestEndpointMobileAndFormValidation:
                 "full_name": "Validation Tester",
                 "phone": bad_mobile,
             },
+            headers=admin_headers,
         )
         assert res.status_code == 422
 

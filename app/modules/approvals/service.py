@@ -16,7 +16,23 @@ from app.modules.approvals.schemas import (
 from app.modules.expenses.models import Expense
 from app.modules.leaves.models import LeaveBalance, LeaveRequest
 from app.modules.tours.models import TourProgram
-from app.modules.users.models import User
+from app.modules.users.models import ManagerMRAssignment, User
+
+ADMIN_ROLE_CODES = frozenset({"ADMIN", "ERP ADMIN"})
+DECIDER_ROLE_CODES = ADMIN_ROLE_CODES | {"MANAGER"}
+
+# Each approval type is authorized by its own permission and may only be decided while
+# its linked entity is still in the state it was created in.
+APPROVE_PERMISSION_BY_TYPE = {
+    "TOUR": "tours:approve",
+    "EXPENSE": "expenses:approve",
+    "LEAVE": "leaves:approve",
+}
+PENDING_ENTITY_STATUS_BY_TYPE = {
+    "TOUR": "SUBMITTED",
+    "EXPENSE": "SUBMITTED",
+    "LEAVE": "PENDING",
+}
 
 
 class ApprovalService:
@@ -82,14 +98,66 @@ class ApprovalService:
         requests = self.repo.get_my_requests(current_user.id)
         return [self._to_response(r) for r in requests]
 
-    def get_request_detail(self, request_id: int, current_user: User) -> ApprovalRequestResponse:
-        """Fetch single approval request details."""
-        req = self.repo.get_by_id(request_id)
-        if not req:
-            raise HTTPException(
-                status_code=status.HTTP_404_NOT_FOUND,
-                detail=f"Approval request {request_id} not found.",
+    # ------------------------------------------------------------------
+    # Authorization helpers (single source of truth for approval access)
+    # ------------------------------------------------------------------
+    @staticmethod
+    def _role_code(user: User) -> str:
+        return user.role.code if user.role else ""
+
+    def _is_active_manager_of(self, manager_id: int, requester_id: int) -> bool:
+        """True when manager_id is the active manager of requester_id."""
+        return (
+            self.db.query(ManagerMRAssignment.id)
+            .filter(
+                ManagerMRAssignment.manager_id == manager_id,
+                ManagerMRAssignment.mr_id == requester_id,
+                ManagerMRAssignment.is_active == True,  # noqa: E712
             )
+            .first()
+            is not None
+        )
+
+    def _can_view(self, req: ApprovalRequest, user: User) -> bool:
+        """Admins see all; requesters see their own; managers see their team's."""
+        role = self._role_code(user)
+        if role in ADMIN_ROLE_CODES or req.requester_id == user.id:
+            return True
+        return role == "MANAGER" and self._is_active_manager_of(user.id, req.requester_id)
+
+    def _not_found(self, request_id: int) -> HTTPException:
+        return HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Approval request {request_id} not found.",
+        )
+
+    def _authorize_decision(self, req: ApprovalRequest, approver: User) -> None:
+        """Raise unless approver may decide this request (role, scope, type permission)."""
+        role = self._role_code(approver)
+        if req.requester_id == approver.id:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="You cannot decide your own request.",
+            )
+        if role in ADMIN_ROLE_CODES:
+            return
+        # Managers: must manage the requester (otherwise hide the request) ...
+        if not self._is_active_manager_of(approver.id, req.requester_id):
+            raise self._not_found(req.id)
+        # ... and hold the permission for this specific approval type.
+        needed = APPROVE_PERMISSION_BY_TYPE.get(req.entity_type)
+        held = {p.code for p in approver.role.permissions} if approver.role else set()
+        if needed is None or needed not in held:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="You are not permitted to decide this type of request.",
+            )
+
+    def get_request_detail(self, request_id: int, current_user: User) -> ApprovalRequestResponse:
+        """Fetch single approval request details (requester, their manager, or admin)."""
+        req = self.repo.get_by_id(request_id)
+        if not req or not self._can_view(req, current_user):
+            raise self._not_found(request_id)
         return self._to_response(req)
 
     def process_decision(
@@ -99,16 +167,22 @@ class ApprovalService:
         approver: User,
     ) -> ApprovalRequestResponse:
         """Process manager/admin decision (Approve / Reject) with business rules (BR-08, BR-10)."""
+        # Role gate first: MRs and unknown roles learn nothing about other requests.
+        if self._role_code(approver) not in DECIDER_ROLE_CODES:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="You are not permitted to approve or reject requests.",
+            )
+
         req = self.repo.get_by_id(request_id)
         if not req:
-            raise HTTPException(
-                status_code=status.HTTP_404_NOT_FOUND,
-                detail=f"Approval request {request_id} not found.",
-            )
+            raise self._not_found(request_id)
+
+        self._authorize_decision(req, approver)
 
         if req.status != "PENDING":
             raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST,
+                status_code=status.HTTP_409_CONFLICT,
                 detail=f"Approval request is already finalized as {req.status}.",
             )
 
@@ -126,7 +200,40 @@ class ApprovalService:
                 detail="A comment or reason is required when rejecting a request.",
             )
 
-        # Record history
+        # The linked entity must exist, belong to the requester and still be pending
+        # (e.g. a leave cancelled by its owner must not be resurrected by an approval).
+        entity: TourProgram | Expense | LeaveRequest | None = None
+        if req.entity_type == "TOUR":
+            entity = self.db.query(TourProgram).filter(TourProgram.id == req.entity_id).first()
+        elif req.entity_type == "EXPENSE":
+            entity = self.db.query(Expense).filter(Expense.id == req.entity_id).first()
+        elif req.entity_type == "LEAVE":
+            entity = self.db.query(LeaveRequest).filter(LeaveRequest.id == req.entity_id).first()
+        expected = PENDING_ENTITY_STATUS_BY_TYPE.get(req.entity_type)
+        if (
+            entity is None
+            or expected is None
+            or entity.user_id != req.requester_id
+            or entity.status != expected
+        ):
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="The underlying request is no longer awaiting approval.",
+            )
+
+        # Atomic PENDING -> final transition: a concurrent duplicate loses with 409.
+        updated = (
+            self.db.query(ApprovalRequest)
+            .filter(ApprovalRequest.id == req.id, ApprovalRequest.status == "PENDING")
+            .update({"status": decision}, synchronize_session=False)
+        )
+        if updated != 1:
+            self.db.rollback()
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="Approval request was already decided.",
+            )
+
         self.repo.add_history(
             request_id=req.id,
             approver_id=approver.id,
@@ -134,50 +241,32 @@ class ApprovalService:
             comments=payload.comments,
         )
 
-        req.status = decision
+        entity.status = decision
+        entity.rejection_reason = payload.comments if decision == "REJECTED" else None
 
-        # Callback into target entity
-        if req.entity_type == "TOUR":
-            tour = self.db.query(TourProgram).filter(TourProgram.id == req.entity_id).first()
-            if tour:
-                tour.status = decision
-                tour.rejection_reason = payload.comments if decision == "REJECTED" else None
-
-        elif req.entity_type == "EXPENSE":
-            exp = self.db.query(Expense).filter(Expense.id == req.entity_id).first()
-            if exp:
-                exp.status = decision
-                exp.rejection_reason = payload.comments if decision == "REJECTED" else None
-
-        elif req.entity_type == "LEAVE":
-            leave = self.db.query(LeaveRequest).filter(LeaveRequest.id == req.entity_id).first()
-            if leave:
-                leave.status = decision
-                leave.rejection_reason = payload.comments if decision == "REJECTED" else None
-
-                # BR-10: Deduct leave balance upon approval
-                if decision == "APPROVED":
-                    balance = (
-                        self.db.query(LeaveBalance)
-                        .filter(
-                            LeaveBalance.user_id == leave.user_id,
-                            LeaveBalance.year == leave.start_date.year,
-                        )
-                        .first()
+        # BR-10: Deduct leave balance upon approval
+        if isinstance(entity, LeaveRequest) and decision == "APPROVED":
+            balance = (
+                self.db.query(LeaveBalance)
+                .filter(
+                    LeaveBalance.user_id == entity.user_id,
+                    LeaveBalance.year == entity.start_date.year,
+                )
+                .first()
+            )
+            if balance:
+                if entity.leave_type == "CASUAL":
+                    balance.casual_leave_balance = max(
+                        0.0, balance.casual_leave_balance - entity.days_count
                     )
-                    if balance:
-                        if leave.leave_type == "CASUAL":
-                            balance.casual_leave_balance = max(
-                                0.0, balance.casual_leave_balance - leave.days_count
-                            )
-                        elif leave.leave_type == "SICK":
-                            balance.sick_leave_balance = max(
-                                0.0, balance.sick_leave_balance - leave.days_count
-                            )
-                        elif leave.leave_type == "EARNED":
-                            balance.earned_leave_balance = max(
-                                0.0, balance.earned_leave_balance - leave.days_count
-                            )
+                elif entity.leave_type == "SICK":
+                    balance.sick_leave_balance = max(
+                        0.0, balance.sick_leave_balance - entity.days_count
+                    )
+                elif entity.leave_type == "EARNED":
+                    balance.earned_leave_balance = max(
+                        0.0, balance.earned_leave_balance - entity.days_count
+                    )
 
         self.db.commit()
         self.db.refresh(req)
