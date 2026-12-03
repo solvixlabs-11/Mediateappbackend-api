@@ -134,13 +134,13 @@ def get_my_team(
 @router.get(
     "/live-tracking",
     response_model=list[LiveTrackingItem],
-    summary="Get live telemetry and coordinates for all active field staff",
+    summary="Last known real location of the MRs the caller may see (ADMIN: all, MANAGER: assigned MRs)",
 )
 def get_live_tracking_data(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ) -> list[LiveTrackingItem]:
-    """Fetch active field MRs with real-time GPS locations and punch status."""
+    """Role-scoped; MR gets 403; coordinates come only from real attendance punches (null when unavailable)."""
     service = UserService(db)
     return service.get_live_tracking(current_user)
 

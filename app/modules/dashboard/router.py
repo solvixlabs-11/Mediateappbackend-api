@@ -264,7 +264,7 @@ def get_admin_live_activity(
 
     Returns summary strip, per-MR activity card items, and pending approval totals.
     """
-    if current_user.role and current_user.role.code not in ("ADMIN", "MANAGER"):
+    if not current_user.role or current_user.role.code not in ("ADMIN", "MANAGER"):
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Access restricted to Admin and Manager roles",

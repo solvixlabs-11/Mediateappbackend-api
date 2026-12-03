@@ -33,6 +33,7 @@ from app.modules.dashboard.schemas import (
 from app.modules.dcr.models import DcrVisit, FollowUp
 from app.modules.leaves.models import LeaveRequest
 from app.modules.territories.models import Territory, UserTerritoryAssignment
+from app.modules.security.gps import valid_coordinates
 from app.modules.users.models import ManagerMRAssignment, Role, User
 
 
@@ -57,15 +58,9 @@ class DashboardService:
         )
         if allowed_user_ids is not None:
             mr_query = mr_query.filter(User.id.in_(allowed_user_ids)) if allowed_user_ids else mr_query.filter(User.id == -1)
+        # No fallback to other roles: only MRs (scoped) are ever listed, so manager/staff
+        # locations can never be exposed here.
         mr_users = mr_query.all()
-        if not mr_users and allowed_user_ids is None:
-            # Fallback to non-admin users only for Admin in dev/test environments
-            mr_users = (
-                self.db.query(User)
-                .join(User.role)
-                .filter(Role.code != "ADMIN", User.is_active == True, User.is_deleted == False)  # noqa: E712
-                .all()
-            )
 
         mr_user_ids = [u.id for u in mr_users]
 
@@ -205,6 +200,10 @@ class DashboardService:
                 lng = att.check_in_longitude
             else:
                 last_activity_text = "Not checked in today"
+
+            # Never expose invalid / "null island" coordinates: treat them as unavailable.
+            if not valid_coordinates(lat, lng):
+                lat = lng = None
 
             minutes_ago = (
                 max(0, int((now - last_activity_time).total_seconds() / 60))

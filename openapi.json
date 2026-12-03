@@ -758,8 +758,8 @@
         "tags": [
           "Users"
         ],
-        "summary": "Get live telemetry and coordinates for all active field staff",
-        "description": "Fetch active field MRs with real-time GPS locations and punch status.",
+        "summary": "Last known real location of the MRs the caller may see (ADMIN: all, MANAGER: assigned MRs)",
+        "description": "Role-scoped; MR gets 403; coordinates come only from real attendance punches (null when unavailable).",
         "operationId": "get_live_tracking_data_api_v1_users_live_tracking_get",
         "responses": {
           "200": {
@@ -15615,10 +15615,6 @@
             "type": "string",
             "title": "Email"
           },
-          "password": {
-            "type": "string",
-            "title": "Password"
-          },
           "label": {
             "type": "string",
             "title": "Label"
@@ -15639,11 +15635,10 @@
         "required": [
           "role",
           "email",
-          "password",
           "label"
         ],
         "title": "DemoAccount",
-        "description": "Development/preview demo credentials."
+        "description": "Development-only demo account hint. Passwords are never returned by the API."
       },
       "DeviceInfo": {
         "properties": {
@@ -18729,15 +18724,77 @@
             "title": "Status"
           },
           "address": {
-            "type": "string",
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Address"
           },
           "coordinates": {
-            "$ref": "#/components/schemas/LiveTrackingCoordinates"
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LiveTrackingCoordinates"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "location_status": {
+            "type": "string",
+            "enum": [
+              "AVAILABLE",
+              "UNAVAILABLE"
+            ],
+            "title": "Location Status",
+            "default": "UNAVAILABLE"
+          },
+          "source": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "ATTENDANCE_IN",
+                  "ATTENDANCE_OUT"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source"
+          },
+          "accuracy_m": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Accuracy M"
           },
           "last_updated": {
             "type": "string",
-            "title": "Last Updated"
+            "title": "Last Updated",
+            "default": "Location unavailable"
+          },
+          "last_updated_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Updated At"
           },
           "route_history": {
             "items": {
@@ -18753,13 +18810,10 @@
           "id",
           "name",
           "hq",
-          "status",
-          "address",
-          "coordinates",
-          "last_updated"
+          "status"
         ],
         "title": "LiveTrackingItem",
-        "description": "Real-time live telemetry item for MR staff."
+        "description": "Last known real location of an MR (from today's attendance punch). Never synthesised."
       },
       "LoginRequest": {
         "properties": {

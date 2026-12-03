@@ -2,6 +2,7 @@
 
 import math
 import re
+from datetime import UTC, datetime
 from typing import Any
 
 from fastapi import HTTPException, status
@@ -677,76 +678,106 @@ class UserService:
         )
 
     def get_live_tracking(self, current_user: User) -> list[LiveTrackingItem]:
-        """Fetch all field staff with their real attendance, territory, and GPS telemetry."""
-        from datetime import date
+        """Last known REAL location (today's attendance punch) of the MRs the caller may see.
+
+        Policy: ADMIN -> all active MRs; MANAGER -> only MRs with an active assignment to them;
+        anyone else -> 403. Coordinates are never invented: no valid punch => ``coordinates=None``.
+        """
+        from app.core.timezone import format_ist, ist_today
+        from app.core.visibility import ADMIN_CODES, visible_user_ids
         from app.modules.attendance.models import Attendance
+        from app.modules.security.gps import valid_coordinates
         from app.modules.territories.models import Territory, UserTerritory
 
-        today = date.today()
-        # Query active MRs and Managers
-        users = self.db.query(User).filter(User.is_active == True).all()
+        role = current_user.role.code if current_user.role else ""
+        if role not in ADMIN_CODES and role != "MANAGER":
+            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Live tracking is not permitted for your role")
+
+        query = (
+            self.db.query(User)
+            .join(Role, User.role_id == Role.id)
+            .filter(User.is_active == True, Role.code == "MR")  # noqa: E712
+        )
+        if role == "MANAGER":
+            team_ids = [i for i in (visible_user_ids(self.db, current_user) or []) if i != current_user.id]
+            if not team_ids:
+                return []
+            query = query.filter(User.id.in_(team_ids))
+        users = query.order_by(User.full_name).all()
+        if not users:
+            return []
+        ids = [u.id for u in users]
+
+        today = ist_today()
+        attendance = {
+            a.user_id: a
+            for a in self.db.query(Attendance).filter(Attendance.user_id.in_(ids), Attendance.date == today).all()
+        }
+        terr_names: dict[int, str] = {}
+        rows = (
+            self.db.query(UserTerritory.user_id, Territory.name)
+            .join(Territory, Territory.id == UserTerritory.territory_id)
+            .filter(UserTerritory.user_id.in_(ids), UserTerritory.unassigned_at.is_(None))
+            .order_by(UserTerritory.id)
+            .all()
+        )
+        for uid, tname in rows:
+            terr_names.setdefault(uid, tname)
 
         results: list[LiveTrackingItem] = []
         for u in users:
-            # Skip pure Admin if desired
-            if u.role and u.role.code == "ADMIN":
-                continue
+            att = attendance.get(u.id)
+            points: list[tuple[str, datetime, float, float, float | None, str | None]] = []
+            if att and att.check_in_time and valid_coordinates(att.check_in_latitude, att.check_in_longitude):
+                points.append(("ATTENDANCE_IN", att.check_in_time, att.check_in_latitude, att.check_in_longitude,
+                               att.check_in_accuracy, att.check_in_address))
+            if att and att.check_out_time and valid_coordinates(att.check_out_latitude, att.check_out_longitude):
+                points.append(("ATTENDANCE_OUT", att.check_out_time, att.check_out_latitude, att.check_out_longitude,
+                               att.check_out_accuracy, att.check_out_address))
+            if att and att.check_out_time:
+                status_str = "PUNCHED OUT"
+            elif att and att.check_in_time:
+                status_str = "PUNCHED IN"
+            else:
+                status_str = "NOT PUNCHED IN"
 
-            # Find territory
-            user_terr = self.db.query(UserTerritory).filter(UserTerritory.user_id == u.id).first()
-            terr_name = "FIELD HQ"
-            if user_terr:
-                t = self.db.query(Territory).filter(Territory.id == user_terr.territory_id).first()
-                if t:
-                    terr_name = f"{t.name.upper()}.."
-
-            # Find today's attendance
-            att = self.db.query(Attendance).filter(
-                Attendance.user_id == u.id,
-                Attendance.date == today,
-            ).first()
-
-            status_str = "NOT PUNCHED IN"
-            lat = 23.0225 + (u.id * 0.015)
-            lng = 72.5714 + (u.id * 0.015)
-            address_str = f"6QJR+693, {terr_name.replace('..', '')}, India"
-            updated_str = today.strftime("%d-%m-%Y") + " 09:00 AM"
-
-            if att:
-                if att.check_out_time:
-                    status_str = "PUNCHED OUT HERE"
-                    lat = att.check_out_latitude or att.check_in_latitude or lat
-                    lng = att.check_out_longitude or att.check_in_longitude or lng
-                    address_str = att.check_out_address or att.check_in_address or address_str
-                    updated_str = att.check_out_time.strftime("%d-%m-%Y %I:%M %p")
-                elif att.check_in_time:
-                    status_str = "PUNCHED IN HERE"
-                    lat = att.check_in_latitude or lat
-                    lng = att.check_in_longitude or lng
-                    address_str = att.check_in_address or address_str
-                    updated_str = att.check_in_time.strftime("%d-%m-%Y %I:%M %p")
-
-            # Route trail
-            route_hist = [
-                LiveTrackingCoordinates(latitude=lat - 0.005, longitude=lng - 0.005),
-                LiveTrackingCoordinates(latitude=lat - 0.002, longitude=lng - 0.001),
-                LiveTrackingCoordinates(latitude=lat, longitude=lng),
-            ]
-
+            last = max(points, key=lambda p: p[1]) if points else None
+            coords = LiveTrackingCoordinates(latitude=last[2], longitude=last[3]) if last else None
             results.append(
                 LiveTrackingItem(
                     id=u.id,
-                    name=u.full_name.upper(),
-                    hq=terr_name,
+                    name=u.full_name,
+                    hq=terr_names.get(u.id, "-"),
                     avatar_url=u.profile_picture_url,
                     status=status_str,
-                    address=address_str,
-                    coordinates=LiveTrackingCoordinates(latitude=lat, longitude=lng),
-                    last_updated=updated_str,
-                    route_history=route_hist,
+                    address=last[5] if last else None,
+                    coordinates=coords,
+                    location_status="AVAILABLE" if last else "UNAVAILABLE",
+                    source=last[0] if last else None,  # type: ignore[arg-type]
+                    accuracy_m=last[4] if last else None,
+                    last_updated=format_ist(last[1], "%d-%m-%Y %I:%M %p") if last else "Location unavailable",
+                    last_updated_at=last[1].replace(tzinfo=UTC) if last else None,
+                    route_history=[LiveTrackingCoordinates(latitude=p[2], longitude=p[3]) for p in points],
                 )
             )
+        self._audit_live_tracking_view(current_user, len(results))
         return results
+
+    def _audit_live_tracking_view(self, current_user: User, count: int) -> None:
+        """Record that a manager/admin viewed employee locations (privacy audit)."""
+        try:
+            self.db.add(
+                AuditLog(
+                    user_id=current_user.id,
+                    module="TRACKING",
+                    action="VIEW_LIVE_TRACKING",
+                    entity_type="live_tracking",
+                    summary=f"Viewed live locations of {count} MR(s)",
+                )
+            )
+            self.db.commit()
+        except Exception:  # auditing must never break the read
+            self.db.rollback()
 
     def _log_audit(
         self,

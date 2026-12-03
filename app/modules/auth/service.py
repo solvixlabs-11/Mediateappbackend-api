@@ -583,26 +583,23 @@ class AuthService:
         role_codes = [r.code for r in active_roles]
 
         demo_accounts: list[DemoAccount] = []
-        if settings.ENVIRONMENT == "development":
+        if settings.demo_accounts_enabled:
             demo_accounts = [
                 DemoAccount(
                     role="MR",
                     email="mr@mediatehealthcare.com",
-                    password="Mr@123",
                     label="Medical Representative",
                     description="Field force visits, DCR reporting, and chemist orders",
                 ),
                 DemoAccount(
                     role="MANAGER",
                     email="manager@mediatehealthcare.com",
-                    password="Manager@123",
                     label="Regional Manager",
                     description="Team supervision, visit tracking, and approvals",
                 ),
                 DemoAccount(
                     role="ADMIN",
                     email="admin@mediatehealthcare.com",
-                    password="Admin@123",
                     label="System Administrator",
                     description="Full administrative access and system configuration",
                 ),

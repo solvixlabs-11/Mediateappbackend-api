@@ -8,6 +8,9 @@ from pydantic import field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
+_SAMPLE_DB_PASSWORD = "YourStrongPassword123!"  # shipped sample credential, never valid outside development
+
+
 class Settings(BaseSettings):
     """Global application settings loaded from environment or .env file."""
 
@@ -21,8 +24,11 @@ class Settings(BaseSettings):
     PROJECT_NAME: str = "Mediate Healthcare MR App"
     VERSION: str = "0.1.0"
     API_V1_PREFIX: str = "/api/v1"
-    ENVIRONMENT: Literal["development", "staging", "production"] = "development"
-    DEBUG: bool = True
+    # REQUIRED - no default on purpose: a deployment that forgets it must fail to start instead of silently
+    # running with development behaviour (open CORS, debug logging, demo data, API docs).
+    ENVIRONMENT: Literal["development", "staging", "production"]
+    # Resolved in _production_guards: unset => True in development, False elsewhere.
+    DEBUG: bool = False
 
     # Server binding
     HOST: str = "0.0.0.0"
@@ -68,7 +74,8 @@ class Settings(BaseSettings):
     JWT_ISSUER: str = "mediate-mr-api"
     JWT_AUDIENCE: str = "mediate-mr-clients"
     # Accept access tokens issued before iss/aud/jti/sid were added. Turn OFF 15+ minutes after deploying.
-    JWT_ACCEPT_LEGACY_TOKENS: bool = True
+    # Unset => True in development only; staging/production default to False.
+    JWT_ACCEPT_LEGACY_TOKENS: bool = False
 
     # Brute-force protection
     LOGIN_MAX_FAILED_ATTEMPTS: int = 5
@@ -108,6 +115,10 @@ class Settings(BaseSettings):
     GPS_CLIENT_TIME_SKEW_SECONDS: int = 600
     SECURITY_NOTIFY_ADMINS: bool = True
 
+    # Development convenience only: expose demo account e-mails (never passwords) on GET /auth/config.
+    # Honoured only when ENVIRONMENT == "development".
+    ENABLE_DEMO_ACCOUNTS: bool = False
+
     # Storage
     STORAGE_PROVIDER: Literal["local", "s3", "azure"] = "local"
     LOCAL_STORAGE_PATH: str = "./storage"
@@ -125,19 +136,42 @@ class Settings(BaseSettings):
 
     @model_validator(mode="after")
     def _production_guards(self) -> "Settings":
-        """Refuse to start staging/production with development defaults."""
-        if self.ENVIRONMENT in ("staging", "production"):
-            problems: list[str] = []
-            default_secret = type(self).model_fields["SECRET_KEY"].default
-            if self.SECRET_KEY == default_secret or len(self.SECRET_KEY) < 32:
-                problems.append("SECRET_KEY must be a unique random value of at least 32 characters")
-            if self.DEBUG:
-                problems.append("DEBUG must be False")
-            if "*" in self.ALLOWED_ORIGINS:
-                problems.append("ALLOWED_ORIGINS must list explicit origins (no '*')")
-            if problems:
-                raise ValueError("Unsafe " + self.ENVIRONMENT + " configuration: " + "; ".join(problems))
+        """Apply environment-dependent defaults and refuse to start staging/production with unsafe values."""
+        fields_set = self.model_fields_set
+        if self.ENVIRONMENT == "development":
+            # Development keeps its convenient defaults unless the operator set them explicitly.
+            if "DEBUG" not in fields_set:
+                self.DEBUG = True
+            if "JWT_ACCEPT_LEGACY_TOKENS" not in fields_set:
+                self.JWT_ACCEPT_LEGACY_TOKENS = True
+            return self
+
+        problems: list[str] = []
+        default_secret = type(self).model_fields["SECRET_KEY"].default
+        if self.SECRET_KEY == default_secret or len(self.SECRET_KEY) < 32:
+            problems.append("SECRET_KEY must be a unique random value of at least 32 characters")
+        if self.DEBUG:
+            problems.append("DEBUG must be False")
+        if "*" in self.ALLOWED_ORIGINS:
+            problems.append("ALLOWED_ORIGINS must list explicit origins (no '*')")
+        if self.DATABASE_URL == type(self).model_fields["DATABASE_URL"].default or _SAMPLE_DB_PASSWORD in self.DATABASE_URL:
+            problems.append("DATABASE_URL must be set to the real database (the built-in sample credentials are not allowed)")
+        if not self.RATE_LIMIT_ENABLED:
+            problems.append("RATE_LIMIT_ENABLED must be True")
+        if self.ENVIRONMENT == "production":
+            if not self.ALLOWED_HOSTS:
+                problems.append("ALLOWED_HOSTS must list the public host names")
+            if self.JWT_ACCEPT_LEGACY_TOKENS:
+                problems.append("JWT_ACCEPT_LEGACY_TOKENS must be False")
+            if self.EXPOSE_API_DOCS:
+                problems.append("EXPOSE_API_DOCS must not be enabled")
+        if problems:
+            raise ValueError("Unsafe " + self.ENVIRONMENT + " configuration: " + "; ".join(problems))
         return self
+
+    @property
+    def demo_accounts_enabled(self) -> bool:
+        return self.ENVIRONMENT == "development" and self.ENABLE_DEMO_ACCOUNTS
 
     @property
     def docs_enabled(self) -> bool:

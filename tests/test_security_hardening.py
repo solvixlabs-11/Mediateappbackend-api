@@ -503,22 +503,97 @@ def test_cors_does_not_reflect_arbitrary_origin_with_credentials(client: TestCli
     )
 
 
-def test_production_config_guard_rejects_dev_defaults() -> None:
+_PROD_OK = dict(
+    ENVIRONMENT="production",
+    DEBUG=False,
+    SECRET_KEY="s" * 48,
+    ALLOWED_ORIGINS=["https://a.example"],
+    ALLOWED_HOSTS=["api.a.example"],
+    DATABASE_URL="mssql+pyodbc://app:Xk9-real-secret@db.internal/mediate?driver=ODBC+Driver+18+for+SQL+Server",
+)
+
+
+@pytest.fixture
+def clean_settings_env(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The suite exports ENVIRONMENT/RATE_LIMIT_ENABLED/ENABLE_DEMO_ACCOUNTS; unit-test Settings from scratch."""
+    for name in ("ENVIRONMENT", "RATE_LIMIT_ENABLED", "ENABLE_DEMO_ACCOUNTS", "DEBUG", "JWT_ACCEPT_LEGACY_TOKENS"):
+        monkeypatch.delenv(name, raising=False)
+
+
+def _settings(**over):  # type: ignore[no-untyped-def]
+    from app.core.config import Settings
+
+    return Settings(_env_file=None, **{**_PROD_OK, **over})
+
+
+def test_production_config_guard_rejects_dev_defaults(clean_settings_env: None) -> None:
     from app.core.config import Settings
 
     default_secret = Settings.model_fields["SECRET_KEY"].default
-    with pytest.raises(ValueError):
-        Settings(
-            ENVIRONMENT="production", DEBUG=False, SECRET_KEY=default_secret, ALLOWED_ORIGINS=["https://a.example"]
-        )
-    with pytest.raises(ValueError):
-        Settings(ENVIRONMENT="production", DEBUG=False, SECRET_KEY="short", ALLOWED_ORIGINS=["https://a.example"])
-    with pytest.raises(ValueError):
-        Settings(ENVIRONMENT="production", DEBUG=True, SECRET_KEY="s" * 48, ALLOWED_ORIGINS=["https://a.example"])
-    with pytest.raises(ValueError):
-        Settings(ENVIRONMENT="production", DEBUG=False, SECRET_KEY="s" * 48, ALLOWED_ORIGINS=["*"])
-    ok = Settings(ENVIRONMENT="production", DEBUG=False, SECRET_KEY="s" * 48, ALLOWED_ORIGINS=["https://a.example"])
+    for bad in (
+        {"SECRET_KEY": default_secret},
+        {"SECRET_KEY": "short"},
+        {"DEBUG": True},
+        {"ALLOWED_ORIGINS": ["*"]},
+        {"ALLOWED_HOSTS": []},
+        {"JWT_ACCEPT_LEGACY_TOKENS": True},
+        {"RATE_LIMIT_ENABLED": False},
+        {"EXPOSE_API_DOCS": True},
+        {"DATABASE_URL": Settings.model_fields["DATABASE_URL"].default},
+        {"DATABASE_URL": "mssql+pyodbc://sa:YourStrongPassword123!@prod-db/mediate"},
+    ):
+        with pytest.raises(ValueError):
+            _settings(**bad)
+    ok = _settings()
     assert ok.docs_enabled is False and ok.hsts_enabled is True
+    assert ok.JWT_ACCEPT_LEGACY_TOKENS is False and ok.demo_accounts_enabled is False
+
+
+def test_staging_guard_applies_core_rules_but_not_host_requirement(clean_settings_env: None) -> None:
+    assert _settings(ENVIRONMENT="staging", ALLOWED_HOSTS=[]).ENVIRONMENT == "staging"
+    with pytest.raises(ValueError):
+        _settings(ENVIRONMENT="staging", DEBUG=True)
+
+
+def test_environment_is_required_and_has_no_default(clean_settings_env: None) -> None:
+    """A deployment that forgets ENVIRONMENT must fail to start instead of running in development mode."""
+    from pydantic import ValidationError
+
+    from app.core.config import Settings
+
+    assert Settings.model_fields["ENVIRONMENT"].is_required()
+    with pytest.raises(ValidationError):
+        Settings(_env_file=None, SECRET_KEY="s" * 48)  # type: ignore[call-arg]
+
+
+def test_development_defaults_are_explicitly_scoped_to_development(clean_settings_env: None) -> None:
+    from app.core.config import Settings
+
+    dev = Settings(_env_file=None, ENVIRONMENT="development")
+    assert dev.DEBUG is True and dev.JWT_ACCEPT_LEGACY_TOKENS is True
+    assert dev.demo_accounts_enabled is False  # needs ENABLE_DEMO_ACCOUNTS too
+    assert Settings(_env_file=None, ENVIRONMENT="development", ENABLE_DEMO_ACCOUNTS=True).demo_accounts_enabled
+    assert Settings(_env_file=None, ENVIRONMENT="development", DEBUG=False).DEBUG is False
+    # the demo flag can never switch demo hints on outside development
+    assert _settings(ENABLE_DEMO_ACCOUNTS=True).demo_accounts_enabled is False
+
+
+def test_auth_config_never_returns_passwords_and_hides_demo_accounts_when_disabled(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from app.modules.auth import service as auth_service
+
+    data = client.get("/api/v1/auth/config").json()
+    assert data["demo_accounts"], "test env enables demo hints"
+    assert all("password" not in acc for acc in data["demo_accounts"])
+    assert "Admin@123" not in client.get("/api/v1/auth/config").text
+
+    monkeypatch.setattr(auth_service.settings, "ENABLE_DEMO_ACCOUNTS", False)
+    assert client.get("/api/v1/auth/config").json()["demo_accounts"] == []
+
+    monkeypatch.setattr(auth_service.settings, "ENABLE_DEMO_ACCOUNTS", True)
+    monkeypatch.setattr(auth_service.settings, "ENVIRONMENT", "production")
+    assert client.get("/api/v1/auth/config").json()["demo_accounts"] == []
 
 
 def test_create_access_token_honours_custom_expiry() -> None:

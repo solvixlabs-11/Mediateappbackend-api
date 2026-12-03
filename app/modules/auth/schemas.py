@@ -110,11 +110,10 @@ class MessageResponse(BaseModel):
 
 
 class DemoAccount(BaseModel):
-    """Development/preview demo credentials."""
+    """Development-only demo account hint. Passwords are never returned by the API."""
 
     role: str
     email: str
-    password: str
     label: str
     description: str | None = None
 

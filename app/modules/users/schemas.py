@@ -1,5 +1,5 @@
 from datetime import datetime
-from typing import Any
+from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
 
@@ -55,17 +55,21 @@ class LiveTrackingCoordinates(BaseModel):
 
 
 class LiveTrackingItem(BaseModel):
-    """Real-time live telemetry item for MR staff."""
+    """Last known real location of an MR (from today's attendance punch). Never synthesised."""
 
     id: int
     name: str
     hq: str
     avatar_url: str | None = None
-    status: str
-    address: str
-    coordinates: LiveTrackingCoordinates
-    last_updated: str
-    route_history: list[LiveTrackingCoordinates] = []
+    status: str  # PUNCHED IN | PUNCHED OUT | NOT PUNCHED IN
+    address: str | None = None
+    coordinates: LiveTrackingCoordinates | None = None  # null => "Location unavailable"
+    location_status: Literal["AVAILABLE", "UNAVAILABLE"] = "UNAVAILABLE"
+    source: Literal["ATTENDANCE_IN", "ATTENDANCE_OUT"] | None = None
+    accuracy_m: float | None = None
+    last_updated: str = "Location unavailable"  # display text in IST, kept for older clients
+    last_updated_at: datetime | None = None  # UTC instant of the real GPS punch
+    route_history: list[LiveTrackingCoordinates] = []  # real punch points of today only
 
 
 class ManagerSummary(BaseModel):
