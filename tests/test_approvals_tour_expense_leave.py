@@ -153,6 +153,7 @@ def test_leave_management_and_balance_rules(client: TestClient) -> None:
     bal_resp = client.get(
         "/api/v1/leaves/balances",
         headers={"Authorization": f"Bearer {mr_token}"},
+        params={"year": start.year},  # balances are kept per leave start-year
     )
     assert bal_resp.status_code == 200, bal_resp.text
     initial_casual = bal_resp.json()["casual_leave_balance"]
@@ -187,6 +188,7 @@ def test_leave_management_and_balance_rules(client: TestClient) -> None:
     bal_after = client.get(
         "/api/v1/leaves/balances",
         headers={"Authorization": f"Bearer {mr_token}"},
+        params={"year": start.year},
     ).json()
     assert bal_after["casual_leave_balance"] == initial_casual - 2.0
 

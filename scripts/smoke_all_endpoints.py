@@ -71,6 +71,7 @@ def run_smoke_matrix() -> int:
         "metric_key": "doctor_visits",
         "type": "ATTACHMENT_TYPE",
         "source": "states",
+        "entity_type": "ATTENDANCE",  # record reviews accept ATTENDANCE | VISIT
     }
 
     openapi_schema = app.openapi()
@@ -125,6 +126,8 @@ def run_smoke_matrix() -> int:
                 "latitude": 18.5204,
                 "longitude": 73.8567,
                 "radius_km": 10.0,
+                "entity_type": "ATTENDANCE",
+                "ids": "1",
             }
 
             try:
@@ -139,7 +142,7 @@ def run_smoke_matrix() -> int:
                     note = f"FAIL (HTTP 500): {resp.text[:100]}"
                 elif status_code == 404:
                     # 404 only acceptable for dynamic subresource not in seed, otherwise flag
-                    if "/export" in path or "{id}" in path:
+                    if "/export" in path or "{id}" in path or param_names:  # unknown id -> correct 404
                         is_ok = True
                         note = "OK (Not seeded)"
                     else:
