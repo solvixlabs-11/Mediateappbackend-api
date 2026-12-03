@@ -74,17 +74,36 @@ class ApprovalService:
             history=history_list,
         )
 
-    def get_inbox(self, current_user: User) -> list[ApprovalRequestResponse]:
-        """Fetch pending approval requests within user's role scope."""
-        role_code = current_user.role.code if current_user.role else "MR"
+    def get_inbox(
+        self,
+        current_user: User,
+        scope: str = "PENDING",
+        limit: int = 100,
+    ) -> list[ApprovalRequestResponse]:
+        """Approvals visible to the caller.
 
-        if role_code == "ADMIN":
-            requests = self.repo.get_all_pending()
+        scope PENDING (default, unchanged behaviour) lists open requests awaiting a decision;
+        HISTORY lists recently decided requests within the same visibility rules. MRs only
+        ever see their own requests.
+        """
+        role_code = current_user.role.code if current_user.role else "MR"
+        history = scope == "HISTORY"
+        limit = max(1, min(limit, 200))
+
+        if role_code in ADMIN_ROLE_CODES:
+            requests = (
+                self.repo.get_all_history(limit) if history else self.repo.get_all_pending()
+            )
         elif role_code == "MANAGER":
-            requests = self.repo.get_inbox_for_manager(current_user.id)
+            requests = (
+                self.repo.get_history_for_manager(current_user.id, limit)
+                if history
+                else self.repo.get_inbox_for_manager(current_user.id)
+            )
         else:
-            # MR: view their own pending submissions
-            requests = self.repo.get_my_requests(current_user.id)
+            # MR: view their own submissions (pending or decided)
+            own = self.repo.get_my_requests(current_user.id)
+            requests = [r for r in own if (r.status != "PENDING") == history][:limit]
 
         return [self._to_response(r) for r in requests]
 

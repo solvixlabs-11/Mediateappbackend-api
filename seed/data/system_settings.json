@@ -180,30 +180,6 @@
     "is_provisional": true
   },
   {
-    "key": "security.login_max_attempts",
-    "group": "SECURITY",
-    "value": "5",
-    "value_type": "INTEGER",
-    "unit": "count",
-    "min_value": 3,
-    "max_value": 10,
-    "allowed_options": null,
-    "help_text": "Consecutive failed login attempts allowed before account lock",
-    "is_provisional": false
-  },
-  {
-    "key": "security.lockout_minutes",
-    "group": "SECURITY",
-    "value": "15",
-    "value_type": "INTEGER",
-    "unit": "min",
-    "min_value": 5,
-    "max_value": 1440,
-    "allowed_options": null,
-    "help_text": "Account temporary lockout duration in minutes",
-    "is_provisional": true
-  },
-  {
     "key": "audit.retention_days",
     "group": "AUDIT",
     "value": "730",

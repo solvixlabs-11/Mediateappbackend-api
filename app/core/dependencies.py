@@ -1,7 +1,6 @@
 """Authentication and permission FastAPI dependencies."""
 
 from collections.abc import Callable
-from datetime import UTC, datetime
 
 from fastapi import Depends, HTTPException, Security, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
@@ -51,16 +50,6 @@ def get_current_user(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="User account is deactivated. Contact administrator.",
         )
-
-    if user.locked_until:
-        locked_utc = (
-            user.locked_until if user.locked_until.tzinfo else user.locked_until.replace(tzinfo=UTC)
-        )
-        if locked_utc > datetime.now(UTC):
-            raise HTTPException(
-                status_code=status.HTTP_403_FORBIDDEN,
-                detail=f"Account is temporarily locked until {locked_utc.isoformat()}",
-            )
 
     return user
 

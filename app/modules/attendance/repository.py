@@ -94,11 +94,14 @@ class AttendanceRepository:
         end_date: date | None = None,
         skip: int = 0,
         limit: int = 50,
+        user_ids: list[int] | None = None,
     ) -> list[Attendance]:
         """Fetch chronological attendance records for user or all users."""
         query = self.db.query(Attendance).options(joinedload(Attendance.user))
         if user_id:
             query = query.filter(Attendance.user_id == user_id)
+        if user_ids is not None:
+            query = query.filter(Attendance.user_id.in_(user_ids))
         if start_date:
             query = query.filter(Attendance.date >= start_date)
         if end_date:

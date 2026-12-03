@@ -4,7 +4,7 @@ from __future__ import annotations
 
 
 from fastapi import HTTPException, status
-from sqlalchemy import func
+from sqlalchemy import func, or_
 from sqlalchemy.orm import Session
 
 from app.modules.audit.service import AuditService
@@ -14,7 +14,10 @@ from app.modules.meetings.schemas import (
     MeetingResponse,
     MeetingSummaryResponse,
 )
-from app.modules.users.models import User
+from app.modules.users.models import ManagerMRAssignment, User
+
+ADMIN_CODES = ("ADMIN", "ERP ADMIN")
+CREATABLE_STATUSES = ("DRAFT", "APPLIED")
 
 
 class MeetingService:
@@ -22,6 +25,40 @@ class MeetingService:
 
     def __init__(self, db: Session) -> None:
         self.db = db
+
+    # ------------------------------------------------------------------
+    # Visibility / authorization helpers
+    # ------------------------------------------------------------------
+    @staticmethod
+    def _role(user: User) -> str:
+        return user.role.code if user.role else ""
+
+    def _team_ids(self, manager_id: int):
+        """Subquery of MR ids actively assigned to the manager."""
+        return self.db.query(ManagerMRAssignment.mr_id).filter(
+            ManagerMRAssignment.manager_id == manager_id,
+            ManagerMRAssignment.is_active == True,  # noqa: E712
+        )
+
+    def _involvement(self, user: User):
+        """Meetings a non-admin may see: ones they created or organise, plus their team's (managers)."""
+        clauses = [Meeting.created_by_id == user.id, Meeting.organiser_id == user.id]
+        if self._role(user) == "MANAGER":
+            clauses.append(Meeting.created_by_id.in_(self._team_ids(user.id)))
+        return or_(*clauses)
+
+    def _can_decide_scope(self, meeting: Meeting, user: User) -> bool:
+        """Admins decide any meeting; managers those they organise or their active team created."""
+        if self._role(user) in ADMIN_CODES:
+            return True
+        if self._role(user) != "MANAGER":
+            return False
+        if meeting.organiser_id == user.id:
+            return True
+        return (
+            self._team_ids(user.id).filter(ManagerMRAssignment.mr_id == meeting.created_by_id).first()
+            is not None
+        )
 
     def _to_response(self, m: Meeting) -> MeetingResponse:
         return MeetingResponse(
@@ -85,7 +122,7 @@ class MeetingService:
             received = (
                 self.db.query(func.count(Meeting.id))
                 .filter(
-                    Meeting.organiser_id == user.id,
+                    self._involvement(user),
                     Meeting.created_by_id != user.id,
                     Meeting.status == "APPLIED",
                     Meeting.is_active == True,
@@ -95,12 +132,10 @@ class MeetingService:
             )
 
         # Total accessible meetings
-        total = (
-            self.db.query(func.count(Meeting.id))
-            .filter(Meeting.is_active == True)
-            .scalar()
-            or 0
-        )
+        total_q = self.db.query(func.count(Meeting.id)).filter(Meeting.is_active == True)
+        if not is_admin:
+            total_q = total_q.filter(self._involvement(user))
+        total = total_q.scalar() or 0
 
         return MeetingSummaryResponse(
             drafts=drafts,
@@ -119,6 +154,8 @@ class MeetingService:
     ) -> list[MeetingResponse]:
         """Fetch list of meetings with optional status and search filters."""
         query = self.db.query(Meeting).filter(Meeting.is_active == True)
+        if self._role(user) not in ADMIN_CODES:
+            query = query.filter(self._involvement(user))
 
         if status_filter:
             sf = status_filter.upper().strip()
@@ -140,6 +177,17 @@ class MeetingService:
 
     def create_meeting(self, payload: MeetingCreateRequest, user: User) -> MeetingResponse:
         """Create new meeting draft or applied."""
+        initial_status = (payload.status or "DRAFT").upper()
+        if initial_status not in CREATABLE_STATUSES:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="A new meeting can only be saved as DRAFT or APPLIED.",
+            )
+        if payload.end_date < payload.start_date:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Meeting end must not be before its start.",
+            )
         meeting = Meeting(
             agenda=payload.agenda,
             meeting_type=payload.meeting_type or "CYCLE_MEETING",
@@ -148,7 +196,7 @@ class MeetingService:
             created_by_id=user.id,
             organiser_id=payload.organiser_id or user.id,
             location=payload.location,
-            status=(payload.status or "DRAFT").upper(),
+            status=initial_status,
             remarks=payload.remarks,
         )
         self.db.add(meeting)
@@ -181,6 +229,11 @@ class MeetingService:
                 status_code=status.HTTP_403_FORBIDDEN,
                 detail="Only the creator can submit this draft meeting.",
             )
+        if meeting.status != "DRAFT":
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail=f"Only a draft can be submitted; this meeting is {meeting.status}.",
+            )
         meeting.status = "APPLIED"
         meeting.updated_by = user.id
 
@@ -201,12 +254,28 @@ class MeetingService:
     def decide_meeting(
         self, meeting_id: int, decision: str, user: User, remarks: str | None = None
     ) -> MeetingResponse:
-        """Approve or Reject an applied meeting."""
+        """Approve or Reject an applied meeting (admins, or the managing/organising manager)."""
+        if self._role(user) not in (*ADMIN_CODES, "MANAGER"):
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="You are not permitted to approve or reject meetings.",
+            )
         meeting = self.db.query(Meeting).filter(Meeting.id == meeting_id).first()
-        if not meeting:
+        if not meeting or not self._can_decide_scope(meeting, user):
             raise HTTPException(
                 status_code=status.HTTP_404_NOT_FOUND,
                 detail=f"Meeting with ID {meeting_id} not found.",
+            )
+        # Existing behaviour kept: an admin may decide a meeting they created; managers may not.
+        if meeting.created_by_id == user.id and self._role(user) not in ADMIN_CODES:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="You cannot decide your own meeting.",
+            )
+        if meeting.status != "APPLIED":
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail=f"Only applied meetings can be decided; this meeting is {meeting.status}.",
             )
         decision_upper = decision.upper().strip()
         if decision_upper not in ["APPROVED", "REJECTED"]:

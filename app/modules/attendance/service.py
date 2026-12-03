@@ -8,6 +8,7 @@ from fastapi import HTTPException, status
 from sqlalchemy.orm import Session
 
 from app.core.timezone import format_ist, ist_today
+from app.core.visibility import resolve_record_scope
 from app.modules.attendance.models import Attendance
 from app.modules.attendance.repository import AttendanceRepository
 from app.modules.attendance.schemas import (
@@ -147,15 +148,7 @@ class AttendanceService:
         limit: int = 50,
     ) -> list[AttendanceResponse]:
         """Fetch attendance log with role-based scoping."""
-        is_admin_or_mgr = bool(
-            current_user.role and current_user.role.code in ("ADMIN", "MANAGER", "SUPERADMIN", "ERP ADMIN")
-        )
-
-        effective_user_id: int | None
-        if is_admin_or_mgr:
-            effective_user_id = user_id
-        else:
-            effective_user_id = current_user.id
+        effective_user_id, allowed_ids = resolve_record_scope(self.db, current_user, user_id)
 
         records = self.repo.list_history(
             user_id=effective_user_id,
@@ -163,6 +156,7 @@ class AttendanceService:
             end_date=end_date,
             skip=skip,
             limit=limit,
+            user_ids=allowed_ids,
         )
         responses: list[AttendanceResponse] = []
         for r in records:

@@ -232,11 +232,14 @@ class DcrRepository:
         customer_type: str | None = None,
         skip: int = 0,
         limit: int = 50,
+        user_ids: list[int] | None = None,
     ) -> list[DcrVisit]:
         """List DCR visits with filters."""
         query = self.db.query(DcrVisit)
         if user_id:
             query = query.filter(DcrVisit.user_id == user_id)
+        if user_ids is not None:
+            query = query.filter(DcrVisit.user_id.in_(user_ids))
         if dcr_date:
             query = query.filter(DcrVisit.dcr_date == dcr_date)
         if customer_type:

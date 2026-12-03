@@ -1,7 +1,7 @@
 """Authentication domain business logic and session security."""
 
 import logging
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime
 
 from fastapi import HTTPException, status
 from sqlalchemy.orm import Session
@@ -15,7 +15,6 @@ from app.core.security import (
     verify_password,
 )
 from app.modules.auth.constants import (
-    AUTH_LOCKOUT,
     AUTH_LOGIN_FAILED,
     AUTH_LOGIN_SUCCESS,
     AUTH_LOGOUT,
@@ -24,8 +23,6 @@ from app.modules.auth.constants import (
     AUTH_REGISTER,
     AUTH_TOKEN_REFRESH,
     AUTH_TOKEN_REUSE_DETECTED,
-    LOCKOUT_DURATION_MINUTES,
-    MAX_FAILED_LOGIN_ATTEMPTS,
 )
 from app.modules.auth.repository import AuthRepository
 from app.modules.auth.schemas import (
@@ -89,7 +86,7 @@ class AuthService:
         ip_address: str | None = None,
         user_agent: str | None = None,
     ) -> TokenResponse:
-        """Authenticate user credentials, enforce rate limits, and issue tokens."""
+        """Authenticate user credentials and issue tokens."""
         now = datetime.now(UTC)
         user = self.repo.get_user_by_email(request.email)
 
@@ -123,54 +120,12 @@ class AuthService:
                 detail="User account is deactivated. Contact your administrator.",
             )
 
-        # Lockout check
-        if user.locked_until and ensure_utc(user.locked_until) > now:
-            locked_until_utc = ensure_utc(user.locked_until)
-            remaining_mins = max(1, int((locked_until_utc - now).total_seconds() // 60))
-            self.repo.create_audit_log(
-                action=AUTH_LOGIN_FAILED,
-                user_id=user.id,
-                details=f"Login attempt on locked account (remaining: {remaining_mins}m)",
-                ip_address=ip_address,
-                user_agent=user_agent,
-            )
-            self.db.commit()
-            raise HTTPException(
-                status_code=status.HTTP_403_FORBIDDEN,
-                detail=f"Account is temporarily locked. Try again in {remaining_mins} minute(s).",
-            )
-
         # Password check
         if not verify_password(request.password, user.hashed_password):
-            attempts = user.failed_login_attempts + 1
-            if attempts >= MAX_FAILED_LOGIN_ATTEMPTS:
-                lock_time = now + timedelta(minutes=LOCKOUT_DURATION_MINUTES)
-                self.repo.update_user_failed_attempt(
-                    user, attempts=attempts, locked_until=lock_time
-                )
-                self.repo.create_audit_log(
-                    action=AUTH_LOCKOUT,
-                    user_id=user.id,
-                    details=f"Account locked after {attempts} failed attempts",
-                    ip_address=ip_address,
-                    user_agent=user_agent,
-                )
-                self.db.commit()
-                raise HTTPException(
-                    status_code=status.HTTP_403_FORBIDDEN,
-                    detail=(
-                        f"Too many failed login attempts. "
-                        f"Account locked for {LOCKOUT_DURATION_MINUTES} minutes."
-                    ),
-                )
-
-            self.repo.update_user_failed_attempt(user, attempts=attempts)
             self.repo.create_audit_log(
                 action=AUTH_LOGIN_FAILED,
                 user_id=user.id,
-                details=(
-                    f"Login failed: bad password (attempt {attempts}/{MAX_FAILED_LOGIN_ATTEMPTS})"
-                ),
+                details="Login failed: bad password",
                 ip_address=ip_address,
                 user_agent=user_agent,
             )

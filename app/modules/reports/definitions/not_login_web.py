@@ -35,13 +35,14 @@ class MrWiseNotLoginWebReport(BaseReport):
         rows = []
         for u in users:
             # Users who haven't logged into web portal
-            if u.role != "ERP ADMIN":
+            role_code = u.role.code if u.role else ""
+            if role_code != "ERP ADMIN":
                 rows.append({
                     "employee": u.full_name,
                     "emp_code": u.employee_code,
                     "designation": getattr(u, "designation", "MR") or "MR",
                     "email": u.email,
-                    "role": u.role,
+                    "role": role_code,
                     "status": "NOT_LOGGED_IN",
                 })
         return rows

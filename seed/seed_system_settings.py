@@ -5,7 +5,11 @@ from app.modules.settings.models import AppSetting
 from seed.base import SeedResult, load_json
 
 
-OBSOLETE_SETTING_KEYS = ("expense.limit_enforcement",)
+OBSOLETE_SETTING_KEYS = (
+    "expense.limit_enforcement",
+    "security.login_max_attempts",
+    "security.lockout_minutes",
+)
 
 
 def run(session: Session, dev: bool = False) -> SeedResult:

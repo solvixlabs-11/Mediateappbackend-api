@@ -1,19 +1,35 @@
-"""Pytest test fixtures."""
+"""Pytest test fixtures.
 
+The test suite must never touch a real database. Several tests/scripts use the application's own
+``SessionLocal`` (they do not override ``get_db``); without the guard below those would run against whatever
+``DATABASE_URL`` the developer's ``.env`` points to (e.g. a local SQL Server) and write login-failure counters,
+lockouts and audit rows into it. The environment variable is therefore forced to a throw-away SQLite file
+*before* any application module is imported.
+"""
+
+import atexit
+import os
+import shutil
+import tempfile
 from collections.abc import Generator
+from pathlib import Path
 
-import pytest
-from fastapi.testclient import TestClient
-from sqlalchemy import create_engine
-from sqlalchemy.orm import Session, sessionmaker
-from sqlalchemy.pool import StaticPool
+_APP_DB_DIR = tempfile.mkdtemp(prefix="mediate_pytest_")
+os.environ["DATABASE_URL"] = f"sqlite:///{Path(_APP_DB_DIR, 'app.db').as_posix()}"
+atexit.register(shutil.rmtree, _APP_DB_DIR, ignore_errors=True)
 
-import app.db  # noqa: F401
-from app.db.base import Base
-from app.db.session import get_db
-from app.main import app
-from app.modules.masters.seed import seed_masters
-from app.modules.users.seed import seed_database
+import pytest  # noqa: E402
+from fastapi.testclient import TestClient  # noqa: E402
+from sqlalchemy import create_engine  # noqa: E402
+from sqlalchemy.orm import Session, sessionmaker  # noqa: E402
+from sqlalchemy.pool import StaticPool  # noqa: E402
+
+import app.db  # noqa: F401,E402
+from app.db.base import Base  # noqa: E402
+from app.db.session import get_db  # noqa: E402
+from app.main import app  # noqa: E402
+from app.modules.masters.seed import seed_masters  # noqa: E402
+from app.modules.users.seed import seed_database  # noqa: E402
 
 # In-memory SQLite engine for tests
 SQLALCHEMY_TEST_DATABASE_URL = "sqlite:///:memory:"
@@ -29,15 +45,30 @@ TestingSessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=test_
 @pytest.fixture(scope="session", autouse=True)
 def setup_test_db() -> Generator[None, None, None]:
     """Create all tables in memory for testing and seed baseline data."""
-    Base.metadata.create_all(bind=test_engine)
-    session = TestingSessionLocal()
-    try:
-        seed_database(session)
-        seed_masters(session)
-    finally:
-        session.close()
+    from app.db.session import engine as app_engine
+
+    assert app_engine.url.get_backend_name() == "sqlite", "tests must not run against a real database"
+
+    # In-memory DB (tests that override get_db) and the app's own throw-away SQLite file
+    # (tests/scripts that use SessionLocal directly) are seeded identically.
+    for bind, factory in ((test_engine, TestingSessionLocal), (app_engine, sessionmaker(bind=app_engine))):
+        Base.metadata.create_all(bind=bind)
+        session = factory()
+        try:
+            seed_database(session)
+            seed_masters(session)
+            if bind is app_engine:
+                # Extra reference data some SessionLocal-based tests expect (a second MR, release notes)
+                from seed import seed_app_releases, seed_users
+
+                seed_users.run(session, dev=True)
+                seed_app_releases.run(session, dev=True)
+            session.commit()
+        finally:
+            session.close()
     yield
     Base.metadata.drop_all(bind=test_engine)
+    Base.metadata.drop_all(bind=app_engine)
 
 
 @pytest.fixture
@@ -72,3 +103,21 @@ def admin_headers(client: TestClient) -> dict[str, str]:
     )
     assert res.status_code == 200, res.text
     return {"Authorization": f"Bearer {res.json()['access_token']}"}
+
+
+def _login_headers(client: TestClient, email: str, password: str) -> dict[str, str]:
+    res = client.post("/api/v1/auth/login", json={"email": email, "password": password})
+    assert res.status_code == 200, res.text
+    return {"Authorization": f"Bearer {res.json()['access_token']}"}
+
+
+@pytest.fixture
+def mr_headers(client: TestClient) -> dict[str, str]:
+    """Authorization header for the seeded test MR account."""
+    return _login_headers(client, "mr@mediatehealthcare.com", "Mr@123")
+
+
+@pytest.fixture
+def mgr_headers(client: TestClient) -> dict[str, str]:
+    """Authorization header for the seeded test MANAGER account."""
+    return _login_headers(client, "manager@mediatehealthcare.com", "Manager@123")
