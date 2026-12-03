@@ -1,16 +1,34 @@
 """Wave W9 Database Migration: Financial Years & App Releases (What's New)"""
 
 import pyodbc
+import os
+import sys
 
-conn_str = (
-    "DRIVER={ODBC Driver 17 for SQL Server};"
-    "SERVER=127.0.0.1,1433;"
-    "DATABASE=mediate_mr_db;"
-    "UID=sa;PWD=pRanjal@7272;"
-    "TrustServerCertificate=yes;"
-)
+
+def _conn_str() -> str:
+    """ODBC connection string comes from the environment; credentials must never live in code."""
+    value = os.environ.get("MEDIATE_ODBC_CONN_STR")
+    if not value:
+        sys.exit("Set the MEDIATE_ODBC_CONN_STR environment variable (ODBC connection string) first.")
+    return value
+
+
+CONFIRM_FLAG = "--i-know-this-changes-the-database"
+
+
+def _require_confirmation() -> None:
+    """Legacy one-off script: it changes (and may DROP) tables in the configured database."""
+    if CONFIRM_FLAG not in sys.argv:
+        sys.exit(
+            "Refusing to run: this legacy script changes the configured database and can drop tables. "
+            f"Use Alembic instead, or re-run with {CONFIRM_FLAG} only on a disposable database you own."
+        )
+
+conn_str = None  # set in run_migration() from the environment
 
 def run_migration():
+    _require_confirmation()
+    conn_str = _conn_str()
     conn = pyodbc.connect(conn_str, timeout=30)
     conn.autocommit = True
     cursor = conn.cursor()

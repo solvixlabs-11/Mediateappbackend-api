@@ -10,10 +10,13 @@ import app.modules.dcr.models  # noqa: F401
 import app.modules.expenses.models  # noqa: F401
 import app.modules.files.models  # noqa: F401
 import app.modules.leaves.models  # noqa: F401
+import app.modules.mappings.models  # noqa: F401
 import app.modules.masters.models  # noqa: F401
 import app.modules.meetings.models  # noqa: F401
 import app.modules.notifications.models  # noqa: F401
 import app.modules.releases.models  # noqa: F401
+import app.modules.reports.models  # noqa: F401
+import app.modules.settings.models  # noqa: F401
 import app.modules.security.models  # noqa: F401
 import app.modules.tasks.models  # noqa: F401
 import app.modules.territories.models  # noqa: F401

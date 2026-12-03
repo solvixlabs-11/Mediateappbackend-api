@@ -1,10 +1,11 @@
+import os
+import sys
+
 from sqlalchemy import create_engine, text
 
-for url in [
-    "mssql+pyodbc://sa:pRanjal%407272@127.0.0.1:1433/mediate_mr_db?driver=ODBC+Driver+17+for+SQL+Server&TrustServerCertificate=yes",
-    "mssql+pyodbc://sa:pRanjal%407272@localhost\\SQLEXPRESS/mediate_mr_db?driver=ODBC+Driver+17+for+SQL+Server&TrustServerCertificate=yes",
-    "mssql+pyodbc://sa:pRanjal%407272@localhost/mediate_mr_db?driver=ODBC+Driver+17+for+SQL+Server&TrustServerCertificate=yes",
-]:
+_URL = os.environ.get("S4_DATABASE_URL") or sys.exit("Set S4_DATABASE_URL (SQLAlchemy URL) first; credentials must not be stored in code.")
+
+for url in [_URL]:
     try:
         eng = create_engine(url, connect_args={"timeout": 3})
         with eng.connect() as c:

@@ -11,6 +11,7 @@ general expenses, financial_year filter options, and core business data.
 
 from collections.abc import Sequence
 
+import sqlalchemy as sa
 from alembic import op
 
 # revision identifiers, used by Alembic.
@@ -20,9 +21,27 @@ branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
 
+def _has_table(name: str) -> bool:
+    """True when the table exists; lets this cleanup run on a database built from scratch."""
+    return sa.inspect(op.get_bind()).has_table(name)
+
+
 def upgrade() -> None:
     """Remove obsolete rows and exclusive tables for permanently removed modules."""
-    # 1. Remove obsolete report definitions
+    # 1. Remove obsolete report definitions (table is not created by any migration: only some
+    #    databases have it, so every DELETE below is skipped when its table is absent)
+    if _has_table("report_definitions"):
+        _delete_obsolete_report_definitions()
+    if _has_table("app_settings"):
+        op.execute("DELETE FROM app_settings WHERE [key] = 'expense.limit_enforcement'")
+    if _has_table("master_items"):
+        _delete_obsolete_master_items()
+    if _has_table("role_permissions") and _has_table("permissions"):
+        _delete_obsolete_permissions()
+    _drop_exclusive_tables()
+
+
+def _delete_obsolete_report_definitions() -> None:
     op.execute(
         """
         DELETE FROM report_definitions
@@ -45,10 +64,10 @@ def upgrade() -> None:
         """
     )
 
-    # 2. Remove obsolete application setting
-    op.execute("DELETE FROM app_settings WHERE [key] = 'expense.limit_enforcement'")
 
-    # 3. Remove obsolete master_items (preserving FINANCIAL_YEAR and EXPENSE_TYPE)
+
+def _delete_obsolete_master_items() -> None:
+    # Preserves FINANCIAL_YEAR and EXPENSE_TYPE
     op.execute(
         """
         DELETE FROM master_items
@@ -73,7 +92,10 @@ def upgrade() -> None:
         """
     )
 
-    # 4. Remove obsolete role_permissions (children) then permissions (parents)
+
+
+def _delete_obsolete_permissions() -> None:
+    # role_permissions (children) first, then permissions (parents)
     op.execute(
         """
         DELETE FROM role_permissions
@@ -90,7 +112,10 @@ def upgrade() -> None:
         """
     )
 
-    # 5. Drop exclusive tables in FK-safe child -> parent order
+
+
+def _drop_exclusive_tables() -> None:
+    # FK-safe child -> parent order
     for table_name in (
         "expense_payouts",
         "expense_limits",

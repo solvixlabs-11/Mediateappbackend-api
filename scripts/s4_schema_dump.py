@@ -171,7 +171,12 @@ def cmd_dump(args: argparse.Namespace) -> None:
                             for fk in insp.get_foreign_keys(name)
                         ],
                         "indexes": [
-                            {"name": i["name"], "columns": i["column_names"], "unique": bool(i.get("unique"))}
+                            {
+                                "name": i["name"],
+                                "columns": i["column_names"],
+                                "unique": bool(i.get("unique")),
+                                "dialect_options": {k: str(v) for k, v in (i.get("dialect_options") or {}).items()},
+                            }
                             for i in insp.get_indexes(name)
                         ],
                         "unique_constraints": [

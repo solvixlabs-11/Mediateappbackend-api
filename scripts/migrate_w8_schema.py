@@ -9,7 +9,20 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from app.db.session import engine
 
 
+CONFIRM_FLAG = "--i-know-this-changes-the-database"
+
+
+def _require_confirmation() -> None:
+    """Legacy one-off script: it changes (and may DROP) tables in the configured database."""
+    if CONFIRM_FLAG not in sys.argv:
+        sys.exit(
+            "Refusing to run: this legacy script changes the configured database and can drop tables. "
+            f"Use Alembic instead, or re-run with {CONFIRM_FLAG} only on a disposable database you own."
+        )
+
+
 def migrate() -> None:
+    _require_confirmation()
     print("Starting Wave W8 schema migration...")
     with engine.connect() as conn:
         # 1. Create sample_stocks table

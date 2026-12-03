@@ -1,12 +1,16 @@
 import pyodbc
+import os
+import sys
 
-conn_strings = [
-    "DRIVER={ODBC Driver 17 for SQL Server};SERVER=127.0.0.1,1433;DATABASE=mediate_mr_db;UID=sa;PWD=pRanjal@7272;TrustServerCertificate=yes;Connection Timeout=2",
-    "DRIVER={ODBC Driver 17 for SQL Server};SERVER=.\\SQLEXPRESS;DATABASE=mediate_mr_db;UID=sa;PWD=pRanjal@7272;TrustServerCertificate=yes;Connection Timeout=2",
-    "DRIVER={ODBC Driver 17 for SQL Server};SERVER=localhost\\SQLEXPRESS;DATABASE=mediate_mr_db;UID=sa;PWD=pRanjal@7272;TrustServerCertificate=yes;Connection Timeout=2",
-    "DRIVER={ODBC Driver 17 for SQL Server};SERVER=.\\SQLEXPRESS;DATABASE=mediate_mr_db;Trusted_Connection=yes;TrustServerCertificate=yes;Connection Timeout=2",
-    "DRIVER={ODBC Driver 17 for SQL Server};SERVER=localhost;DATABASE=mediate_mr_db;UID=sa;PWD=pRanjal@7272;TrustServerCertificate=yes;Connection Timeout=2",
-]
+
+def _conn_str() -> str:
+    """ODBC connection string comes from the environment; credentials must never live in code."""
+    value = os.environ.get("MEDIATE_ODBC_CONN_STR")
+    if not value:
+        sys.exit("Set the MEDIATE_ODBC_CONN_STR environment variable (ODBC connection string) first.")
+    return value
+
+conn_strings = [_conn_str()]
 
 for cs in conn_strings:
     try:

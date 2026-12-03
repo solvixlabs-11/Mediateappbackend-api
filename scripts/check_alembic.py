@@ -1,6 +1,16 @@
 import pyodbc
+import os
+import sys
 
-conn = pyodbc.connect("DRIVER={ODBC Driver 17 for SQL Server};SERVER=127.0.0.1,1433;DATABASE=mediate_mr_db;UID=sa;PWD=pRanjal@7272;TrustServerCertificate=yes")
+
+def _conn_str() -> str:
+    """ODBC connection string comes from the environment; credentials must never live in code."""
+    value = os.environ.get("MEDIATE_ODBC_CONN_STR")
+    if not value:
+        sys.exit("Set the MEDIATE_ODBC_CONN_STR environment variable (ODBC connection string) first.")
+    return value
+
+conn = pyodbc.connect(_conn_str())
 cur = conn.cursor()
 cur.execute("SELECT version_num FROM alembic_version")
 print("Alembic current version:", cur.fetchall())
