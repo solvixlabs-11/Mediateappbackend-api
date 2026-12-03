@@ -27,3 +27,8 @@ uploads/
 build/
 dist/
 *.egg-info/
+
+# Local databases (never commit data)
+*.db
+*.sqlite
+*.sqlite3
