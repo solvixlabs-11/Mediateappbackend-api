@@ -41,7 +41,7 @@ class TerritoryHierarchyReport(BaseReport):
         )
         if user_ids is not None:  # [] means "no visible users", not "everyone"
             assigned_q = assigned_q.where(User.id.in_(user_ids))
-        user_cache = {territory_id: u for territory_id, u in db.execute(assigned_q).all()}
+        user_cache = dict(db.execute(assigned_q).all())
         rows = []
         for t in territories:
             u = user_cache.get(t.id)

@@ -6,7 +6,6 @@ from typing import Any
 
 from app.core.timezone import format_ist
 from app.modules.attendance.models import Attendance
-
 from app.modules.dashboard.metrics.base import BaseMetricHandler, MetricHandlerContext
 from app.modules.dashboard.schemas import (
     MetricDetailResponse,

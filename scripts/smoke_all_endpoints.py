@@ -23,7 +23,6 @@ from app.db.session import SessionLocal
 from app.modules.users.models import User
 from app.modules.customers.models import Doctor, Chemist, Stockist
 from app.modules.territories.models import Territory
-from app.modules.expenses.models import Expense
 from app.modules.leaves.models import LeaveRequest
 from app.modules.tours.models import TourProgram
 from app.modules.tasks.models import Task
@@ -62,7 +61,6 @@ def run_smoke_matrix() -> int:
         "chemist_id": db.query(Chemist.id).first()[0] if db.query(Chemist.id).first() else 1,
         "stockist_id": db.query(Stockist.id).first()[0] if db.query(Stockist.id).first() else 1,
         "territory_id": db.query(Territory.id).first()[0] if db.query(Territory.id).first() else 1,
-        "expense_id": db.query(Expense.id).first()[0] if db.query(Expense.id).first() else 1,
         "leave_id": db.query(LeaveRequest.id).first()[0] if db.query(LeaveRequest.id).first() else 1,
         "tour_id": db.query(TourProgram.id).first()[0] if db.query(TourProgram.id).first() else 1,
         "task_id": task_id_val,
@@ -81,7 +79,6 @@ def run_smoke_matrix() -> int:
     admin_only_prefixes = [
         "/api/v1/users",
         "/api/v1/settings",
-        "/api/v1/expenses/limits",
         "/api/v1/audit",
         "/api/v1/mappings",
         "/api/v1/tour-plan-locks",

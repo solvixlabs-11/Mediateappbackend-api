@@ -52,7 +52,6 @@ class PendingApprovalsSummary(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     tours_count: int = 0
-    expenses_count: int = 0
     leaves_count: int = 0
     total_pending: int = 0
 

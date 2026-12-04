@@ -31,7 +31,7 @@ class Notification(Base):
     body: Mapped[str] = mapped_column(Text, nullable=False)
     notification_type: Mapped[str] = mapped_column(
         String(50), default="SYSTEM", nullable=False, index=True
-    )  # APPROVAL, TASK, LEAVE, TOUR, EXPENSE, SYSTEM, ANNOUNCEMENT
+    )  # APPROVAL, TASK, LEAVE, TOUR, SYSTEM, ANNOUNCEMENT
     reference_id: Mapped[str | None] = mapped_column(String(100), nullable=True)
     is_read: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False, index=True)
     read_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)

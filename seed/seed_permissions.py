@@ -6,6 +6,9 @@ from seed.base import SeedResult, load_json
 
 
 OBSOLETE_PERMISSION_CODES = (
+    "expenses:read",
+    "expenses:write",
+    "expenses:approve",
     "expense_limits:read",
     "expense_limits:write",
     "orders:read",

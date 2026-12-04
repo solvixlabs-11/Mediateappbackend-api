@@ -96,7 +96,7 @@ def delete_role(
 )
 def get_users_summary(
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_permission("users:read")),
 ) -> UserSummaryResponse:
     """Get total, active, and pending user subscription counts for Employee Master."""
     service = UserService(db)
@@ -110,7 +110,7 @@ def get_users_summary(
 )
 def list_managers(
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_permission("users:read")),
 ) -> list[ManagerSummary]:
     """List eligible managers and administrators for MR assignment."""
     service = UserService(db)

@@ -7,6 +7,7 @@ from datetime import date, datetime, timedelta
 from fastapi import HTTPException, status
 from sqlalchemy.orm import Session
 
+from app.core.locking import lock_user
 from app.core.timezone import format_ist, ist_today
 from app.core.visibility import resolve_record_scope
 from app.modules.attendance.models import Attendance
@@ -88,10 +89,11 @@ class AttendanceService:
     def check_in(self, payload: AttendanceCheckInRequest, user: User) -> AttendanceResponse:
         """Record morning check-in with GPS validation."""
         target_date = payload.date or ist_today()
+        lock_user(self.db, user.id)  # one check-in per day even under parallel requests
 
         # Idempotency check with client_uuid
         if payload.client_uuid:
-            existing_uuid = self.repo.get_by_client_uuid(payload.client_uuid)
+            existing_uuid = self.repo.get_by_client_uuid(payload.client_uuid, user.id)
             if existing_uuid:
                 mapped = self._map_response(existing_uuid, user)
                 if mapped:

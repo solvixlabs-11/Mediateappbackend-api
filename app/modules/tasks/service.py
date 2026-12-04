@@ -132,7 +132,7 @@ class TaskService:
     def create_task(self, context: ScopeContext, payload: TaskCreate) -> TaskResponse:
         """Create a new task, assigning to self or subordinate."""
         if payload.client_uuid:
-            existing = self.repo.get_by_client_uuid(payload.client_uuid)
+            existing = self.repo.get_by_client_uuid(payload.client_uuid, context.user_id)
             if existing:
                 return self._to_task_response(existing)
 

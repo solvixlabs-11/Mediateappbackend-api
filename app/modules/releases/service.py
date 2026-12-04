@@ -2,16 +2,17 @@
 
 import json
 import math
+
+from fastapi import HTTPException, status
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
-from fastapi import HTTPException, status
 
 from app.modules.releases.models import AppRelease
 from app.modules.releases.schemas import (
     AppReleaseCreate,
-    AppReleaseUpdate,
-    AppReleaseResponse,
     AppReleaseListResponse,
+    AppReleaseResponse,
+    AppReleaseUpdate,
 )
 
 

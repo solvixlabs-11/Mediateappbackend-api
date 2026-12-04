@@ -1,10 +1,10 @@
 """Navigation menu business service."""
 
 import json
-from app.core.rbac import effective_permissions
 from pathlib import Path
 from typing import Any
 
+from app.core.rbac import effective_permissions
 from app.modules.navigation.schemas import (
     MobileDrawerItem,
     NavigationGroup,
@@ -17,7 +17,7 @@ from app.modules.users.models import User
 
 # Load raw inventory data from verified JSON specification
 _INVENTORY_PATH = Path(__file__).parent / "navigation_items.json"
-with open(_INVENTORY_PATH, "r", encoding="utf-8") as _f:
+with open(_INVENTORY_PATH, encoding="utf-8") as _f:
     RAW_INVENTORY_ITEMS: list[dict[str, Any]] = json.load(_f)
 
 # Group structure definitions matching MR Buddy reference specification

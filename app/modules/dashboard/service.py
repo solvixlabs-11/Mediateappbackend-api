@@ -33,8 +33,8 @@ from app.modules.dashboard.schemas import (
 )
 from app.modules.dcr.models import DcrVisit, FollowUp
 from app.modules.leaves.models import LeaveRequest
-from app.modules.territories.models import Territory, UserTerritoryAssignment
 from app.modules.security.gps import valid_coordinates
+from app.modules.territories.models import Territory, UserTerritoryAssignment
 from app.modules.users.models import ManagerMRAssignment, Role, User
 
 
@@ -128,7 +128,6 @@ class DashboardService:
             self.db.query(ApprovalRequest).filter(ApprovalRequest.status == "PENDING").all()
         )
         tours_count = sum(1 for r in pending_requests if r.entity_type == "TOUR")
-        expenses_count = sum(1 for r in pending_requests if r.entity_type == "EXPENSE")
         leaves_count = sum(1 for r in pending_requests if r.entity_type == "LEAVE")
         total_pending = len(pending_requests)
 
@@ -251,7 +250,6 @@ class DashboardService:
 
         pending_summary = PendingApprovalsSummary(
             tours_count=tours_count,
-            expenses_count=expenses_count,
             leaves_count=leaves_count,
             total_pending=total_pending,
         )

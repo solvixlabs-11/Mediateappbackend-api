@@ -232,7 +232,8 @@ class SecurityHeadersMiddleware:
                 add(b"permissions-policy", "geolocation=(), camera=(), microphone=()")
                 if not is_docs:
                     add(b"content-security-policy", "default-src 'none'; frame-ancestors 'none'")
-                if "/auth/" in path:
+                # Every API response is per-user data: keep it out of browser and proxy caches.
+                if not is_docs and "/api/" in path or "/auth/" in path:
                     add(b"cache-control", "no-store")
                     add(b"pragma", "no-cache")
                 if settings.hsts_enabled:

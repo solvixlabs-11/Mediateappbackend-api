@@ -31,7 +31,6 @@ from app.modules.dashboard.router import router as dashboard_router
 from app.modules.dcr.admin_visits_router import router as admin_visits_router
 from app.modules.dcr.router import router as dcr_router
 from app.modules.deviations.router import router as deviations_router
-from app.modules.expenses.router import router as expenses_router
 from app.modules.files.router import router as files_router
 from app.modules.health.router import router as health_router
 from app.modules.leaves.router import router as leaves_router
@@ -158,7 +157,6 @@ app.include_router(dcr_router, prefix=settings.API_V1_PREFIX, dependencies=_RBAC
 app.include_router(reviews_router, prefix=settings.API_V1_PREFIX, dependencies=_RBAC)
 app.include_router(approvals_router, prefix=settings.API_V1_PREFIX, dependencies=_RBAC)
 app.include_router(tours_router, prefix=settings.API_V1_PREFIX, dependencies=_RBAC)
-app.include_router(expenses_router, prefix=settings.API_V1_PREFIX, dependencies=_RBAC)
 app.include_router(leaves_router, prefix=settings.API_V1_PREFIX, dependencies=_RBAC)
 app.include_router(tasks_router, prefix=settings.API_V1_PREFIX, dependencies=_RBAC)
 app.include_router(notifications_router, prefix=settings.API_V1_PREFIX, dependencies=_RBAC)

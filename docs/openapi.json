@@ -7071,201 +7071,6 @@
         }
       }
     },
-    "/api/v1/expenses": {
-      "post": {
-        "tags": [
-          "Expenses"
-        ],
-        "summary": "Submit a field expense claim (DA/TA/Lodging)",
-        "description": "Submit a daily expense claim for manager approval.",
-        "operationId": "create_expense_api_v1_expenses_post",
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ExpenseCreateRequest"
-              }
-            }
-          }
-        },
-        "responses": {
-          "201": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ExpenseResponse"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      },
-      "get": {
-        "tags": [
-          "Expenses"
-        ],
-        "summary": "List expense claims scoped to user role",
-        "description": "Fetch expense claims history.",
-        "operationId": "list_expenses_api_v1_expenses_get",
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ],
-        "parameters": [
-          {
-            "name": "start_date",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string",
-                  "format": "date"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Start Date"
-            }
-          },
-          {
-            "name": "end_date",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string",
-                  "format": "date"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "End Date"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/ExpenseResponse"
-                  },
-                  "title": "Response List Expenses Api V1 Expenses Get"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/expenses/summary": {
-      "get": {
-        "tags": [
-          "Expenses"
-        ],
-        "summary": "Get monthly expense claim summary",
-        "description": "Fetch monthly claimed vs approved totals.",
-        "operationId": "get_monthly_summary_api_v1_expenses_summary_get",
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ],
-        "parameters": [
-          {
-            "name": "year",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "integer"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Year"
-            }
-          },
-          {
-            "name": "month",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "integer",
-                  "maximum": 12,
-                  "minimum": 1
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Month"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/MonthlyExpenseSummaryResponse"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/api/v1/leaves/balance": {
       "get": {
         "tags": [
@@ -8062,10 +7867,10 @@
                   "type": "null"
                 }
               ],
-              "description": "APPROVAL, TASK, LEAVE, TOUR, EXPENSE, SYSTEM",
+              "description": "APPROVAL, TASK, LEAVE, TOUR, SYSTEM",
               "title": "Notification Type"
             },
-            "description": "APPROVAL, TASK, LEAVE, TOUR, EXPENSE, SYSTEM"
+            "description": "APPROVAL, TASK, LEAVE, TOUR, SYSTEM"
           },
           {
             "name": "skip",
@@ -15164,46 +14969,6 @@
         "title": "DcrPostCallAnalysisResponse",
         "description": "Post-call analysis response."
       },
-      "DcrProductDetailResponse": {
-        "properties": {
-          "id": {
-            "type": "integer",
-            "title": "Id"
-          },
-          "product_name": {
-            "type": "string",
-            "title": "Product Name"
-          },
-          "sample_quantity": {
-            "type": "integer",
-            "title": "Sample Quantity"
-          },
-          "gift_quantity": {
-            "type": "integer",
-            "title": "Gift Quantity"
-          },
-          "remarks": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Remarks"
-          }
-        },
-        "type": "object",
-        "required": [
-          "id",
-          "product_name",
-          "sample_quantity",
-          "gift_quantity"
-        ],
-        "title": "DcrProductDetailResponse",
-        "description": "Historical product line on an old visit (read only)."
-      },
       "DcrVisitCreate": {
         "properties": {
           "dcr_date": {
@@ -15712,14 +15477,6 @@
                 "type": "null"
               }
             ]
-          },
-          "product_details": {
-            "items": {
-              "$ref": "#/components/schemas/DcrProductDetailResponse"
-            },
-            "type": "array",
-            "title": "Product Details",
-            "default": []
           }
         },
         "type": "object",
@@ -17501,178 +17258,6 @@
         ],
         "title": "EmployeeVisitSummaryItem",
         "description": "Dynamic visits summary card metrics per employee (Admin Inventory Section 3.2)."
-      },
-      "ExpenseCreateRequest": {
-        "properties": {
-          "expense_date": {
-            "type": "string",
-            "format": "date",
-            "title": "Expense Date",
-            "description": "Date expense occurred"
-          },
-          "expense_type": {
-            "type": "string",
-            "title": "Expense Type",
-            "description": "'DAILY_ALLOWANCE', 'TRAVEL_FARE', 'LODGING', or 'MISCELLANEOUS'"
-          },
-          "amount": {
-            "type": "number",
-            "exclusiveMinimum": 0.0,
-            "title": "Amount",
-            "description": "Amount claimed in INR"
-          },
-          "description": {
-            "anyOf": [
-              {
-                "type": "string",
-                "maxLength": 255
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Description"
-          },
-          "receipt_file_id": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Receipt File Id",
-            "description": "Optional uploaded receipt file ID"
-          },
-          "client_uuid": {
-            "anyOf": [
-              {
-                "type": "string",
-                "maxLength": 64
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Client Uuid"
-          }
-        },
-        "type": "object",
-        "required": [
-          "expense_date",
-          "expense_type",
-          "amount"
-        ],
-        "title": "ExpenseCreateRequest",
-        "description": "Payload to log a daily field expense claim."
-      },
-      "ExpenseResponse": {
-        "properties": {
-          "id": {
-            "type": "integer",
-            "title": "Id"
-          },
-          "user_id": {
-            "type": "integer",
-            "title": "User Id"
-          },
-          "user_name": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "User Name"
-          },
-          "expense_date": {
-            "type": "string",
-            "format": "date",
-            "title": "Expense Date"
-          },
-          "expense_type": {
-            "type": "string",
-            "title": "Expense Type"
-          },
-          "amount": {
-            "type": "number",
-            "title": "Amount"
-          },
-          "description": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Description"
-          },
-          "receipt_file_id": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Receipt File Id"
-          },
-          "status": {
-            "type": "string",
-            "title": "Status"
-          },
-          "approval_request_id": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Approval Request Id"
-          },
-          "rejection_reason": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Rejection Reason"
-          },
-          "created_at": {
-            "type": "string",
-            "format": "date-time",
-            "title": "Created At"
-          },
-          "updated_at": {
-            "type": "string",
-            "format": "date-time",
-            "title": "Updated At"
-          }
-        },
-        "type": "object",
-        "required": [
-          "id",
-          "user_id",
-          "expense_date",
-          "expense_type",
-          "amount",
-          "status",
-          "created_at",
-          "updated_at"
-        ],
-        "title": "ExpenseResponse",
-        "description": "Expense record response."
       },
       "FileResponse": {
         "properties": {
@@ -20310,14 +19895,6 @@
             "title": "Credit Terms",
             "default": []
           },
-          "expense_types": {
-            "items": {
-              "$ref": "#/components/schemas/MasterItemResponse"
-            },
-            "type": "array",
-            "title": "Expense Types",
-            "default": []
-          },
           "zones": {
             "items": {
               "$ref": "#/components/schemas/MasterItemResponse"
@@ -21280,50 +20857,6 @@
         ],
         "title": "MobileDrawerItem",
         "description": "Drawer menu item for mobile application."
-      },
-      "MonthlyExpenseSummaryResponse": {
-        "properties": {
-          "year": {
-            "type": "integer",
-            "title": "Year"
-          },
-          "month": {
-            "type": "integer",
-            "title": "Month"
-          },
-          "total_claimed": {
-            "type": "number",
-            "title": "Total Claimed"
-          },
-          "total_approved": {
-            "type": "number",
-            "title": "Total Approved"
-          },
-          "total_rejected": {
-            "type": "number",
-            "title": "Total Rejected"
-          },
-          "total_pending": {
-            "type": "number",
-            "title": "Total Pending"
-          },
-          "claim_count": {
-            "type": "integer",
-            "title": "Claim Count"
-          }
-        },
-        "type": "object",
-        "required": [
-          "year",
-          "month",
-          "total_claimed",
-          "total_approved",
-          "total_rejected",
-          "total_pending",
-          "claim_count"
-        ],
-        "title": "MonthlyExpenseSummaryResponse",
-        "description": "Summary of monthly expenses for reporting and claim tracking."
       },
       "MrActivityAttendanceItem": {
         "properties": {
@@ -22701,11 +22234,6 @@
           "tours_count": {
             "type": "integer",
             "title": "Tours Count",
-            "default": 0
-          },
-          "expenses_count": {
-            "type": "integer",
-            "title": "Expenses Count",
             "default": 0
           },
           "leaves_count": {

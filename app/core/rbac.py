@@ -58,7 +58,6 @@ MR_SUBMIT: frozenset[tuple[str, str]] = frozenset(
         ("POST", "/dcr/follow-ups/{}/complete"),
         ("POST", "/leaves"),
         ("POST", "/tours"),
-        ("POST", "/expenses"),
         ("POST", "/meetings"),
         ("POST", "/deviations"),
         ("POST", "/meetings/{}/submit"),
@@ -98,7 +97,6 @@ MR_SUBMIT_PERMISSIONS = frozenset(
         "dcr:write",
         "tours:write",
         "leaves:write",
-        "expenses:write",
         "meetings:write",
         "customers:write",
     }

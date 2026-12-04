@@ -14,7 +14,6 @@ from app.modules.approvals.schemas import (
     ApprovalRequestResponse,
 )
 from app.modules.audit.service import AuditService
-from app.modules.expenses.models import Expense
 from app.modules.leaves.models import LeaveBalance, LeaveRequest
 from app.modules.tours.models import TourProgram
 from app.modules.users.models import ManagerMRAssignment, User
@@ -26,18 +25,16 @@ DECIDER_ROLE_CODES = ADMIN_ROLE_CODES | {"MANAGER"}
 # its linked entity is still in the state it was created in.
 APPROVE_PERMISSION_BY_TYPE = {
     "TOUR": "tours:approve",
-    "EXPENSE": "expenses:approve",
     "LEAVE": "leaves:approve",
 }
 PENDING_ENTITY_STATUS_BY_TYPE = {
     "TOUR": "SUBMITTED",
-    "EXPENSE": "SUBMITTED",
     "LEAVE": "PENDING",
 }
 
 
 class ApprovalService:
-    """Service handling multi-step approvals for Tours, Expenses, and Leaves."""
+    """Service handling multi-step approvals for Tours and Leaves."""
 
     def __init__(self, db: Session) -> None:
         self.db = db
@@ -222,11 +219,9 @@ class ApprovalService:
 
         # The linked entity must exist, belong to the requester and still be pending
         # (e.g. a leave cancelled by its owner must not be resurrected by an approval).
-        entity: TourProgram | Expense | LeaveRequest | None = None
+        entity: TourProgram | LeaveRequest | None = None
         if req.entity_type == "TOUR":
             entity = self.db.query(TourProgram).filter(TourProgram.id == req.entity_id).first()
-        elif req.entity_type == "EXPENSE":
-            entity = self.db.query(Expense).filter(Expense.id == req.entity_id).first()
         elif req.entity_type == "LEAVE":
             entity = self.db.query(LeaveRequest).filter(LeaveRequest.id == req.entity_id).first()
         expected = PENDING_ENTITY_STATUS_BY_TYPE.get(req.entity_type)

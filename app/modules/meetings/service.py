@@ -2,11 +2,11 @@
 
 from __future__ import annotations
 
-
 from fastapi import HTTPException, status
 from sqlalchemy import func, or_
 from sqlalchemy.orm import Session
 
+from app.core.locking import lock_row
 from app.modules.audit.service import AuditService
 from app.modules.meetings.models import Meeting
 from app.modules.meetings.schemas import (
@@ -260,6 +260,7 @@ class MeetingService:
                 status_code=status.HTTP_403_FORBIDDEN,
                 detail="You are not permitted to approve or reject meetings.",
             )
+        lock_row(self.db, Meeting, meeting_id)  # a meeting can be decided only once
         meeting = self.db.query(Meeting).filter(Meeting.id == meeting_id).first()
         if not meeting or not self._can_decide_scope(meeting, user):
             raise HTTPException(

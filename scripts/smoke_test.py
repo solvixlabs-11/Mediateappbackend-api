@@ -41,11 +41,6 @@ def main() -> int:
     assert res.status_code == 200, f"Geofence settings failed: {res.text}"
     print(f"[PASS] GET /api/v1/settings/geofence -> 200 ({len(res.json())} rules)")
 
-    res = client.get("/api/v1/expense-limits/matrix", headers=admin_h)
-    assert res.status_code == 200, f"Expense limits matrix failed: {res.text}"
-    mat = res.json()
-    print(f"[PASS] GET /api/v1/expense-limits/matrix -> 200 ({len(mat['rows'])} designations x {len(mat['expense_types'])} types)")
-
     res = client.get("/api/v1/audit/logs", headers=admin_h)
     assert res.status_code == 200, f"Audit logs failed: {res.text}"
     logs_data = res.json()

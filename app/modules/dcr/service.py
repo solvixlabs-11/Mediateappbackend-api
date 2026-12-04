@@ -17,7 +17,6 @@ from app.modules.dcr.repository import DcrRepository
 from app.modules.dcr.schemas import (
     DcrDailySummary,
     DcrPostCallAnalysisResponse,
-    DcrProductDetailResponse,
     DcrVisitCreate,
     DcrVisitResponse,
     FollowUpCreate,
@@ -50,7 +49,7 @@ class DcrService:
     ) -> PlannedVisitResponse:
         """Create planned call with idempotency check."""
         if payload.client_uuid:
-            existing = self.repo.get_planned_visit_by_uuid(payload.client_uuid)
+            existing = self.repo.get_planned_visit_by_uuid(payload.client_uuid, current_user.id)
             if existing:
                 return self._map_plan_response(existing)
 
@@ -94,7 +93,7 @@ class DcrService:
         """Submit call report with server geofence verification and check-in validation."""
         # 1. Idempotency Check (BR-12)
         if payload.client_uuid:
-            existing = self.repo.get_dcr_by_uuid(payload.client_uuid)
+            existing = self.repo.get_dcr_by_uuid(payload.client_uuid, current_user.id)
             if existing:
                 return self._map_dcr_response(existing)
 
@@ -527,7 +526,6 @@ class DcrService:
         if dcr.post_call_analysis:
             post_call = DcrPostCallAnalysisResponse.model_validate(dcr.post_call_analysis)
 
-        products = [DcrProductDetailResponse.model_validate(p) for p in dcr.product_details]
 
         return DcrVisitResponse(
             id=dcr.id,
@@ -563,7 +561,6 @@ class DcrService:
             employee_code=dcr.user.employee_code if dcr.user else None,
             created_at=dcr.created_at,
             post_call_analysis=post_call,
-            product_details=products,
         )
 
     def _map_follow_up_response(self, fu: FollowUp) -> FollowUpResponse:

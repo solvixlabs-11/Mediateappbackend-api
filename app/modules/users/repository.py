@@ -3,10 +3,11 @@
 from collections.abc import Sequence
 
 from sqlalchemy import or_
-from sqlalchemy.orm import Session, joinedload
+from sqlalchemy.orm import Session, joinedload, selectinload
 
 from app.db.mixins import utc_now
 from app.modules.auth.models import RefreshToken
+from app.modules.territories.models import UserTerritoryAssignment
 from app.modules.users.models import ManagerMRAssignment, Role, User
 
 
@@ -64,7 +65,11 @@ class UserRepository:
         query = (
             self.db.query(User)
             .join(User.role)
-            .options(joinedload(User.role))
+            .options(
+                joinedload(User.role),
+                # Avoid one territory query per listed user (N+1).
+                selectinload(User.territory_assignments).joinedload(UserTerritoryAssignment.territory),
+            )
             .filter(User.is_deleted == False)  # noqa: E712
         )
 
@@ -163,6 +168,40 @@ class UserRepository:
         )
 
     # Manager Assignment Queries
+    def get_active_managers_by_mr(self, mr_ids: Sequence[int]) -> dict[int, User]:
+        """Active manager for each given MR in one query (avoids a lookup per row)."""
+        if not mr_ids:
+            return {}
+        rows = (
+            self.db.query(ManagerMRAssignment.mr_id, User)
+            .join(User, User.id == ManagerMRAssignment.manager_id)
+            .filter(
+                ManagerMRAssignment.mr_id.in_(list(mr_ids)),
+                ManagerMRAssignment.unassigned_at.is_(None),
+                ManagerMRAssignment.is_deleted == False,  # noqa: E712
+            )
+            .order_by(ManagerMRAssignment.id)
+            .all()
+        )
+        managers: dict[int, User] = {}
+        for mr_id, manager in rows:
+            managers.setdefault(mr_id, manager)
+        return managers
+
+    def get_users_by_ids(self, user_ids: Sequence[int]) -> list[User]:
+        """Fetch several users (with the relations a response needs) in one query."""
+        if not user_ids:
+            return []
+        return (
+            self.db.query(User)
+            .options(
+                joinedload(User.role),
+                selectinload(User.territory_assignments).joinedload(UserTerritoryAssignment.territory),
+            )
+            .filter(User.id.in_(list(user_ids)))
+            .all()
+        )
+
     def get_active_assignment_for_mr(self, mr_id: int) -> ManagerMRAssignment | None:
         """Find active manager assignment for an MR."""
         return (

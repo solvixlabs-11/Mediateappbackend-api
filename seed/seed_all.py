@@ -47,7 +47,6 @@ from seed import (
     seed_attendance,
     seed_system_settings,
     seed_geofence_settings,
-    seed_expense_types,
     seed_audit_logs,
     seed_mapping_batches,
     seed_tour_plan_locks,
@@ -81,7 +80,6 @@ SEEDERS = [
     ("report_definitions", seed_report_definitions.run, False),
     ("system_settings", seed_system_settings.run, False),
     ("geofence_settings", seed_geofence_settings.run, False),
-    ("expense_types", seed_expense_types.run, False),
     # Dev-only seeders
     ("visits", seed_visits.run, True),
     ("leaves", seed_leaves.run, True),

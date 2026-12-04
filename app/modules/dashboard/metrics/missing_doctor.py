@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from datetime import date
 from typing import Any
+
 from sqlalchemy import func
 from sqlalchemy.orm import selectinload
 
@@ -106,7 +107,7 @@ class MissingDoctorMetric(BaseMetricHandler):
                 .group_by(DcrVisit.doctor_id)
                 .all()
             )
-            last_visits = {d_id: max_d for d_id, max_d in lv_query}
+            last_visits = dict(lv_query)
 
         today = date.today()
         rows = []

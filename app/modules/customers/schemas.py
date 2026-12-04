@@ -88,7 +88,7 @@ class DoctorCreate(BaseModel):
                 data["date_of_birth"] = data["dob"]
             if not data.get("address"):
                 lines = [data.get("address_line1"), data.get("address_line2"), data.get("address_line3")]
-                combined = ", ".join(str(l).strip() for l in lines if l)
+                combined = ", ".join(str(line).strip() for line in lines if line)
                 if combined:
                     data["address"] = combined
         return data
@@ -150,7 +150,7 @@ class DoctorUpdate(BaseModel):
                 data["date_of_birth"] = data["dob"]
             if not data.get("address"):
                 lines = [data.get("address_line1"), data.get("address_line2"), data.get("address_line3")]
-                combined = ", ".join(str(l).strip() for l in lines if l)
+                combined = ", ".join(str(line).strip() for line in lines if line)
                 if combined:
                     data["address"] = combined
         return data
@@ -358,7 +358,7 @@ class ChemistCreate(BaseModel):
                 data["gstin"] = data.get("gst_no")
             if not data.get("address"):
                 lines = [data.get("address_line1"), data.get("address_line2"), data.get("address_line3")]
-                combined = ", ".join(str(l).strip() for l in lines if l)
+                combined = ", ".join(str(line).strip() for line in lines if line)
                 if combined:
                     data["address"] = combined
         return data
@@ -421,7 +421,7 @@ class ChemistUpdate(BaseModel):
                 data["gstin"] = data.get("gst_no")
             if not data.get("address"):
                 lines = [data.get("address_line1"), data.get("address_line2"), data.get("address_line3")]
-                combined = ", ".join(str(l).strip() for l in lines if l)
+                combined = ", ".join(str(line).strip() for line in lines if line)
                 if combined:
                     data["address"] = combined
         return data
@@ -514,7 +514,7 @@ class StockistCreate(BaseModel):
                 data["gstin"] = data.get("gst_no")
             if not data.get("address"):
                 lines = [data.get("address_line1"), data.get("address_line2"), data.get("address_line3")]
-                combined = ", ".join(str(l).strip() for l in lines if l)
+                combined = ", ".join(str(line).strip() for line in lines if line)
                 if combined:
                     data["address"] = combined
         return data
@@ -578,7 +578,7 @@ class StockistUpdate(BaseModel):
                 data["gstin"] = data.get("gst_no")
             if not data.get("address"):
                 lines = [data.get("address_line1"), data.get("address_line2"), data.get("address_line3")]
-                combined = ", ".join(str(l).strip() for l in lines if l)
+                combined = ", ".join(str(line).strip() for line in lines if line)
                 if combined:
                     data["address"] = combined
         return data

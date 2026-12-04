@@ -30,7 +30,6 @@ GROUP_METADATA = {
     "GPS": {"title": "GPS & Location", "description": "Telemetry accuracy, spoofing, and mock GPS actions"},
     "ATTENDANCE": {"title": "Daily Attendance", "description": "Punch-in cutoffs, late tolerances, and working hours"},
     "DCR": {"title": "Daily Call Reports (DCR)", "description": "Reporting cutoffs, edit windows, and lock rules"},
-    "EXPENSE": {"title": "Expense Policies", "description": "Expense claim receipt requirements"},
     "NOTIFICATIONS": {"title": "System Alerts", "description": "Automated reminder schedules and push trigger times"},
     "SECURITY": {"title": "Access & Security", "description": "Authentication policies and session security rules"},
     "AUDIT": {"title": "Audit & Compliance", "description": "Audit retention policies and compliance archiving"},

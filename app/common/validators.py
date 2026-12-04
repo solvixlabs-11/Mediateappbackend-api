@@ -159,13 +159,6 @@ def validate_non_negative(value: float | int | None, field_label: str = "Value")
     return value
 
 
-def validate_percentage(value: float | int | None, field_label: str = "Percentage") -> float | int | None:
-    """Ensure percentage values stay between 0 and 100 inclusive."""
-    if value is not None and (value < 0 or value > 100):
-        raise ValueError(f"{field_label} must be between 0 and 100.")
-    return value
-
-
 def validate_date_order(
     start_date: date | None,
     end_date: date | None,

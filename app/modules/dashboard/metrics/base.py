@@ -64,6 +64,7 @@ class BaseMetricHandler(ABC):
     def export_xlsx(self, ctx: MetricHandlerContext) -> bytes | None:
         """Export detail rows to XLSX spreadsheet bytes (for TABLE metrics)."""
         import io
+
         import openpyxl
         from openpyxl.styles import Alignment, Font, PatternFill
 

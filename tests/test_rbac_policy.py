@@ -472,7 +472,7 @@ def test_other_modules_do_not_leak_objects_by_id(client: TestClient, org: Org) -
             body = users.json()
             rows = body if isinstance(body, list) else body.get("items", [])
             assert forbidden not in {u["id"] for u in rows}, f"{who} can list another team's user"
-        for path in ("/api/v1/tours", "/api/v1/tasks", "/api/v1/leaves", "/api/v1/expenses"):
+        for path in ("/api/v1/tours", "/api/v1/tasks", "/api/v1/leaves"):
             res = client.get(path, headers=getattr(org, who))
             if res.status_code == 200:
                 body = res.json()

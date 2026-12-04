@@ -7,7 +7,6 @@ from typing import Literal
 from pydantic import field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
-
 _SAMPLE_DB_PASSWORD = "YourStrongPassword123!"  # shipped sample credential, never valid outside development
 
 

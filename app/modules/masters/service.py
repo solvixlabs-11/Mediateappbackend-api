@@ -1,6 +1,7 @@
 """Master data business service."""
 
 import re
+
 from fastapi import HTTPException, status
 from sqlalchemy.orm import Session
 
@@ -355,7 +356,6 @@ class MasterService:
         store_types = self.list_items(item_type="STORE_TYPE", active_only=True)
         distributor_types = self.list_items(item_type="DISTRIBUTOR_TYPE", active_only=True)
         credit_terms = self.list_items(item_type="CREDIT_TERMS", active_only=True)
-        expense_types = self.list_items(item_type="EXPENSE_TYPE", active_only=True)
         zones = self.list_items(item_type="ZONE", active_only=True)
         city_tiers = self.list_items(item_type="CITY_TIER", active_only=True)
         hospital_types = self.list_items(item_type="HOSPITAL_TYPE", active_only=True)
@@ -374,7 +374,6 @@ class MasterService:
             store_types=store_types,
             distributor_types=distributor_types,
             credit_terms=credit_terms,
-            expense_types=expense_types,
             zones=zones,
             city_tiers=city_tiers,
             hospital_types=hospital_types,

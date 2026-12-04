@@ -24,9 +24,13 @@ class DcrRepository:
         """Fetch planned visit by ID."""
         return self.db.query(PlannedVisit).filter(PlannedVisit.id == plan_id).first()
 
-    def get_planned_visit_by_uuid(self, client_uuid: str) -> PlannedVisit | None:
-        """Fetch plan by client_uuid for idempotency."""
-        return self.db.query(PlannedVisit).filter(PlannedVisit.client_uuid == client_uuid).first()
+    def get_planned_visit_by_uuid(self, client_uuid: str, user_id: int) -> PlannedVisit | None:
+        """Fetch the caller's own plan by client_uuid for idempotency."""
+        return (
+            self.db.query(PlannedVisit)
+            .filter(PlannedVisit.client_uuid == client_uuid, PlannedVisit.user_id == user_id)
+            .first()
+        )
 
     def create_planned_visit(
         self,
@@ -101,13 +105,12 @@ class DcrRepository:
                 joinedload(DcrVisit.stockist),
                 joinedload(DcrVisit.user),
                 joinedload(DcrVisit.post_call_analysis),
-                joinedload(DcrVisit.product_details),
             )
             .filter(DcrVisit.id == dcr_id)
             .first()
         )
 
-    def get_dcr_by_uuid(self, client_uuid: str) -> DcrVisit | None:
+    def get_dcr_by_uuid(self, client_uuid: str, user_id: int) -> DcrVisit | None:
         """Fetch DCR visit by client_uuid for idempotency."""
         return (
             self.db.query(DcrVisit)
@@ -118,9 +121,8 @@ class DcrRepository:
                 joinedload(DcrVisit.stockist),
                 joinedload(DcrVisit.user),
                 joinedload(DcrVisit.post_call_analysis),
-                joinedload(DcrVisit.product_details),
             )
-            .filter(DcrVisit.client_uuid == client_uuid)
+            .filter(DcrVisit.client_uuid == client_uuid, DcrVisit.user_id == user_id)
             .first()
         )
 
@@ -275,7 +277,6 @@ class DcrRepository:
                 joinedload(DcrVisit.stockist),
                 joinedload(DcrVisit.user),
                 joinedload(DcrVisit.post_call_analysis),
-                joinedload(DcrVisit.product_details),
             )
             .order_by(DcrVisit.dcr_date.desc(), DcrVisit.call_time.desc())
             .offset(skip)

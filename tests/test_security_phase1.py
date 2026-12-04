@@ -80,20 +80,8 @@ def _submit_leave(client: TestClient, headers: dict[str, str]) -> tuple[int, int
     return int(body["id"]), int(body["approval_request_id"])
 
 
-def _submit_expense(client: TestClient, headers: dict[str, str]) -> int:
-    res = client.post(
-        "/api/v1/expenses",
-        headers=headers,
-        json={
-            "expense_date": dt.date.today().isoformat(),
-            "expense_type": "TRAVEL_FARE",
-            "amount": 100.0,
-            "description": "Sec expense",
-            "client_uuid": uuid.uuid4().hex,
-        },
-    )
-    assert res.status_code == 201, res.text
-    return int(res.json()["approval_request_id"])
+def _submit_leave_approval(client: TestClient, headers: dict[str, str]) -> int:
+    return _submit_leave(client, headers)[1]
 
 
 def _decide(
@@ -303,7 +291,7 @@ class TestApprovalAuthorization:
     def test_manager_cannot_decide_own_request(
         self, client: TestClient, mgr_headers: dict[str, str]
     ) -> None:
-        # Managers cannot submit tours/leaves/expenses at all, so there is no own request to approve
+        # Managers cannot submit tours/leaves at all, so there is no own request to approve
         res = client.post("/api/v1/tours", headers=mgr_headers, json={})
         assert res.status_code == 403
 
@@ -315,7 +303,7 @@ class TestApprovalAuthorization:
     ) -> None:
         ok = _decide(client, admin_headers, _submit_tour(client, mr_headers))
         assert ok.status_code == 200 and ok.json()["status"] == "APPROVED"
-        rej = _decide(client, admin_headers, _submit_expense(client, mr_headers), "REJECTED", "no")
+        rej = _decide(client, admin_headers, _submit_leave_approval(client, mr_headers), "REJECTED", "no")
         assert rej.status_code == 200 and rej.json()["status"] == "REJECTED"
 
     def test_admin_cannot_decide_own_request(
@@ -330,7 +318,7 @@ class TestApprovalAuthorization:
         mr_headers: dict[str, str],
         mgr_headers: dict[str, str],
     ) -> None:
-        app_id = _submit_expense(client, mr_headers)
+        app_id = _submit_leave_approval(client, mr_headers)
         assert _decide(client, mgr_headers, app_id).status_code == 200
         assert _decide(client, mgr_headers, app_id).status_code == 409
         assert _decide(client, mgr_headers, app_id, "REJECTED", "late").status_code == 409
@@ -353,7 +341,7 @@ class TestApprovalAuthorization:
         mr_headers: dict[str, str],
         mgr_headers: dict[str, str],
     ) -> None:
-        app_id = _submit_expense(client, mr_headers)
+        app_id = _submit_leave_approval(client, mr_headers)
         assert _decide(client, mgr_headers, app_id, "MAYBE").status_code == 400
         assert _decide(client, mgr_headers, app_id, "REJECTED", None).status_code == 422
         # still pending afterwards
@@ -382,7 +370,7 @@ class TestApprovalAuthorization:
         from app.modules.users.models import Permission, Role, RolePermission
 
         role = db_session.query(Role).filter(Role.code == "MANAGER").one()
-        perm = db_session.query(Permission).filter(Permission.code == "expenses:approve").one()
+        perm = db_session.query(Permission).filter(Permission.code == "leaves:approve").one()
         link = (
             db_session.query(RolePermission)
             .filter(RolePermission.role_id == role.id, RolePermission.permission_id == perm.id)
@@ -391,9 +379,9 @@ class TestApprovalAuthorization:
         db_session.delete(link)
         db_session.commit()
         try:
-            expense_app = _submit_expense(client, mr_headers)
+            leave_app = _submit_leave_approval(client, mr_headers)
             tour_app = _submit_tour(client, mr_headers)
-            assert _decide(client, mgr_headers, expense_app).status_code == 403
+            assert _decide(client, mgr_headers, leave_app).status_code == 403
             assert _decide(client, mgr_headers, tour_app).status_code == 200
         finally:
             db_session.add(RolePermission(role_id=role.id, permission_id=perm.id))

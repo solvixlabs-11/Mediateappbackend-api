@@ -169,7 +169,7 @@ def test_dcr_visit_flow_with_geofence_and_followup(client: TestClient) -> None:
     # Verify Post-call analysis and products
     assert dcr_data["post_call_analysis"] is not None
     assert dcr_data["post_call_analysis"]["call_outcome"] == "HIGHLY_INTERESTED"
-    assert dcr_data["product_details"] == []  # products/samples/gifts are not part of Mediate MR
+    assert "product_details" not in dcr_data
 
     # 4. Verify Linked Planned Visit was marked as COMPLETED
     plans_list = client.get(

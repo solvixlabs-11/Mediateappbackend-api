@@ -7,6 +7,7 @@ from seed.base import SeedResult, load_json
 
 OBSOLETE_SETTING_KEYS = (
     "expense.limit_enforcement",
+    "expense.receipt_required_above_amount",
     "security.login_max_attempts",
     "security.lockout_minutes",
 )

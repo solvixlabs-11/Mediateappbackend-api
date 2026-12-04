@@ -5,7 +5,6 @@ from __future__ import annotations
 from fastapi.testclient import TestClient
 
 
-
 def get_token(client: TestClient, email: str = "admin@mediatehealthcare.com") -> str:
     resp = client.post("/api/v1/auth/login", json={"email": email, "password": "Admin@123"})
     if resp.status_code != 200:

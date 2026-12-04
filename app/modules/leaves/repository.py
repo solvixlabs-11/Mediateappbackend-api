@@ -38,8 +38,13 @@ class LeaveRepository:
     def get_by_id(self, leave_id: int) -> LeaveRequest | None:
         return self.db.query(LeaveRequest).filter(LeaveRequest.id == leave_id).first()
 
-    def get_by_client_uuid(self, client_uuid: str) -> LeaveRequest | None:
-        return self.db.query(LeaveRequest).filter(LeaveRequest.client_uuid == client_uuid).first()
+    def get_by_client_uuid(self, client_uuid: str, user_id: int) -> LeaveRequest | None:
+        """Only the caller's own leave request may be replayed by client_uuid."""
+        return (
+            self.db.query(LeaveRequest)
+            .filter(LeaveRequest.client_uuid == client_uuid, LeaveRequest.user_id == user_id)
+            .first()
+        )
 
     def has_overlapping_leave(
         self,

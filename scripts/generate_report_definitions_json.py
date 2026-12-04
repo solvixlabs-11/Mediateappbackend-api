@@ -532,7 +532,7 @@ REPORTS = [
     },
 
     # -------------------------------------------------------------
-    # 3. PLANS, LEAVE AND EXPENSE (5 reports: 5 NOW)
+    # 3. PLANS AND LEAVE (3 reports: 5 NOW)
     # -------------------------------------------------------------
     {
         "key": "tour_plan_report",
@@ -588,44 +588,6 @@ REPORTS = [
             "fields": [
                 {"name": "date_range", "label": "From-To Date", "type": "date_range", "required": True},
                 {"name": "employees", "label": "Employees", "type": "multi_select", "source": "employees", "helper_text": "By default all are considered as selected"}
-            ]
-        }
-    },
-    {
-        "key": "expense_report",
-        "name": "MR_Wise_Monthly_Expense_Report",
-        "group": "Plans & HR",
-        "description": "Expense per employee for a month.",
-        "sort_order": 32,
-        "status": "AVAILABLE",
-        "unavailable_reason": None,
-        "formats": ["screen", "xlsx", "pdf"],
-        "allowed_roles": ["ADMIN", "MANAGER", "MR"],
-        "data_as_of_source": None,
-        "filter_schema": {
-            "fields": [
-                {"name": "month", "label": "Month", "type": "month", "required": True},
-                {"name": "year", "label": "Year", "type": "year", "required": True},
-                {"name": "employees", "label": "Employees", "type": "multi_select", "source": "employees", "helper_text": "By default all are considered as selected"}
-            ]
-        }
-    },
-    {
-        "key": "expense_statement",
-        "name": "Monthly Expense Reimbursement Statement",
-        "group": "Plans & HR",
-        "description": "Printable monthly statement for one employee (PDF with signature block).",
-        "sort_order": 33,
-        "status": "AVAILABLE",
-        "unavailable_reason": None,
-        "formats": ["screen", "xlsx", "pdf"],
-        "allowed_roles": ["ADMIN", "MANAGER", "MR"],
-        "data_as_of_source": None,
-        "filter_schema": {
-            "fields": [
-                {"name": "month", "label": "Month", "type": "month", "required": True},
-                {"name": "year", "label": "Year", "type": "year", "required": True},
-                {"name": "employee", "label": "Employee", "type": "select", "source": "employees", "required": True}
             ]
         }
     },

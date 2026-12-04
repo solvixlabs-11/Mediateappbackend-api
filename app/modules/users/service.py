@@ -13,7 +13,7 @@ from app.core.logging import get_logger
 from app.core.scope import ScopeContext, UserRole, get_accessible_user_ids
 from app.core.security import hash_password
 from app.modules.common.models import AuditLog
-from app.modules.users.models import User, EmployeeProfile, Role
+from app.modules.users.models import EmployeeProfile, Role, User
 from app.modules.users.repository import UserRepository
 from app.modules.users.schemas import (
     AssignManagerRequest,
@@ -91,7 +91,8 @@ class UserService:
             limit=page_size,
         )
 
-        items = [self.to_user_response(u) for u in users]
+        managers = self.repo.get_active_managers_by_mr([u.id for u in users])
+        items = [self.to_user_response(u, managers) for u in users]
         total_pages = math.ceil(total / page_size) if total > 0 else 1
 
         return UserListResponse(
@@ -439,11 +440,14 @@ class UserService:
     def get_my_team(self, manager_user: User) -> list[UserResponse]:
         """Fetch active team members assigned to manager."""
         assignments = self.repo.get_active_assignments_for_manager(manager_user.id)
+        mr_ids = [a.mr_id for a in assignments]
+        by_id = {u.id: u for u in self.repo.get_users_by_ids(mr_ids)}
+        managers = self.repo.get_active_managers_by_mr(mr_ids)
         team_mrs: list[UserResponse] = []
         for a in assignments:
-            mr = self.repo.get_by_id(a.mr_id)
+            mr = by_id.get(a.mr_id)
             if mr and mr.is_active:
-                team_mrs.append(self.to_user_response(mr))
+                team_mrs.append(self.to_user_response(mr, managers))
         return team_mrs
 
     def get_managers_list(self) -> list[ManagerSummary]:
@@ -569,21 +573,25 @@ class UserService:
         self.db.refresh(current_user)
         return self.to_user_response(current_user)
 
-    def to_user_response(self, user: User) -> UserResponse:
+    def to_user_response(
+        self, user: User, managers: dict[int, User] | None = None
+    ) -> UserResponse:
         """Convert User model to UserResponse including manager and photo URL."""
         manager_summary: ManagerSummary | None = None
         # If user is MR, lookup active manager
         if user.role and user.role.code == "MR":
-            active_assignment = self.repo.get_active_assignment_for_mr(user.id)
-            if active_assignment:
-                mgr = self.repo.get_by_id(active_assignment.manager_id)
-                if mgr:
-                    manager_summary = ManagerSummary(
-                        id=mgr.id,
-                        full_name=mgr.full_name,
-                        email=mgr.email,
-                        phone=mgr.phone,
-                    )
+            if managers is not None:
+                mgr = managers.get(user.id)
+            else:
+                active_assignment = self.repo.get_active_assignment_for_mr(user.id)
+                mgr = self.repo.get_by_id(active_assignment.manager_id) if active_assignment else None
+            if mgr:
+                manager_summary = ManagerSummary(
+                    id=mgr.id,
+                    full_name=mgr.full_name,
+                    email=mgr.email,
+                    phone=mgr.phone,
+                )
 
         photo_url: str | None = None
         if user.profile_picture_file_id:

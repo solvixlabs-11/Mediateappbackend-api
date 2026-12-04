@@ -8,7 +8,6 @@ from sqlalchemy.orm import selectinload
 
 from app.core.timezone import format_ist
 from app.modules.dashboard.metrics.base import BaseMetricHandler, MetricHandlerContext
-
 from app.modules.dashboard.schemas import (
     MetricDetailResponse,
     MetricRecordData,

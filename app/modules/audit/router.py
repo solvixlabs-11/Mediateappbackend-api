@@ -86,9 +86,10 @@ def list_audit_logs(
         page_size=page_size,
     )
 
+    names = service.user_names({log.user_id for log in logs})
     items = []
     for log in logs:
-        user_name = log.created_by_user.full_name if getattr(log, "created_by_user", None) else None
+        user_name = names.get(log.user_id) if log.user_id is not None else None
         items.append(
             AuditLogResponse(
                 id=log.id,
@@ -139,7 +140,7 @@ def get_audit_log(
             detail=f"Audit log entry with ID {log_id} not found.",
         )
 
-    user_name = log.created_by_user.full_name if getattr(log, "created_by_user", None) else None
+    user_name = service.user_names({log.user_id}).get(log.user_id) if log.user_id is not None else None
     return AuditLogResponse(
         id=log.id,
         user_id=log.user_id,

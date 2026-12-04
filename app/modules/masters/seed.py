@@ -188,13 +188,6 @@ INITIAL_CREDIT_TERMS = [
     ("ADVANCE_PDC", "PDC / Advance Only", "Post-dated cheque or 100% advance", 5),
 ]
 
-INITIAL_EXPENSE_TYPES = [
-    ("DAILY_ALLOWANCE", "Daily Allowance (DA)", "Daily standard meal/allowance in territory", 1),
-    ("TRAVEL_FARE", "Travel Fare (TA)", "Bus, rail, or taxi transit fare allowance", 2),
-    ("LODGING", "Hotel / Lodging", "Outstation hotel accommodation bill", 3),
-    ("MISCELLANEOUS", "Miscellaneous", "Printing, courier, and stationery charges", 4),
-]
-
 INITIAL_CUSTOMER_TYPES = [
     ("DOCTOR", "Doctor", "Medical practitioners and clinical specialists", 1),
     ("CHEMIST", "Chemist", "Retail pharmacies and medical shops", 2),
@@ -387,12 +380,6 @@ def seed_masters(db: Session) -> None:
         item = db.query(MasterItem).filter(MasterItem.type == "CREDIT_TERMS", MasterItem.code == code).first()
         if not item:
             db.add(MasterItem(type="CREDIT_TERMS", code=code, name=name, description=desc, sort_order=order))
-
-    # 14. Master Items: Expense Types
-    for code, name, desc, order in INITIAL_EXPENSE_TYPES:
-        item = db.query(MasterItem).filter(MasterItem.type == "EXPENSE_TYPE", MasterItem.code == code).first()
-        if not item:
-            db.add(MasterItem(type="EXPENSE_TYPE", code=code, name=name, description=desc, sort_order=order))
 
     # 15. Master Items: Customer Types
     for code, name, desc, order in INITIAL_CUSTOMER_TYPES:

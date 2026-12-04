@@ -65,7 +65,6 @@ def test_admin_live_activity_endpoint(client: TestClient) -> None:
     assert "pending_approvals" in data
     pending = data["pending_approvals"]
     assert "tours_count" in pending
-    assert "expenses_count" in pending
     assert "leaves_count" in pending
     assert "total_pending" in pending
 

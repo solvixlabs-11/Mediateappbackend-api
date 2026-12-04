@@ -160,9 +160,6 @@ class DcrVisit(Base):
         uselist=False,
         cascade="all, delete-orphan",
     )
-    product_details: Mapped[list["DcrProductDetail"]] = relationship(
-        "DcrProductDetail", back_populates="dcr_visit", cascade="all, delete-orphan"
-    )
 
 
 class DcrPostCallAnalysis(Base):
@@ -188,26 +185,6 @@ class DcrPostCallAnalysis(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
 
     dcr_visit: Mapped["DcrVisit"] = relationship("DcrVisit", back_populates="post_call_analysis")
-
-
-class DcrProductDetail(Base):
-    """LEGACY, read only. Holds product/sample/gift lines of historical visits; nothing writes to it any more.
-
-    Products, samples and gifts are not part of Mediate MR. The table is kept so old records stay retrievable.
-    """
-
-    __tablename__ = "dcr_product_details"
-
-    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
-    dcr_visit_id: Mapped[int] = mapped_column(
-        Integer, ForeignKey("dcr_visits.id", ondelete="CASCADE"), nullable=False, index=True
-    )
-    product_name: Mapped[str] = mapped_column(String(150), nullable=False)
-    sample_quantity: Mapped[int] = mapped_column(Integer, default=0)
-    gift_quantity: Mapped[int] = mapped_column(Integer, default=0)
-    remarks: Mapped[str | None] = mapped_column(String(255), nullable=True)
-
-    dcr_visit: Mapped["DcrVisit"] = relationship("DcrVisit", back_populates="product_details")
 
 
 class FollowUp(Base):

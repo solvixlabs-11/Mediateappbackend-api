@@ -4,14 +4,14 @@ from fastapi import APIRouter, Depends, Query, status
 from sqlalchemy.orm import Session
 
 from app.core.dependencies import get_current_user, get_db, require_permission
-from app.modules.users.models import User
-from app.modules.releases.service import AppReleaseService
 from app.modules.releases.schemas import (
     AppReleaseCreate,
-    AppReleaseUpdate,
-    AppReleaseResponse,
     AppReleaseListResponse,
+    AppReleaseResponse,
+    AppReleaseUpdate,
 )
+from app.modules.releases.service import AppReleaseService
+from app.modules.users.models import User
 
 router = APIRouter(prefix="/releases", tags=["App Releases & What's New"])
 

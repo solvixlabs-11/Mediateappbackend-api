@@ -80,7 +80,7 @@ class BaseCategoryCallAverageMetric(BaseMetricHandler):
             .group_by(DcrVisit.dcr_date)
             .all()
         )
-        calls_by_date = {d: c for d, c in calls_query}
+        calls_by_date = dict(calls_query)
 
         atts = (
             ctx.db.query(Attendance)

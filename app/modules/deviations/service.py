@@ -7,6 +7,7 @@ from datetime import UTC, datetime
 from fastapi import HTTPException, status
 from sqlalchemy.orm import Session, joinedload
 
+from app.core.locking import lock_row, lock_user
 from app.core.visibility import can_view_user, visible_user_ids
 from app.modules.audit.service import AuditService
 from app.modules.deviations.models import RouteDeviation
@@ -58,6 +59,7 @@ class DeviationService:
         ).filter(RouteDeviation.is_active == True)  # noqa: E712
 
     def create(self, payload: DeviationCreateRequest, user: User) -> DeviationResponse:
+        lock_user(self.db, user.id)  # one open deviation per day even under parallel requests
         if not (payload.territory_id or payload.city_id or payload.area_id):
             raise HTTPException(
                 status.HTTP_400_BAD_REQUEST, "Choose at least a route, city or area for the deviation."
@@ -115,6 +117,7 @@ class DeviationService:
     def decide(self, deviation_id: int, decision: str, user: User, remarks: str | None) -> DeviationResponse:
         if self._role(user) not in (*ADMIN_CODES, "MANAGER"):
             raise HTTPException(status.HTTP_403_FORBIDDEN, "You are not permitted to decide deviations.")
+        lock_row(self.db, RouteDeviation, deviation_id)  # a request can be decided only once
         row = self._query().filter(RouteDeviation.id == deviation_id).first()
         if not row or not can_view_user(self.db, user, row.user_id):
             raise HTTPException(status.HTTP_404_NOT_FOUND, "Deviation not found.")

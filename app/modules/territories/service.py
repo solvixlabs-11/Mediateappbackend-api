@@ -162,8 +162,9 @@ class TerritoryService:
     def get_territory_tree(self, status: str = "active") -> TerritoryTreeResponse:
         """Build hierarchical org tree starting from 'ALL INDIA' root."""
         from collections import defaultdict
-        from app.modules.territories.models import Territory
+
         from app.modules.masters.models import State
+        from app.modules.territories.models import Territory
 
         query = self.db.query(Territory)
         if status.lower() == "active":

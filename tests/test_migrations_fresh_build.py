@@ -32,8 +32,8 @@ def test_fresh_database_builds_from_migrations_and_matches_models(tmp_path: Path
     )
     assert result.returncode == 0, result.stderr[-2000:]
 
-    from app.db.base import Base
     import app.db  # noqa: F401  (registers every model)
+    from app.db.base import Base
 
     engine = create_engine(url)
     try:

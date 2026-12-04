@@ -11,14 +11,14 @@ from app.db.base import Base
 
 
 class ApprovalRequest(Base):
-    """Generic approval tracking for Tour Programs, Expenses, and Leaves."""
+    """Generic approval tracking for Tour Programs and Leaves."""
 
     __tablename__ = "approval_requests"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
     entity_type: Mapped[str] = mapped_column(
         String(50), nullable=False, index=True
-    )  # TOUR, EXPENSE, LEAVE
+    )  # TOUR, LEAVE
     entity_id: Mapped[int] = mapped_column(Integer, nullable=False, index=True)
     requester_id: Mapped[int] = mapped_column(
         Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True

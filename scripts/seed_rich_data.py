@@ -12,7 +12,6 @@ Seeds 50+ of each primary entity:
 - 50 DCR Logged Calls (with POB amounts, talk points, geofence status)
 - 50 Post-call analyses
 - 50 Follow-ups (pending & completed)
-- 50 Expenses (DA, TA, Lodging, Misc across SUBMITTED, APPROVED, REJECTED)
 - 50 Leave Requests (Casual, Sick, Earned)
 - 50 Approval Requests in Manager/Admin Inboxes
 - 10 Tour Programs (Draft, Submitted, Approved)
@@ -33,7 +32,6 @@ from app.modules.attendance.models import Attendance
 from app.modules.approvals.models import ApprovalHistory, ApprovalRequest
 from app.modules.customers.models import Chemist, Doctor, Hospital, HospitalDoctor, Stockist
 from app.modules.dcr.models import DcrPostCallAnalysis, DcrVisit, FollowUp, PlannedVisit
-from app.modules.expenses.models import Expense
 from app.modules.leaves.models import LeaveBalance, LeaveRequest
 from app.modules.masters.models import Area, City, MasterItem, State
 from app.modules.masters.seed import seed_masters
@@ -636,72 +634,6 @@ def seed_rich_data():
                 )
         db.commit()
 
-        # Step 11: Seed 50 Expenses
-        logger.info("Step 11: Seeding 50 Expense Claims...")
-        exp_types = ["DAILY_ALLOWANCE", "TRAVEL_FARE", "LODGING", "MISCELLANEOUS"]
-        exp_statuses = ["SUBMITTED", "APPROVED", "SUBMITTED", "APPROVED", "REJECTED"]
-        for i in range(1, 51):
-            client_uuid = f"exp-seed-{i:03d}"
-            existing_exp = db.query(Expense).filter_by(client_uuid=client_uuid).first()
-            if existing_exp:
-                continue
-
-            e_date = today - timedelta(days=i)
-            target_user = team_mrs[i % len(team_mrs)]
-            e_type = exp_types[i % len(exp_types)]
-            status = exp_statuses[i % len(exp_statuses)]
-
-            if e_type == "DAILY_ALLOWANCE":
-                amount = random.choice([450.0, 550.0, 650.0, 750.0])
-                desc = "Field DA as per company headquarters policy"
-            elif e_type == "TRAVEL_FARE":
-                amount = round(random.uniform(400, 2400), 2)
-                desc = f"Inter-city travel fare: Mumbai to Pune Sector {i % 4}"
-            elif e_type == "LODGING":
-                amount = round(random.uniform(1800, 4200), 2)
-                desc = "Hotel overnight stay during tour program"
-            else:
-                amount = round(random.uniform(200, 850), 2)
-                desc = "Printing of scientific reprints & postage"
-
-            exp = Expense(
-                user_id=target_user.id,
-                expense_date=e_date,
-                expense_type=e_type,
-                amount=amount,
-                description=desc,
-                status=status,
-                client_uuid=client_uuid,
-                rejection_reason="Excess beyond authorized tier limit" if status == "REJECTED" else None,
-            )
-            db.add(exp)
-            db.flush()
-
-            # Create Approval Request for Manager
-            appr_status = "PENDING" if status == "SUBMITTED" else status
-            appr = ApprovalRequest(
-                entity_type="EXPENSE",
-                entity_id=exp.id,
-                requester_id=target_user.id,
-                status=appr_status,
-                title=f"Expense Claim - {e_type} (₹{amount:,.0f})",
-                details=f"Submitted by {target_user.full_name} for date {e_date}. {desc}",
-            )
-            db.add(appr)
-            db.flush()
-            exp.approval_request_id = appr.id
-
-            if appr_status in ("APPROVED", "REJECTED"):
-                db.add(
-                    ApprovalHistory(
-                        request_id=appr.id,
-                        approver_id=mgr_user.id,
-                        decision=appr_status,
-                        comments="Processed per regional budget guidelines.",
-                    )
-                )
-        db.commit()
-
         # Step 12: Seed 50 Leaves
         logger.info("Step 12: Seeding 50 Leave Requests and Balances...")
         leave_types = ["CASUAL", "SICK", "EARNED"]
@@ -849,7 +781,6 @@ def seed_rich_data():
                 ("Gather feedback on Neurocalm adverse reactions", "DOCTOR", "Check patient tolerance reports from neurology OPD.", "MEDIUM"),
                 ("Festive greetings visit", "CHEMIST", "Visit high-volume chemists with seasonal greetings.", "LOW"),
                 ("Joint field ride-along preparation", None, "Review monthly focus brands before territory manager visit.", "MEDIUM"),
-                ("Submit pending expense vouchers", None, "Collate physical toll and hotel bills for Q3 audit.", "LOW"),
                 ("Doctor birthday greeting & card delivery", "DOCTOR", "Deliver customized birthday greeting card and floral bouquet.", "LOW"),
                 ("Resolve stock dispute for shipment #492", "STOCKIST", "Cross-verify credit note against damaged vial returns.", "HIGH"),
             ]
@@ -961,7 +892,6 @@ def seed_rich_data():
             notif_samples = [
                 ("Tour Program Approved", "Your upcoming 4-day tour program to Pune has been approved by your manager.", "TOUR", False),
                 ("New Task Assigned", "Urgent: Follow up with Dr. Rajesh Sharma.", "TASK", False),
-                ("Expense Approved", "Your monthly travel & food expense claim #EXP-902 has been approved.", "EXPENSE", True),
                 ("Pending Manager Approval", "3 Leave applications from your team are awaiting review.", "APPROVAL", False),
                 ("Attendance Reminder", "Don't forget to mark your daily evening check-out before 8:00 PM.", "SYSTEM", False),
                 ("Doctor Follow-up", "Follow-up reminder scheduled for Dr. Priya Deshmukh today.", "TASK", False),
@@ -996,7 +926,6 @@ def seed_rich_data():
         logger.info("Planned Visits: %d", db.query(PlannedVisit).count())
         logger.info("DCR Visits:     %d", db.query(DcrVisit).count())
         logger.info("Follow-ups:     %d", db.query(FollowUp).count())
-        logger.info("Expenses:       %d", db.query(Expense).count())
         logger.info("Leaves:         %d", db.query(LeaveRequest).count())
         logger.info("Approvals:      %d", db.query(ApprovalRequest).count())
         logger.info("Tour Programs:  %d", db.query(TourProgram).count())

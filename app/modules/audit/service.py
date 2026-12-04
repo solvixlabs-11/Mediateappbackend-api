@@ -168,6 +168,14 @@ class AuditService:
         )
         return total, list(logs)
 
+    def user_names(self, user_ids: set[int | None]) -> dict[int, str]:
+        """Display names for the users behind a page of log rows (one query)."""
+        ids = {i for i in user_ids if i is not None}
+        if not ids:
+            return {}
+        rows = self.db.execute(select(User.id, User.full_name).where(User.id.in_(ids))).all()
+        return {row[0]: row[1] for row in rows}
+
     def get_log_by_id(self, log_id: int) -> AuditLog | None:
         """Fetch single audit log by primary key."""
         return self.db.scalar(select(AuditLog).where(AuditLog.id == log_id))

@@ -503,14 +503,14 @@ def test_cors_does_not_reflect_arbitrary_origin_with_credentials(client: TestCli
     )
 
 
-_PROD_OK = dict(
-    ENVIRONMENT="production",
-    DEBUG=False,
-    SECRET_KEY="s" * 48,
-    ALLOWED_ORIGINS=["https://a.example"],
-    ALLOWED_HOSTS=["api.a.example"],
-    DATABASE_URL="mssql+pyodbc://app:Xk9-real-secret@db.internal/mediate?driver=ODBC+Driver+18+for+SQL+Server",
-)
+_PROD_OK = {
+    "ENVIRONMENT": "production",
+    "DEBUG": False,
+    "SECRET_KEY": "s" * 48,
+    "ALLOWED_ORIGINS": ["https://a.example"],
+    "ALLOWED_HOSTS": ["api.a.example"],
+    "DATABASE_URL": "mssql+pyodbc://app:Xk9-real-secret@db.internal/mediate?driver=ODBC+Driver+18+for+SQL+Server",
+}
 
 
 @pytest.fixture

@@ -27,7 +27,6 @@ def test_admin_list_users(client: TestClient) -> None:
     data = response.json()
     assert "items" in data
     assert data["total"] >= 3
-    emails = {u["email"] for u in data["items"]}
     for email in ("admin@mediatehealthcare.com", "manager@mediatehealthcare.com", "mr@mediatehealthcare.com"):
         found = client.get(
             "/api/v1/users",

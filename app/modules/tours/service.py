@@ -234,7 +234,7 @@ class TourService:
             query = query.filter(TourPlanLock.status == status.upper())
 
         locks = query.order_by(desc(TourPlanLock.created_at)).all()
-        return [self._to_lock_response(l) for l in locks]
+        return [self._to_lock_response(lock) for lock in locks]
 
 
     def create_lock(
@@ -338,7 +338,7 @@ class TourService:
             .limit(100)
             .all()
         )
-        return [self._to_lock_response(l) for l in locks]
+        return [self._to_lock_response(lock) for lock in locks]
 
     # --- Standard Route Chart Methods ---
 

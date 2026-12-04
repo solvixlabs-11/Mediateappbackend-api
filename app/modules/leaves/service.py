@@ -7,8 +7,9 @@ from datetime import date
 from fastapi import HTTPException, status
 from sqlalchemy.orm import Session
 
-from app.modules.approvals.models import ApprovalRequest
+from app.core.locking import lock_user
 from app.core.visibility import visible_user_ids
+from app.modules.approvals.models import ApprovalRequest
 from app.modules.approvals.repository import ApprovalRepository
 from app.modules.leaves.models import LeaveRequest
 from app.modules.leaves.repository import LeaveRepository
@@ -62,9 +63,10 @@ class LeaveService:
 
     def apply_leave(self, payload: LeaveApplyRequest, user: User) -> LeaveResponse:
         """Apply for leave with BR-09 overlap check and balance validation."""
+        lock_user(self.db, user.id)  # overlap check + insert must not interleave
         # Idempotency check with client_uuid
         if payload.client_uuid:
-            existing = self.repo.get_by_client_uuid(payload.client_uuid)
+            existing = self.repo.get_by_client_uuid(payload.client_uuid, user.id)
             if existing:
                 return self._to_response(existing)
 

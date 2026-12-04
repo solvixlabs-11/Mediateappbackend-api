@@ -34,7 +34,7 @@ class ApprovalRequestResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     id: int
-    entity_type: str  # TOUR, EXPENSE, LEAVE
+    entity_type: str  # TOUR, LEAVE
     entity_id: int
     requester_id: int
     requester_name: str | None = None

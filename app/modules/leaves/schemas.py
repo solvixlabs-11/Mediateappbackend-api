@@ -40,7 +40,7 @@ class LeaveApplyRequest(BaseModel):
         return require_non_blank(str(v) if v is not None else None, "Reason")
 
     @model_validator(mode="after")
-    def check_dates(self) -> "LeaveApplyRequest":
+    def check_dates(self) -> LeaveApplyRequest:
         validate_date_order(self.start_date, self.end_date)
         return self
 

@@ -1,4 +1,4 @@
-"""Tests for Approvals, Tour Programs, Expense Claims, and Leave Management."""
+"""Tests for Approvals, Tour Programs and Leave Management."""
 
 from __future__ import annotations
 
@@ -85,60 +85,6 @@ def test_tour_program_and_approval_flow(client: TestClient) -> None:
     )
     assert t_check.status_code == 200
     assert t_check.json()["status"] == "APPROVED"
-
-
-def test_expense_claims_and_summary_flow(client: TestClient) -> None:
-    """Test expense claim entry, manager rejection with comment (BR-08), and monthly summary."""
-    mr_token = get_auth_token(client, "mr")
-    mgr_token = get_auth_token(client, "manager")
-
-    today = dt.date.today()
-
-    # 1. MR submits Expense
-    resp = client.post(
-        "/api/v1/expenses",
-        headers={"Authorization": f"Bearer {mr_token}"},
-        json={
-            "expense_date": today.isoformat(),
-            "expense_type": "TRAVEL_FARE",
-            "amount": 1250.00,
-            "description": "Taxi from HQ to Hospital cluster",
-            "client_uuid": "exp-uuid-test-001",
-        },
-    )
-    assert resp.status_code == 201, resp.text
-    exp_data = resp.json()
-    assert exp_data["status"] == "SUBMITTED"
-    assert exp_data["amount"] == 1250.00
-
-    app_id = exp_data["approval_request_id"]
-
-    # 2. BR-08: Rejection without comment should fail with 422
-    rej_fail = client.post(
-        f"/api/v1/approvals/{app_id}/decision",
-        headers={"Authorization": f"Bearer {mgr_token}"},
-        json={"decision": "REJECTED", "comments": None},
-    )
-    assert rej_fail.status_code == 422, rej_fail.text
-
-    # 3. Manager rejects with comment
-    rej_ok = client.post(
-        f"/api/v1/approvals/{app_id}/decision",
-        headers={"Authorization": f"Bearer {mgr_token}"},
-        json={"decision": "REJECTED", "comments": "Receipt bill missing."},
-    )
-    assert rej_ok.status_code == 200, rej_ok.text
-    assert rej_ok.json()["status"] == "REJECTED"
-
-    # 4. Check monthly summary
-    sum_resp = client.get(
-        "/api/v1/expenses/summary",
-        headers={"Authorization": f"Bearer {mr_token}"},
-        params={"year": today.year, "month": today.month},
-    )
-    assert sum_resp.status_code == 200, sum_resp.text
-    summary = sum_resp.json()
-    assert summary["total_rejected"] >= 1250.00
 
 
 def test_leave_management_and_balance_rules(client: TestClient) -> None:

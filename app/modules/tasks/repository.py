@@ -89,9 +89,13 @@ class TaskRepository:
             .first()
         )
 
-    def get_by_client_uuid(self, client_uuid: str) -> Task | None:
-        """Fetch task by mobile client UUID for idempotent creation."""
-        return self.db.query(Task).filter(Task.client_uuid == client_uuid).first()
+    def get_by_client_uuid(self, client_uuid: str, creator_id: int) -> Task | None:
+        """Fetch the caller's own task by mobile client UUID for idempotent creation."""
+        return (
+            self.db.query(Task)
+            .filter(Task.client_uuid == client_uuid, Task.created_by_id == creator_id)
+            .first()
+        )
 
     def create(
         self,

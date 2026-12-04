@@ -7,7 +7,7 @@ from fastapi.testclient import TestClient
 from tests.test_security_phase1 import (
     _create_user,
     _decide,
-    _submit_expense,
+    _submit_leave_approval,
     _submit_tour,
 )
 
@@ -35,7 +35,7 @@ def test_decided_request_moves_from_pending_to_history_for_manager(
 def test_rejected_requests_also_appear_in_history(
     client: TestClient, mr_headers: dict[str, str], mgr_headers: dict[str, str]
 ) -> None:
-    app_id = _submit_expense(client, mr_headers)
+    app_id = _submit_leave_approval(client, mr_headers)
     assert _decide(client, mgr_headers, app_id, "REJECTED", "no receipt").status_code == 200
     res = client.get("/api/v1/approvals/inbox", headers=mgr_headers, params={"scope": "HISTORY"})
     row = next(r for r in res.json() if r["id"] == app_id)
@@ -73,7 +73,7 @@ def test_mr_inbox_only_returns_own_requests_by_scope(
 ) -> None:
     _, _, other_mr = _create_user(client, admin_headers, "MR")
     pending_id = _submit_tour(client, mr_headers)
-    decided_id = _submit_expense(client, mr_headers)
+    decided_id = _submit_leave_approval(client, mr_headers)
     others_id = _submit_tour(client, other_mr)
     assert _decide(client, mgr_headers, decided_id).status_code == 200
 
@@ -97,7 +97,7 @@ def test_limit_caps_history_size(
     client: TestClient, mr_headers: dict[str, str], mgr_headers: dict[str, str]
 ) -> None:
     for _ in range(2):
-        assert _decide(client, mgr_headers, _submit_expense(client, mr_headers)).status_code == 200
+        assert _decide(client, mgr_headers, _submit_leave_approval(client, mr_headers)).status_code == 200
     res = client.get(
         "/api/v1/approvals/inbox", headers=mgr_headers, params={"scope": "HISTORY", "limit": 1}
     )
@@ -108,7 +108,7 @@ def test_pending_count_unchanged_by_history(
     client: TestClient, mr_headers: dict[str, str], mgr_headers: dict[str, str]
 ) -> None:
     before = client.get("/api/v1/approvals/pending-count", headers=mgr_headers).json()["pending_count"]
-    app_id = _submit_expense(client, mr_headers)
+    app_id = _submit_leave_approval(client, mr_headers)
     assert client.get("/api/v1/approvals/pending-count", headers=mgr_headers).json()["pending_count"] == before + 1
     assert _decide(client, mgr_headers, app_id).status_code == 200
     assert client.get("/api/v1/approvals/pending-count", headers=mgr_headers).json()["pending_count"] == before

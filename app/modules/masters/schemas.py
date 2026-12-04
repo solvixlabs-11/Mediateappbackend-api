@@ -146,7 +146,6 @@ class MasterBulkDropdownsResponse(BaseModel):
     store_types: list[MasterItemResponse] = []
     distributor_types: list[MasterItemResponse] = []
     credit_terms: list[MasterItemResponse] = []
-    expense_types: list[MasterItemResponse] = []
     zones: list[MasterItemResponse] = []
     city_tiers: list[MasterItemResponse] = []
     hospital_types: list[MasterItemResponse] = []

@@ -13,7 +13,6 @@ from app.modules.reports.definitions.doctor_list import DoctorListReport
 from app.modules.reports.definitions.doctor_monthly_summary import MrDoctorWiseMonthlySummaryReport
 from app.modules.reports.definitions.doctor_type_wise import DoctorTypeWiseReport
 from app.modules.reports.definitions.doctor_yearly_summary import MrDoctorWiseYearlySummaryReport
-from app.modules.reports.definitions.expense_report import ExpenseReport
 from app.modules.reports.definitions.km_report import KmReport
 from app.modules.reports.definitions.leave_report import LeaveReport
 from app.modules.reports.definitions.management_summary import ManagementSummaryReport
@@ -66,6 +65,5 @@ __all__ = [
     "TourPlanReport",
     "TourPlanStatusReport",
     "LeaveReport",
-    "ExpenseReport",
     "VisitAnalysisReport",
 ]

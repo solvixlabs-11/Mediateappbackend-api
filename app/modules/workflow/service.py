@@ -11,7 +11,6 @@ from sqlalchemy.orm import Session, joinedload
 
 from app.modules.approvals.models import ApprovalHistory, ApprovalRequest
 from app.modules.customers.models import Chemist, Doctor, Stockist
-from app.modules.expenses.models import Expense
 from app.modules.leaves.models import LeaveRequest
 from app.modules.territories.models import UserTerritoryAssignment
 from app.modules.tours.models import StandardRouteChart, TourProgram
@@ -104,33 +103,6 @@ class WorkflowService:
                 rec_q = rec_q.filter(TourProgram.user_id.in_(team_ids))
             elif role_code != "ADMIN":
                 rec_q = rec_q.filter(TourProgram.user_id == -1)
-            received = rec_q.count()
-            return WorkflowSummaryResponse(module=module, drafts=drafts, applied=applied, received=received)
-
-        elif norm_mod in ("expenses", "monthly-expenses", "monthly-expense", "expense"):
-            drafts = (
-                self.db.query(Expense)
-                .filter(
-                    Expense.user_id == current_user.id,
-                    Expense.status == "DRAFT",
-                )
-                .count()
-            )
-            applied = (
-                self.db.query(Expense)
-                .filter(
-                    Expense.user_id == current_user.id,
-                    Expense.status.in_(["SUBMITTED", "APPROVED", "REJECTED", "PAID"]),
-                )
-                .count()
-            )
-            rec_q = self.db.query(Expense).filter(
-                Expense.status == "SUBMITTED",
-            )
-            if role_code == "MANAGER":
-                rec_q = rec_q.filter(Expense.user_id.in_(team_ids))
-            elif role_code != "ADMIN":
-                rec_q = rec_q.filter(Expense.user_id == -1)
             received = rec_q.count()
             return WorkflowSummaryResponse(module=module, drafts=drafts, applied=applied, received=received)
 
@@ -472,88 +444,6 @@ class WorkflowService:
                         description=r.name,
                         from_emp_name=r.employee.full_name if r.employee else None,
                         date=r.created_at.strftime("%d-%m-%Y") if r.created_at else None,
-                    )
-                )
-            return items
-
-        elif norm_mod in ("expenses", "monthly-expenses", "monthly-expense", "expense"):
-            q = (
-                self.db.query(Expense)
-                .options(joinedload(Expense.user))
-            )
-            if norm_box == "drafts":
-                q = q.filter(
-                    Expense.user_id == current_user.id,
-                    Expense.status == "DRAFT",
-                )
-            elif norm_box == "applied":
-                q = q.filter(
-                    Expense.user_id == current_user.id,
-                    Expense.status.in_(["SUBMITTED", "APPROVED", "REJECTED", "PAID"]),
-                )
-            else:  # received
-                q = q.filter(Expense.status == "SUBMITTED")
-                if role_code == "MANAGER":
-                    q = q.filter(Expense.user_id.in_(team_ids))
-                elif role_code != "ADMIN":
-                    return []
-
-            if status_filter and status_filter != "ALL":
-                q = q.filter(Expense.status == status_filter.upper())
-
-            if search:
-                s = f"%{search.strip()}%"
-                q = q.join(Expense.user).filter(
-                    or_(
-                        User.full_name.ilike(s),
-                        Expense.expense_type.ilike(s),
-                        Expense.description.ilike(s),
-                    )
-                )
-
-            expense_records = (
-                q.order_by(Expense.expense_date.desc(), Expense.created_at.desc())
-                .offset(skip)
-                .limit(limit)
-                .all()
-            )
-
-            for exp in expense_records:
-                user_name = exp.user.full_name if exp.user else f"Field Rep #{exp.user_id}"
-                actions = ["view"]
-                if is_approver and exp.status == "SUBMITTED" and exp.user_id != current_user.id:
-                    actions.extend(["approve", "reject"])
-
-                app_req_id = exp.approval_request_id
-                if not app_req_id:
-                    app_rec = (
-                        self.db.query(ApprovalRequest)
-                        .filter(
-                            ApprovalRequest.entity_type == "EXPENSE",
-                            ApprovalRequest.entity_id == exp.id,
-                        )
-                        .first()
-                    )
-                    if app_rec:
-                        app_req_id = app_rec.id
-
-                head_title = exp.expense_type.replace("_", " ").title()
-                items.append(
-                    WorkflowItemResponse(
-                        id=app_req_id or exp.id,
-                        module="expenses",
-                        entity_type="EXPENSE",
-                        entity_id=exp.id,
-                        approval_request_id=app_req_id,
-                        title=f"{head_title} - ₹{exp.amount:,.2f}",
-                        requester_id=exp.user_id,
-                        requester_name=user_name,
-                        requester_email=exp.user.email if exp.user else None,
-                        details=f"Expense Date: {exp.expense_date} | {exp.description or 'Daily field claim'}",
-                        status="PENDING" if exp.status == "SUBMITTED" else exp.status,
-                        created_at=exp.created_at,
-                        updated_at=exp.updated_at,
-                        actions=actions,
                     )
                 )
             return items

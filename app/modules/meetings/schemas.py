@@ -41,19 +41,6 @@ class MeetingCreateRequest(BaseModel):
     status: str = Field(default="DRAFT", description="DRAFT or APPLIED")
 
 
-class MeetingUpdateRequest(BaseModel):
-    """Payload to update an existing meeting."""
-
-    agenda: str | None = Field(default=None, max_length=255)
-    meeting_type: str | None = Field(default=None, max_length=50)
-    start_date: datetime | None = None
-    end_date: datetime | None = None
-    organiser_id: int | None = None
-    location: str | None = Field(default=None, max_length=255)
-    remarks: str | None = None
-    status: str | None = None
-
-
 class MeetingSummaryResponse(BaseModel):
     """3-Tile workflow summary counts for meetings."""
 

@@ -43,7 +43,8 @@ exclude = ["migrations", ".venv"]
 
 [tool.ruff.lint]
 select = ["E", "F", "W", "I", "B", "UP", "C4"]
-ignore = ["B008", "E501"]
+# B008: FastAPI Depends(); E501: long lines; E712: `== True` is the SQLAlchemy filter idiom
+ignore = ["B008", "E501", "E712"]
 
 [tool.mypy]
 python_version = "3.12"

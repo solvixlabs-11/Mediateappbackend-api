@@ -1,6 +1,7 @@
 """App Release & What's New SQLAlchemy ORM Model."""
 
 from datetime import date
+
 from sqlalchemy import Boolean, Date, String, UnicodeText
 from sqlalchemy.orm import Mapped, mapped_column
 

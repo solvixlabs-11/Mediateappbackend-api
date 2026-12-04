@@ -1270,49 +1270,6 @@
     }
   },
   {
-    "key": "expense_report",
-    "name": "MR_Wise_Monthly_Expense_Report",
-    "group": "Plans & HR",
-    "description": "Expense per employee for a month.",
-    "sort_order": 32,
-    "status": "AVAILABLE",
-    "unavailable_reason": null,
-    "formats": [
-      "screen",
-      "xlsx",
-      "pdf"
-    ],
-    "allowed_roles": [
-      "ADMIN",
-      "MANAGER",
-      "MR"
-    ],
-    "data_as_of_source": null,
-    "filter_schema": {
-      "fields": [
-        {
-          "name": "month",
-          "label": "Month",
-          "type": "month",
-          "required": true
-        },
-        {
-          "name": "year",
-          "label": "Year",
-          "type": "year",
-          "required": true
-        },
-        {
-          "name": "employees",
-          "label": "Employees",
-          "type": "multi_select",
-          "source": "employees",
-          "helper_text": "By default all are considered as selected"
-        }
-      ]
-    }
-  },
-  {
     "key": "induction_report",
     "name": "Induction Report",
     "group": "Specialty & Corporate",

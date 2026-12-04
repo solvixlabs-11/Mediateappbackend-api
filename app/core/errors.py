@@ -5,6 +5,7 @@ from typing import Any
 from fastapi import FastAPI, Request, status
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
+from sqlalchemy.exc import IntegrityError
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app.core.logging import get_logger
@@ -27,49 +28,6 @@ class AppException(Exception):
         self.code = code
         self.status_code = status_code
         self.errors = errors or []
-
-
-class NotFoundError(AppException):
-    """Resource not found."""
-
-    def __init__(self, detail: str = "Resource not found", code: str = "NOT_FOUND") -> None:
-        super().__init__(detail=detail, code=code, status_code=status.HTTP_404_NOT_FOUND)
-
-
-class ConflictError(AppException):
-    """Resource conflict (e.g. duplicate client_uuid)."""
-
-    def __init__(self, detail: str = "Resource conflict", code: str = "CONFLICT") -> None:
-        super().__init__(detail=detail, code=code, status_code=status.HTTP_409_CONFLICT)
-
-
-class PermissionDeniedError(AppException):
-    """User lacks required permissions or scope."""
-
-    def __init__(
-        self,
-        detail: str = "Permission denied",
-        code: str = "PERMISSION_DENIED",
-    ) -> None:
-        super().__init__(detail=detail, code=code, status_code=status.HTTP_403_FORBIDDEN)
-
-
-class AuthenticationError(AppException):
-    """Authentication required or token invalid."""
-
-    def __init__(
-        self,
-        detail: str = "Authentication failed",
-        code: str = "UNAUTHORIZED",
-    ) -> None:
-        super().__init__(detail=detail, code=code, status_code=status.HTTP_401_UNAUTHORIZED)
-
-
-class BadRequestError(AppException):
-    """Invalid client request."""
-
-    def __init__(self, detail: str = "Bad request", code: str = "BAD_REQUEST") -> None:
-        super().__init__(detail=detail, code=code, status_code=status.HTTP_400_BAD_REQUEST)
 
 
 def register_error_handlers(app: FastAPI) -> None:
@@ -124,6 +82,19 @@ def register_error_handlers(app: FastAPI) -> None:
                 "errors": [],
             },
             headers=headers,
+        )
+
+    @app.exception_handler(IntegrityError)
+    async def integrity_exception_handler(_: Request, exc: IntegrityError) -> JSONResponse:
+        # A unique / foreign-key / not-null violation is a client conflict, not a server crash.
+        logger.warning("Database integrity violation: %s", str(exc.orig)[:200])
+        return JSONResponse(
+            status_code=status.HTTP_409_CONFLICT,
+            content={
+                "detail": "This change conflicts with existing data (duplicate or in-use value).",
+                "code": "CONFLICT",
+                "errors": [],
+            },
         )
 
     @app.exception_handler(Exception)

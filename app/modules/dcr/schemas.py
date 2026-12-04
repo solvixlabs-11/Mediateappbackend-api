@@ -24,15 +24,6 @@ class PlannedVisitCreate(BaseModel):
     client_uuid: str | None = Field(default=None, max_length=64)
 
 
-class PlannedVisitUpdate(BaseModel):
-    """Payload to update a planned visit."""
-
-    priority: str | None = None
-    visit_purpose: str | None = None
-    status: str | None = None  # PLANNED, COMPLETED, MISSED, CANCELLED
-    notes: str | None = None
-
-
 class PlannedVisitResponse(BaseModel):
     """Planned visit details response."""
 
@@ -55,21 +46,6 @@ class PlannedVisitResponse(BaseModel):
     user_name: str | None = None
     employee_code: str | None = None
     created_at: datetime
-
-
-# 2. Legacy product lines (READ ONLY).
-# Products, samples and gifts are not part of Mediate MR. New submissions cannot create them; this response model
-# only exposes lines stored on historical visits so old records stay retrievable.
-class DcrProductDetailResponse(BaseModel):
-    """Historical product line on an old visit (read only)."""
-
-    model_config = ConfigDict(from_attributes=True)
-
-    id: int
-    product_name: str
-    sample_quantity: int
-    gift_quantity: int
-    remarks: str | None = None
 
 
 # 3. Post-Call Analysis (Feature 9)
@@ -202,7 +178,6 @@ class DcrVisitResponse(BaseModel):
 
     post_call_analysis: DcrPostCallAnalysisResponse | None = None
     # Historical, read-only: always empty for visits submitted after the removal.
-    product_details: list[DcrProductDetailResponse] = []
 
 
 

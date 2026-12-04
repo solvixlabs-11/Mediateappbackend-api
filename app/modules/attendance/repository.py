@@ -21,9 +21,13 @@ class AttendanceRepository:
             .first()
         )
 
-    def get_by_client_uuid(self, client_uuid: str) -> Attendance | None:
-        """Fetch attendance record by idempotent client_uuid."""
-        return self.db.query(Attendance).filter(Attendance.client_uuid == client_uuid).first()
+    def get_by_client_uuid(self, client_uuid: str, user_id: int) -> Attendance | None:
+        """Fetch the caller's own attendance record by idempotent client_uuid."""
+        return (
+            self.db.query(Attendance)
+            .filter(Attendance.client_uuid == client_uuid, Attendance.user_id == user_id)
+            .first()
+        )
 
     def create_check_in(
         self,
