@@ -9,7 +9,6 @@ from sqlalchemy import (
     Float,
     ForeignKey,
     Integer,
-    Numeric,
     String,
     Text,
 )
@@ -192,7 +191,10 @@ class DcrPostCallAnalysis(Base):
 
 
 class DcrProductDetail(Base):
-    """Placeholder table for promoted products and sample / gift allocation lines."""
+    """LEGACY, read only. Holds product/sample/gift lines of historical visits; nothing writes to it any more.
+
+    Products, samples and gifts are not part of Mediate MR. The table is kept so old records stay retrievable.
+    """
 
     __tablename__ = "dcr_product_details"
 

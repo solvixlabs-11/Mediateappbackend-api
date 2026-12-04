@@ -128,6 +128,8 @@ def run_smoke_matrix() -> int:
                 "radius_km": 10.0,
                 "entity_type": "ATTENDANCE",
                 "ids": "1",
+                "customer_type": "DOCTOR",  # /dcr/last-visit
+                "customer_id": sample_ids["doctor_id"],
             }
 
             try:
@@ -142,7 +144,7 @@ def run_smoke_matrix() -> int:
                     note = f"FAIL (HTTP 500): {resp.text[:100]}"
                 elif status_code == 404:
                     # 404 only acceptable for dynamic subresource not in seed, otherwise flag
-                    if "/export" in path or "{id}" in path or param_names:  # unknown id -> correct 404
+                    if "/export" in path or "{id}" in path or "/last-visit" in path or param_names:  # unknown id -> correct 404
                         is_ok = True
                         note = "OK (Not seeded)"
                     else:

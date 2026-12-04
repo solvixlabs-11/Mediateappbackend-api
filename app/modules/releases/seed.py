@@ -12,15 +12,11 @@ def seed_app_releases(db: Session):
     default_releases = [
         {
             "version": "v2.2.0",
-            "title": "Promotional Sample Inventory & Field Security",
+            "title": "Field Security & Tour Plan Locks",
             "release_date": date(2026, 11, 21),
             "release_type": "MAJOR_RELEASE",
-            "summary": "Enterprise promotional sample management with batch expiry validation, monthly quotas, and dispatch tracking.",
+            "summary": "Mobile device registration approval and tour plan locks.",
             "highlights_json": json.dumps([
-                "Central Depot Sample Inward receipt with batch QC and expiry date tracking",
-                "Monthly sample quota allocation per Medical Representative and product",
-                "Physical courier dispatch and receipt acknowledgment workflow",
-                "Multi-echelon enterprise stock ledger with batch aging drawer",
                 "Mobile device registration approval and Tour Plan Locks",
             ]),
             "target_audience": "ALL",

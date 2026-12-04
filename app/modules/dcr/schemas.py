@@ -57,18 +57,11 @@ class PlannedVisitResponse(BaseModel):
     created_at: datetime
 
 
-# 2. DCR Product Discussion & Samples (P4-B-01 & P4-B-02)
-class DcrProductDetailCreate(BaseModel):
-    """Products discussed and samples given."""
-
-    product_name: str = Field(..., max_length=150)
-    sample_quantity: int = Field(default=0, ge=0)
-    gift_quantity: int = Field(default=0, ge=0)
-    remarks: str | None = None
-
-
+# 2. Legacy product lines (READ ONLY).
+# Products, samples and gifts are not part of Mediate MR. New submissions cannot create them; this response model
+# only exposes lines stored on historical visits so old records stay retrievable.
 class DcrProductDetailResponse(BaseModel):
-    """Product discussion line item."""
+    """Historical product line on an old visit (read only)."""
 
     model_config = ConfigDict(from_attributes=True)
 
@@ -145,7 +138,6 @@ class DcrVisitCreate(BaseModel):
     remarks: str | None = None
 
     post_call_analysis: DcrPostCallAnalysisCreate | None = None
-    product_details: list[DcrProductDetailCreate] = Field(default_factory=list)
     client_uuid: str | None = Field(default=None, max_length=64)
 
     @model_validator(mode="before")
@@ -209,7 +201,32 @@ class DcrVisitResponse(BaseModel):
     created_at: datetime
 
     post_call_analysis: DcrPostCallAnalysisResponse | None = None
+    # Historical, read-only: always empty for visits submitted after the removal.
     product_details: list[DcrProductDetailResponse] = []
+
+
+
+# 4b. Last visit for one customer (Visit form "Last Visit Information")
+class LastVisitResponse(BaseModel):
+    """Most recent submitted/approved visit to one customer, within the caller's visibility scope.
+
+    ``has_previous_visit`` is False (and every other field empty) when the customer was never visited by anyone the
+    caller may see. Only data that is really stored is returned: the star rating is not stored by the backend, so
+    the derived ``call_outcome`` is the only "response" indicator available.
+    """
+
+    has_previous_visit: bool
+    visit_id: int | None = None
+    customer_type: str | None = None
+    customer_id: int | None = None
+    dcr_date: date | None = None
+    call_time: datetime | None = None
+    status: str | None = None
+    call_purpose: str | None = None
+    remarks: str | None = None
+    call_outcome: str | None = None
+    is_geofence_verified: bool | None = None
+    visited_by: str | None = None  # shown to Managers/Admins only; an MR always sees their own visits
 
 
 # 5. Follow-ups (Feature 23)

@@ -43,6 +43,7 @@ from app.modules.reports.utils import IST, resolve_date_range
 from app.modules.territories.models import Territory
 from app.modules.users.models import User
 from app.modules.users.repository import UserRepository
+from app.modules.users.search import user_search_clause
 
 
 class ReportService:
@@ -538,7 +539,7 @@ class ReportService:
             else:
                 users_q = self.db.query(User).filter(User.is_active == True)
                 if q:
-                    users_q = users_q.filter(User.full_name.ilike(f"%{q}%") | User.employee_code.ilike(f"%{q}%"))
+                    users_q = users_q.filter(user_search_clause(q))
                 for u in users_q.limit(page_size).all():
                     options.append(ReportOptionItem(value=u.id, label=f"{u.full_name} ({u.employee_code})"))
 

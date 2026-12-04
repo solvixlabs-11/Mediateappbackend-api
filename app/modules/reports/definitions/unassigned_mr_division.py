@@ -37,7 +37,7 @@ class UnassignedMrDivisionReport(BaseReport):
                 rows.append({
                     "employee": u.full_name,
                     "emp_code": u.employee_code,
-                    "role": u.role,
+                    "role": u.role.code if u.role else None,
                     "status": "UNMAPPED_DIVISION",
                 })
         return rows

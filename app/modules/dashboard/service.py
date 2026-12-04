@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections import defaultdict
 from datetime import date, datetime, time
+from typing import Any
 
 from fastapi import HTTPException, status
 from sqlalchemy import extract, func
@@ -223,7 +224,6 @@ class DashboardService:
                     calls_count=user_calls_count,
                     doctors_count=user_doctors,
                     chemists_count=user_chemists,
-                    samples_count=0,
                     calls_target=12,
                     last_activity_text=last_activity_text,
                     last_activity_time=last_activity_time,

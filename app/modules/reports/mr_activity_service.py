@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections import defaultdict
 from datetime import date, datetime, time, timedelta
+from typing import Any
 
 from fastapi import HTTPException, status
 from sqlalchemy import func
@@ -30,8 +31,9 @@ from app.modules.reports.mr_activity_schemas import (
     MrActivitySummaryCards,
     MrActivityVisitItem,
 )
-from app.modules.territories.models import Territory, UserTerritoryAssignment
+from app.modules.territories.models import UserTerritoryAssignment
 from app.modules.users.models import Role, User
+from app.modules.users.search import user_search_clause
 
 
 def _format_duration(minutes: int | None) -> str:
@@ -121,10 +123,7 @@ class MrActivityReportService:
             query = query.filter(Role.code.in_(["MR", "MANAGER"]))
 
         if search and search.strip():
-            term = f"%{search.strip()}%"
-            query = query.filter(
-                User.full_name.ilike(term) | User.employee_code.ilike(term)
-            )
+            query = query.filter(user_search_clause(search))
 
         users = query.order_by(User.full_name.asc()).all()
         options: list[MrActivityEmployeeOption] = []

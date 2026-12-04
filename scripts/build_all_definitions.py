@@ -357,7 +357,7 @@ class MrWisePromotionalCallReport(BaseReport):
                 "employee": u.full_name if u else f"User #{v.user_id}",
                 "doctor": d.full_name if d else "Doctor",
                 "speciality": d.specialization if d else "-",
-                "visit_type": v.visit_type or "REGULAR SAMPLE CALL",
+                "visit_type": v.visit_type or "-",
                 "verified": "VERIFIED" if v.is_geofence_verified else "UNVERIFIED",
                 "pob": float(v.pob_amount or 0.0),
             })

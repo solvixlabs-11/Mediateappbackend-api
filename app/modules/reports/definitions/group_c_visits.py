@@ -500,37 +500,6 @@ class MrWiseDoctorChemistCallReport(BaseReport):
         }
 
 
-class MrWisePromotionalCallReport(BaseReport):
-    """Report 11: MR Wise Promotional Call (P8 - Coming soon)."""
-
-    key = "mr_wise_promotional_call"
-    title = "MR Wise Promotional Call"
-    group = "Visits"
-    description = "Promotional samples, visual aid demonstrations, and gift distribution per doctor call."
-    landscape = True
-    allowed_roles = ["ADMIN", "MANAGER", "MR"]
-    report_number = 11
-    status = "P8"
-    is_ready = False
-    coming_soon_reason = "Needs Phase 8 data (products, sample ledgers, promotional items)"
-
-    def get_columns(self) -> list[ReportColumn]:
-        return [
-            ReportColumn(key="mr_name", label="MR", type="string"),
-            ReportColumn(key="date", label="Date", type="date", align="center"),
-            ReportColumn(key="customer", label="Customer", type="string"),
-            ReportColumn(key="products_promoted", label="Products Promoted", type="string"),
-            ReportColumn(key="samples", label="Samples Distributed", type="string"),
-            ReportColumn(key="gifts", label="Gifts Given", type="string"),
-        ]
-
-    def run_query(self, *args: Any, **kwargs: Any) -> list[dict[str, Any]]:
-        return []
-
-    def calculate_summary(self, *args: Any, **kwargs: Any) -> dict[str, Any]:
-        return {}
-
-
 class MrDeviationReport(BaseReport):
     """Report 12: MR Deviation Report (NOW).
 
@@ -679,5 +648,4 @@ ReportRegistry.register(MrWiseVisitsReport)
 ReportRegistry.register(MrWiseVisitsAnalysisReport)
 ReportRegistry.register(MrDesignationWiseVisitsAnalysisReport)
 ReportRegistry.register(MrWiseDoctorChemistCallReport)
-ReportRegistry.register(MrWisePromotionalCallReport)
 ReportRegistry.register(MrDeviationReport)

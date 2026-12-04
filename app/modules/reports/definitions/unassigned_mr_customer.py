@@ -9,7 +9,8 @@ from sqlalchemy.orm import Session
 from app.modules.reports.base import BaseReport
 from app.modules.reports.engine.registry import ReportEngineRegistry
 from app.modules.reports.schemas import ReportColumn
-from app.modules.users.models import User
+from app.modules.territories.models import UserTerritoryAssignment
+from app.modules.users.models import Role, User
 
 
 class UnassignedMrCustomerReport(BaseReport):
@@ -29,7 +30,18 @@ class UnassignedMrCustomerReport(BaseReport):
         ]
 
     def run_query(self, db: Session, filters: Any, user_ids: list[int] | None, start_utc: datetime | None, end_utc: datetime | None) -> list[dict[str, Any]]:
-        users = db.execute(select(User).where(User.territory_id.is_(None), User.role == "MR")).scalars().all()
+        # MRs (role code) with no active territory assignment; User has no territory_id column.
+        assigned = select(UserTerritoryAssignment.user_id).where(
+            UserTerritoryAssignment.unassigned_at.is_(None)
+        )
+        users_q = (
+            select(User)
+            .join(Role, Role.id == User.role_id)
+            .where(Role.code == "MR", User.is_active.is_(True), User.id.not_in(assigned))
+        )
+        if user_ids is not None:  # [] means "no visible users", not "everyone"
+            users_q = users_q.where(User.id.in_(user_ids))
+        users = db.execute(users_q).scalars().all()
         rows = []
         for u in users:
             rows.append({

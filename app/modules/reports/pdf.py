@@ -336,7 +336,7 @@ class ReportPdfGenerator:
         # Adjust column widths based on column types
         col_widths: list[float] = []
         for col in self.columns:
-            if col.key in ["remarks", "products_promoted", "places", "description", "reason"]:
+            if col.key in ["remarks", "places", "description", "reason"]:
                 col_widths.append(base_w * 1.8)
             elif col.type in ["date", "time", "status", "category"]:
                 col_widths.append(base_w * 0.75)

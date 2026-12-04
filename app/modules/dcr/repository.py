@@ -7,7 +7,6 @@ from sqlalchemy.orm import Session, joinedload
 
 from app.modules.dcr.models import (
     DcrPostCallAnalysis,
-    DcrProductDetail,
     DcrVisit,
     FollowUp,
     PlannedVisit,
@@ -205,25 +204,34 @@ class DcrRepository:
         self.db.flush()
         return analysis
 
-    def add_product_detail(
+    def get_last_visit_for_customer(
         self,
-        dcr_visit_id: int,
-        product_name: str,
-        sample_quantity: int = 0,
-        gift_quantity: int = 0,
-        remarks: str | None = None,
-    ) -> DcrProductDetail:
-        """Add product discussion/sample line item."""
-        detail = DcrProductDetail(
-            dcr_visit_id=dcr_visit_id,
-            product_name=product_name,
-            sample_quantity=sample_quantity,
-            gift_quantity=gift_quantity,
-            remarks=remarks,
+        customer_type: str,
+        customer_id: int,
+        user_id: int | None = None,
+        user_ids: list[int] | None = None,
+    ) -> DcrVisit | None:
+        """Latest SUBMITTED/APPROVED, non-deleted visit to one customer within the given user scope."""
+        column = {
+            "DOCTOR": DcrVisit.doctor_id,
+            "CHEMIST": DcrVisit.chemist_id,
+            "HOSPITAL": DcrVisit.hospital_id,
+            "STOCKIST": DcrVisit.stockist_id,
+        }[customer_type]
+        query = self.db.query(DcrVisit).filter(
+            column == customer_id,
+            DcrVisit.deleted_at.is_(None),
+            DcrVisit.status.in_(("SUBMITTED", "APPROVED")),
         )
-        self.db.add(detail)
-        self.db.flush()
-        return detail
+        if user_id:
+            query = query.filter(DcrVisit.user_id == user_id)
+        if user_ids is not None:
+            query = query.filter(DcrVisit.user_id.in_(user_ids))
+        return (
+            query.options(joinedload(DcrVisit.post_call_analysis), joinedload(DcrVisit.user))
+            .order_by(DcrVisit.dcr_date.desc(), DcrVisit.call_time.desc(), DcrVisit.id.desc())
+            .first()
+        )
 
     def list_dcr_visits(
         self,
@@ -234,9 +242,21 @@ class DcrRepository:
         limit: int = 50,
         user_ids: list[int] | None = None,
         call_purpose: str | None = None,
+        doctor_id: int | None = None,
+        chemist_id: int | None = None,
+        stockist_id: int | None = None,
+        hospital_id: int | None = None,
     ) -> list[DcrVisit]:
-        """List DCR visits with filters."""
-        query = self.db.query(DcrVisit)
+        """List DCR visits with filters (soft-deleted visits are never listed)."""
+        query = self.db.query(DcrVisit).filter(DcrVisit.deleted_at.is_(None))
+        if doctor_id:
+            query = query.filter(DcrVisit.doctor_id == doctor_id)
+        if chemist_id:
+            query = query.filter(DcrVisit.chemist_id == chemist_id)
+        if stockist_id:
+            query = query.filter(DcrVisit.stockist_id == stockist_id)
+        if hospital_id:
+            query = query.filter(DcrVisit.hospital_id == hospital_id)
         if user_id:
             query = query.filter(DcrVisit.user_id == user_id)
         if user_ids is not None:

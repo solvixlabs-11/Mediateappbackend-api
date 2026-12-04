@@ -1,4 +1,4 @@
-"""Script to generate seed/data/report_definitions.json containing all 48 catalog reports."""
+"""Script to generate seed/data/report_definitions.json containing the catalog reports."""
 
 import json
 from pathlib import Path
@@ -648,46 +648,6 @@ REPORTS = [
             "fields": [
                 {"name": "date_range", "label": "From-To Date", "type": "date_range", "required": True},
                 {"name": "employees", "label": "Employees", "type": "multi_select", "source": "employees"}
-            ]
-        }
-    },
-    {
-        "key": "sample_balance",
-        "name": "Sample Balance Report / MR Wise Sample Balance",
-        "group": "Stock & Orders",
-        "description": "Sample stock balance per employee.",
-        "sort_order": 35,
-        "status": "COMING_SOON",
-        "unavailable_reason": "Wait for Phase 8 Sample Stock Ledger",
-        "formats": [],
-        "allowed_roles": ["ADMIN", "MANAGER", "MR"],
-        "data_as_of_source": None,
-        "filter_schema": {
-            "fields": [
-                {"name": "date_range", "label": "From-To Date", "type": "date_range", "required": True},
-                {"name": "employees", "label": "Employees", "type": "multi_select", "source": "employees"},
-                {"name": "divisions", "label": "Divisions", "type": "multi_select", "source": "divisions"},
-                {"name": "products", "label": "Products", "type": "multi_select", "source": "products"}
-            ]
-        }
-    },
-    {
-        "key": "product_comparison",
-        "name": "Product Comparison Report",
-        "group": "Stock & Orders",
-        "description": "Product wise comparison across divisions and territories.",
-        "sort_order": 36,
-        "status": "COMING_SOON",
-        "unavailable_reason": "Wait for Phase 8 Multi-SKU sales analytics",
-        "formats": [],
-        "allowed_roles": ["ADMIN", "MANAGER"],
-        "data_as_of_source": None,
-        "filter_schema": {
-            "fields": [
-                {"name": "date_range", "label": "From-To Date", "type": "date_range", "required": True},
-                {"name": "employees", "label": "Employees", "type": "multi_select", "source": "employees"},
-                {"name": "divisions", "label": "Divisions", "type": "multi_select", "source": "divisions"},
-                {"name": "products", "label": "Products", "type": "multi_select", "source": "products"}
             ]
         }
     },

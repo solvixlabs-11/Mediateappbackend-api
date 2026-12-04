@@ -25,7 +25,7 @@
     "status": "NEW",
     "tier": "T2",
     "ourApp": "No division concept yet",
-    "purpose": "Company product divisions and employee/product divisions."
+    "purpose": "Company divisions and employee divisions."
   },
   {
     "id": 3,
@@ -221,7 +221,7 @@
     "status": "NEW",
     "tier": "T3",
     "ourApp": "Not in plan",
-    "purpose": "Vendors and manufacturers for promotional gifts, literature, and merchandise."
+    "purpose": "Vendors and manufacturers for literature and merchandise."
   },
   {
     "id": 17,
@@ -354,7 +354,7 @@
     "status": "HAVE",
     "tier": "T1",
     "ourApp": "DCR (P4)",
-    "purpose": "MR daily call reports on doctors, molecules detailed, samples given, feedback recorded."
+    "purpose": "MR daily call reports on doctors, call outcome and feedback recorded."
   },
   {
     "id": 49,
@@ -713,7 +713,7 @@
     "status": "HAVE",
     "tier": "T1",
     "ourApp": "DCR report (P7)",
-    "purpose": "Comprehensive breakdown of all calls, discussions, and samples issued per representative."
+    "purpose": "Comprehensive breakdown of all calls and discussions per representative."
   },
   {
     "id": 101,

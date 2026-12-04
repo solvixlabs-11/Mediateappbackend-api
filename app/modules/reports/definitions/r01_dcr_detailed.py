@@ -18,14 +18,14 @@ from app.modules.reports.utils import utc_to_ist_date, utc_to_ist_time
 class DcrDetailedReport(BaseReport):
     """R01 DCR Detailed (date wise).
 
-    Shows every visit report with products, samples, gifts, outcome, verification,
+    Shows every visit report with outcome, verification,
     and supports date-wise grouping with day subtotals in PDF/Excel.
     """
 
     key = "dcr_detailed"
     title = "DCR Detailed Report"
     group = "Activity"
-    description = "Every visit report, grouped by date, with products, samples, gifts, outcome, and verification."
+    description = "Every visit report, grouped by date, with outcome and verification."
     landscape = True
     allowed_roles = ["ADMIN", "MANAGER", "MR"]
     filter_schema = ReportFilterSchema(
@@ -52,9 +52,6 @@ class DcrDetailedReport(BaseReport):
             ReportColumn(key="verified", label="Verified", type="status", align="center"),
             ReportColumn(key="distance_m", label="Distance (m)", type="number", align="right"),
             ReportColumn(key="accuracy_m", label="Accuracy (m)", type="number", align="right"),
-            ReportColumn(key="products_promoted", label="Products Promoted", type="string"),
-            ReportColumn(key="samples", label="Samples", type="string"),
-            ReportColumn(key="gifts", label="Gifts", type="string"),
             ReportColumn(key="outcome", label="Outcome", type="string"),
             ReportColumn(key="remarks", label="Remarks", type="string"),
             ReportColumn(key="next_visit_date", label="Next Visit Date", type="date", align="center"),
@@ -76,7 +73,6 @@ class DcrDetailedReport(BaseReport):
                 selectinload(DcrVisit.chemist).selectinload(Chemist.territory),
                 selectinload(DcrVisit.hospital).selectinload(Hospital.territory),
                 selectinload(DcrVisit.stockist).selectinload(Stockist.territory),
-                selectinload(DcrVisit.product_details),
                 selectinload(DcrVisit.post_call_analysis),
             )
             .order_by(DcrVisit.dcr_date.desc(), DcrVisit.call_time.desc())
@@ -130,13 +126,6 @@ class DcrDetailedReport(BaseReport):
             if filters.territory_id and v.doctor and v.doctor.territory_id != filters.territory_id:
                 continue
 
-            products = ", ".join(p.product_name for p in v.product_details) if v.product_details else "-"
-            sample_list = [f"{p.product_name} ({p.sample_quantity})" for p in v.product_details if p.sample_quantity > 0]
-            samples = ", ".join(sample_list) if sample_list else "-"
-
-            gift_list = [f"{p.product_name} ({p.gift_quantity})" for p in v.product_details if p.gift_quantity > 0]
-            gifts = ", ".join(gift_list) if gift_list else "-"
-
             outcome = v.post_call_analysis.call_outcome if v.post_call_analysis else "-"
             next_visit = (
                 v.post_call_analysis.next_visit_date.isoformat()
@@ -146,9 +135,6 @@ class DcrDetailedReport(BaseReport):
 
             ist_date = utc_to_ist_date(v.call_time) if v.call_time else v.dcr_date.isoformat()
             ist_time = utc_to_ist_time(v.call_time) if v.call_time else "-"
-
-            total_samples_cnt = sum(p.sample_quantity for p in v.product_details) if v.product_details else 0
-            total_gifts_cnt = sum(p.gift_quantity for p in v.product_details) if v.product_details else 0
 
             results.append({
                 "date": ist_date,
@@ -164,16 +150,11 @@ class DcrDetailedReport(BaseReport):
                 "verified": "Verified" if v.is_geofence_verified else "Not Verified",
                 "distance_m": round(v.distance_to_customer_meters, 1) if v.distance_to_customer_meters is not None else None,
                 "accuracy_m": round(v.location_accuracy, 1) if v.location_accuracy is not None else None,
-                "products_promoted": products,
-                "samples": samples,
-                "gifts": gifts,
                 "outcome": outcome,
                 "remarks": v.remarks or "-",
                 "next_visit_date": next_visit,
                 "_raw_customer_type": v.customer_type,
                 "_raw_verified": v.is_geofence_verified,
-                "_raw_samples_count": total_samples_cnt,
-                "_raw_gifts_count": total_gifts_cnt,
             })
 
         return results
@@ -189,8 +170,6 @@ class DcrDetailedReport(BaseReport):
                 "hospitals": 0,
                 "verified_pct": 0.0,
                 "unique_customers": 0,
-                "total_samples": 0,
-                "total_gifts": 0,
             }
 
         verified_calls = sum(1 for it in items if it.get("_raw_verified"))
@@ -200,8 +179,6 @@ class DcrDetailedReport(BaseReport):
         stockists = sum(1 for it in items if str(it.get("_raw_customer_type", "")).upper() == "STOCKIST")
         hospitals = sum(1 for it in items if str(it.get("_raw_customer_type", "")).upper() == "HOSPITAL")
         unique_customers = len({it.get("customer_name") for it in items if it.get("customer_name") != "-"})
-        total_samples = sum(int(it.get("_raw_samples_count", 0)) for it in items)
-        total_gifts = sum(int(it.get("_raw_gifts_count", 0)) for it in items)
 
         return {
             "total_calls": total_calls,
@@ -211,8 +188,6 @@ class DcrDetailedReport(BaseReport):
             "hospitals": hospitals,
             "verified_pct": verified_pct,
             "unique_customers": unique_customers,
-            "total_samples": total_samples,
-            "total_gifts": total_gifts,
         }
 
 

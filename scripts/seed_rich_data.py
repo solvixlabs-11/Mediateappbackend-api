@@ -10,7 +10,7 @@ Seeds 50+ of each primary entity:
 - 12 Additional Field MRs & Team members
 - 50 Planned Visits (across past, today, and future dates)
 - 50 DCR Logged Calls (with POB amounts, talk points, geofence status)
-- 50 Post-call analyses and sample/gift product details
+- 50 Post-call analyses
 - 50 Follow-ups (pending & completed)
 - 50 Expenses (DA, TA, Lodging, Misc across SUBMITTED, APPROVED, REJECTED)
 - 50 Leave Requests (Casual, Sick, Earned)
@@ -32,7 +32,7 @@ from app.db.session import SessionLocal
 from app.modules.attendance.models import Attendance
 from app.modules.approvals.models import ApprovalHistory, ApprovalRequest
 from app.modules.customers.models import Chemist, Doctor, Hospital, HospitalDoctor, Stockist
-from app.modules.dcr.models import DcrPostCallAnalysis, DcrProductDetail, DcrVisit, FollowUp, PlannedVisit
+from app.modules.dcr.models import DcrPostCallAnalysis, DcrVisit, FollowUp, PlannedVisit
 from app.modules.expenses.models import Expense
 from app.modules.leaves.models import LeaveBalance, LeaveRequest
 from app.modules.masters.models import Area, City, MasterItem, State
@@ -160,19 +160,6 @@ STOCKIST_NAMES = [
     "Jalaram Healthcare Traders", "Somani Drug Distributors", "Rajesh Medical Agencies",
     "Ratan Pharma Agency", "New Era Drug Distributors", "Zenith Healthcare Agencies",
     "Kaveri Pharma Link", "Bhawani Medical Distributors",
-]
-
-PRODUCTS = [
-    ("CardioMet-50", "Cardiovascular & Hypertension"),
-    ("Rosuvastatin 20mg", "Lipid Management & Statins"),
-    ("GlimiSave-M", "Anti-Diabetic Dual Therapy"),
-    ("AzithroMed-500", "Broad-Spectrum Antibiotic"),
-    ("Pantop-D", "Gastroprokinetic & PPI"),
-    ("TelmiMed-40", "Anti-Hypertensive Angiotensin Blocker"),
-    ("CalciRich-D3", "Calcium & Vitamin D3 Softgels"),
-    ("Montair-LC", "Anti-Allergic & Bronchodilator"),
-    ("NeuroPlus-OD", "Methylcobalamin & Multivitamin"),
-    ("DermaSoft Cream", "Topical Anti-Inflammatory"),
 ]
 
 def seed_rich_data():
@@ -414,7 +401,7 @@ def seed_rich_data():
             "Introduce Rosuvastatin 20mg new packaging",
             "Follow-up on hospital pharmacy supply",
             "Quarterly review with Chief of Medicine",
-            "Deliver product samples and journal reprints",
+            "Share journal reprints",
         ]
 
         planned_visits = []
@@ -450,7 +437,7 @@ def seed_rich_data():
         logger.info("Step 8b: Seeding Today's Planned Visits for mr@mediatehealthcare.com...")
         today_mr_targets = [
             (doctors[0], "HIGH", "Discuss CardioMet-50 clinical trial findings and patient tolerance", "COMPLETED"),
-            (doctors[1], "HIGH", "Quarterly review and deliver product samples with journal reprints", "COMPLETED"),
+            (doctors[1], "HIGH", "Quarterly review and share journal reprints", "COMPLETED"),
             (chemists[0], "MEDIUM", "Check inventory stock of CardioMet-50 and Azithro-500", "COMPLETED"),
             (doctors[2], "HIGH", "Introduce Rosuvastatin 20mg new blister pack", "COMPLETED"),
             (chemists[1], "MEDIUM", "Collect chemist POB order for Apollo pharmacy chain", "PLANNED"),
@@ -526,7 +513,7 @@ def seed_rich_data():
                 is_geofence_verified=(i % 10 != 0),  # 90% verified
                 distance_to_customer_meters=round(random.uniform(15, 85), 1),
                 pob_amount=pob,
-                remarks=f"Detailed {PRODUCTS[i % len(PRODUCTS)][0]} and patient tolerance benefits. Doctor expressed positive interest; committed to 5 scripts/week.",
+                remarks="Discussed patient tolerance benefits. Doctor expressed positive interest; committed to 5 scripts/week.",
                 status="APPROVED" if i <= 20 else "SUBMITTED",
                 client_uuid=client_uuid,
             )
@@ -542,29 +529,7 @@ def seed_rich_data():
                     prescription_commitment="HIGH" if i % 3 == 0 else "MEDIUM",
                     next_visit_date=today + timedelta(days=14),
                     follow_up_required=(i % 4 == 0),
-                    follow_up_notes="Drop 2 patient starter kits next Monday." if i % 4 == 0 else None,
-                )
-            )
-
-            # Promoted products lines
-            prod1 = PRODUCTS[i % len(PRODUCTS)]
-            prod2 = PRODUCTS[(i + 1) % len(PRODUCTS)]
-            db.add(
-                DcrProductDetail(
-                    dcr_visit_id=dcr.id,
-                    product_name=prod1[0],
-                    sample_quantity=random.randint(2, 6),
-                    gift_quantity=random.choice([0, 1]),
-                    remarks="Prescriber accepted sample strip.",
-                )
-            )
-            db.add(
-                DcrProductDetail(
-                    dcr_visit_id=dcr.id,
-                    product_name=prod2[0],
-                    sample_quantity=random.randint(1, 4),
-                    gift_quantity=0,
-                    remarks="Literature pamphlet provided.",
+                    follow_up_notes="Follow up next Monday." if i % 4 == 0 else None,
                 )
             )
         db.commit()
@@ -573,7 +538,7 @@ def seed_rich_data():
         logger.info("Step 9b: Seeding Today's Completed DCR Visits for mr@mediatehealthcare.com...")
         today_dcr_calls = [
             (doctors[0], 25000.0, 10, 15, "Dr. Rajesh Sharma confirmed CardioMet-50 prescribing for 15+ OPD patients. Detailed safety profile."),
-            (doctors[1], 18500.0, 11, 45, "Detailed scientific study reprints. Dr. Priya Nair requested 5 more physician sample strips."),
+            (doctors[1], 18500.0, 11, 45, "Detailed scientific study reprints. Dr. Priya Nair asked for more study reprints."),
             (chemists[0], 12000.0, 14, 0, "Verified stock movement of CardioMet-50 and Azithro-500. Took reorder POB ₹12,000 for Apollo pharmacy."),
             (doctors[2], 0.0, 15, 30, "Dr. Amit Patel reviewed Rosuvastatin 20mg profile, promised initiation for hyperlipidemia cases next week."),
         ]
@@ -614,16 +579,7 @@ def seed_rich_data():
                         prescription_commitment="HIGH",
                         next_visit_date=today + timedelta(days=14),
                         follow_up_required=True,
-                        follow_up_notes="Deliver commercial packaging sample pack",
-                    )
-                )
-                db.add(
-                    DcrProductDetail(
-                        dcr_visit_id=dcr.id,
-                        product_name="CardioMet-50",
-                        sample_quantity=4,
-                        gift_quantity=1,
-                        remarks="Physician sample given",
+                        follow_up_notes="Share the clinical brochure",
                     )
                 )
         db.commit()
@@ -631,11 +587,11 @@ def seed_rich_data():
         # Step 10: Seed 50 Follow-ups
         logger.info("Step 10: Seeding 50 Follow-ups...")
         followup_actions = [
-            "Deliver sample pack of CardioMet-50",
-            "Collect outstanding POB order from chemist",
+            "Follow up on prescription commitment",
+            "Visit chemist for a follow-up call",
             "Provide clinical safety study to Dr. regarding statin interactions",
             "Schedule hospital committee meeting",
-            "Check stock movement at primary stockist",
+            "Follow-up call with primary stockist",
         ]
         for i in range(1, 51):
             due = today + timedelta(days=(i % 10) - 3)
@@ -671,7 +627,7 @@ def seed_rich_data():
                         customer_type="DOCTOR",
                         doctor_id=doc.id,
                         due_date=today + timedelta(days=idx - 1),
-                        title=f"Deliver sample pack & follow up on prescribing with Dr. {doc.full_name}",
+                        title=f"Follow up on prescribing with Dr. {doc.full_name}",
                         status="PENDING",
                         priority="HIGH" if idx % 2 == 1 else "MEDIUM",
                         notes="Important follow-up task",
@@ -886,12 +842,12 @@ def seed_rich_data():
         if db.query(Task).count() < 10:
             logger.info("Seeding 50 Tasks with comments...")
             task_templates = [
-                ("Deliver Orthovita promotional samples", "DOCTOR", "Deliver newly released 500mg sample batches and brochure.", "HIGH"),
+                ("Follow up with Orthovita prescribers", "DOCTOR", "Share the new brochure.", "HIGH"),
                 ("Collect overdue payment cheque", "CHEMIST", "Follow up on outstanding ₹24,500 invoice older than 30 days.", "URGENT"),
                 ("Schedule CMO presentation meeting", "HOSPITAL", "Brief medical superintendent on institutional rate contract.", "HIGH"),
                 ("Primary order replenishment discussion", "STOCKIST", "Review inventory levels of top 5 fast-moving SKUs.", "MEDIUM"),
                 ("Gather feedback on Neurocalm adverse reactions", "DOCTOR", "Check patient tolerance reports from neurology OPD.", "MEDIUM"),
-                ("Distribute festive gift hampers", "CHEMIST", "Deliver seasonal Diwali goodwill hampers to high-volume chemists.", "LOW"),
+                ("Festive greetings visit", "CHEMIST", "Visit high-volume chemists with seasonal greetings.", "LOW"),
                 ("Joint field ride-along preparation", None, "Review monthly focus brands before territory manager visit.", "MEDIUM"),
                 ("Submit pending expense vouchers", None, "Collate physical toll and hotel bills for Q3 audit.", "LOW"),
                 ("Doctor birthday greeting & card delivery", "DOCTOR", "Deliver customized birthday greeting card and floral bouquet.", "LOW"),
@@ -1004,7 +960,7 @@ def seed_rich_data():
             logger.info("Seeding 25 Notifications...")
             notif_samples = [
                 ("Tour Program Approved", "Your upcoming 4-day tour program to Pune has been approved by your manager.", "TOUR", False),
-                ("New Task Assigned", "Urgent: Deliver Orthovita promotional samples to Dr. Rajesh Sharma.", "TASK", False),
+                ("New Task Assigned", "Urgent: Follow up with Dr. Rajesh Sharma.", "TASK", False),
                 ("Expense Approved", "Your monthly travel & food expense claim #EXP-902 has been approved.", "EXPENSE", True),
                 ("Pending Manager Approval", "3 Leave applications from your team are awaiting review.", "APPROVAL", False),
                 ("Attendance Reminder", "Don't forget to mark your daily evening check-out before 8:00 PM.", "SYSTEM", False),

@@ -23,7 +23,7 @@ class FollowUpReport(BaseReport):
     title = "Follow-up Report"
     group = "Customers"
     description = (
-        "Doctor feedback commitments, sample deliveries, literature follow-ups, and overdue ageing."
+        "Doctor feedback commitments, literature follow-ups, and overdue ageing."
     )
     landscape = False
     allowed_roles = ["ADMIN", "MANAGER", "MR"]

@@ -144,20 +144,12 @@ def test_dcr_visit_flow_with_geofence_and_followup(client: TestClient) -> None:
         "client_uuid": "dcr-uuid-001",
         "post_call_analysis": {
             "call_outcome": "HIGHLY_INTERESTED",
-            "doctor_feedback": "Requested 5 sample strips and product brochure",
+            "doctor_feedback": "Requested the clinical brochure",
             "prescription_commitment": "HIGH",
             "next_visit_date": next_week,
             "follow_up_required": True,
-            "follow_up_notes": "Deliver cardiology brochure and review sample results",
+            "follow_up_notes": "Deliver cardiology brochure",
         },
-        "product_details": [
-            {
-                "product_name": "Cardiomax 50mg",
-                "sample_quantity": 5,
-                "gift_quantity": 1,
-                "remarks": "Table calendar gift",
-            }
-        ],
     }
 
     dcr_resp = client.post(
@@ -177,8 +169,7 @@ def test_dcr_visit_flow_with_geofence_and_followup(client: TestClient) -> None:
     # Verify Post-call analysis and products
     assert dcr_data["post_call_analysis"] is not None
     assert dcr_data["post_call_analysis"]["call_outcome"] == "HIGHLY_INTERESTED"
-    assert len(dcr_data["product_details"]) == 1
-    assert dcr_data["product_details"][0]["product_name"] == "Cardiomax 50mg"
+    assert dcr_data["product_details"] == []  # products/samples/gifts are not part of Mediate MR
 
     # 4. Verify Linked Planned Visit was marked as COMPLETED
     plans_list = client.get(

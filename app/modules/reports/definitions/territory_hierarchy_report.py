@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 from app.modules.reports.base import BaseReport
 from app.modules.reports.engine.registry import ReportEngineRegistry
 from app.modules.reports.schemas import ReportColumn
-from app.modules.territories.models import Territory
+from app.modules.territories.models import Territory, UserTerritoryAssignment
 from app.modules.users.models import User
 
 
@@ -32,7 +32,16 @@ class TerritoryHierarchyReport(BaseReport):
 
     def run_query(self, db: Session, filters: Any, user_ids: list[int] | None, start_utc: datetime | None, end_utc: datetime | None) -> list[dict[str, Any]]:
         territories = db.execute(select(Territory)).scalars().all()
-        user_cache = {u.territory_id: u for u in db.execute(select(User).where(User.territory_id.isnot(None))).scalars().all()}
+        # User has no territory_id column; reps come from active territory assignments (latest wins).
+        assigned_q = (
+            select(UserTerritoryAssignment.territory_id, User)
+            .join(User, User.id == UserTerritoryAssignment.user_id)
+            .where(UserTerritoryAssignment.unassigned_at.is_(None))
+            .order_by(UserTerritoryAssignment.assigned_at)
+        )
+        if user_ids is not None:  # [] means "no visible users", not "everyone"
+            assigned_q = assigned_q.where(User.id.in_(user_ids))
+        user_cache = {territory_id: u for territory_id, u in db.execute(assigned_q).all()}
         rows = []
         for t in territories:
             u = user_cache.get(t.id)

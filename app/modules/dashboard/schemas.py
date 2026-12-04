@@ -37,7 +37,6 @@ class MrLiveActivityItem(BaseModel):
     calls_count: int = 0
     doctors_count: int = 0
     chemists_count: int = 0
-    samples_count: int = 0
     calls_target: int = 12
     last_activity_text: str | None = None
     last_activity_time: datetime | None = None

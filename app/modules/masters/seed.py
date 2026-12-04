@@ -56,7 +56,7 @@ INITIAL_DOCTOR_MEETING_TYPES = [
 
 INITIAL_VISIT_TYPES = [
     ("GROUP_PROMO", "GROUP PROMOTIONAL CALL", "Group promotional call", 1),
-    ("REGULAR_SAMPLE", "REGULAR SAMPLE CALL", "Regular sample call", 2),
+    ("REGULAR", "REGULAR CALL", "Regular call", 2),
     ("REMINDER", "REMINDER", "Reminder call", 3),
 ]
 

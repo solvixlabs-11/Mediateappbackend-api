@@ -215,7 +215,7 @@ class ReportExcelGenerator:
         for col_idx, col in enumerate(self.columns, start=1):
             letter = get_column_letter(col_idx)
             max_len = max(len(col.label), 10)
-            if col.key in ["remarks", "products_promoted", "places", "description", "reason"]:
+            if col.key in ["remarks", "places", "description", "reason"]:
                 ws.column_dimensions[letter].width = 30
             else:
                 ws.column_dimensions[letter].width = min(max_len + 4, 25)

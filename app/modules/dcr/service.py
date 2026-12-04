@@ -7,6 +7,7 @@ from fastapi import HTTPException, status
 from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
+from app.core.timezone import ist_today
 from app.core.visibility import can_view_user, resolve_record_scope
 from app.modules.attendance.repository import AttendanceRepository
 from app.modules.customers.models import Chemist, Doctor, Hospital, Stockist
@@ -21,6 +22,7 @@ from app.modules.dcr.schemas import (
     DcrVisitResponse,
     FollowUpCreate,
     FollowUpResponse,
+    LastVisitResponse,
     PlannedVisitCreate,
     PlannedVisitResponse,
 )
@@ -95,6 +97,10 @@ class DcrService:
             existing = self.repo.get_dcr_by_uuid(payload.client_uuid)
             if existing:
                 return self._map_dcr_response(existing)
+
+        # 1a. The customer must exist, and an MR cannot choose the visit's date or time
+        self._require_customer_exists(payload.customer_type, self._payload_customer_id(payload))
+        self._apply_server_time_rules(payload, current_user)
 
         # 1b. Device posture and GPS plausibility (evidence is stored even when the visit is refused)
         enforce_device_posture(self.db, current_user, "Visit submission")
@@ -241,17 +247,7 @@ class DcrService:
                     notes=payload.post_call_analysis.follow_up_notes,
                 )
 
-        # 6. Product Discussion lines
-        for prod in payload.product_details:
-            self.repo.add_product_detail(
-                dcr_visit_id=dcr.id,
-                product_name=prod.product_name,
-                sample_quantity=prod.sample_quantity,
-                gift_quantity=prod.gift_quantity,
-                remarks=prod.remarks,
-            )
-
-        # 7. Complete linked planned visit
+        # 6. Complete linked planned visit
         if payload.planned_visit_id:
             plan = self.repo.get_planned_visit_by_id(payload.planned_visit_id)
             if plan:
@@ -270,6 +266,10 @@ class DcrService:
         skip: int = 0,
         limit: int = 50,
         call_purpose: str | None = None,
+        doctor_id: int | None = None,
+        chemist_id: int | None = None,
+        stockist_id: int | None = None,
+        hospital_id: int | None = None,
     ) -> list[DcrVisitResponse]:
         """List visits for user or across team with role-based scoping."""
         effective_user_id, allowed_ids = resolve_record_scope(self.db, current_user, user_id)
@@ -282,6 +282,10 @@ class DcrService:
             limit=limit,
             user_ids=allowed_ids,
             call_purpose=call_purpose,
+            doctor_id=doctor_id,
+            chemist_id=chemist_id,
+            stockist_id=stockist_id,
+            hospital_id=hospital_id,
         )
         return [self._map_dcr_response(v) for v in visits]
 
@@ -415,6 +419,79 @@ class DcrService:
             user_name=plan.user.full_name if plan.user else None,
             employee_code=plan.user.employee_code if plan.user else None,
             created_at=plan.created_at,
+        )
+
+    # Customer / time guards for visit submission ------------------------------------------------------------
+    @staticmethod
+    def _payload_customer_id(payload: DcrVisitCreate) -> int | None:
+        return payload.doctor_id or payload.chemist_id or payload.hospital_id or payload.stockist_id
+
+    def _require_customer_exists(self, customer_type: str, customer_id: int | None) -> None:
+        """Reject a visit that points at a customer id that does not exist (the DB would otherwise keep a dangling id)."""
+        if customer_id is None:
+            return
+        model = {"DOCTOR": Doctor, "CHEMIST": Chemist, "HOSPITAL": Hospital, "STOCKIST": Stockist}.get(
+            (customer_type or "").upper()
+        )
+        if model is not None and self.db.get(model, customer_id) is None:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail=f"{customer_type.title()} #{customer_id} not found",
+            )
+
+    def _apply_server_time_rules(self, payload: DcrVisitCreate, current_user: User) -> None:
+        """An MR records a visit as it happens: the server clock decides the time, and the date must be today (IST).
+
+        Admin entries keep the supplied values (data corrections). The mobile app has no offline queue, so a
+        legitimate MR submission is always for the current moment.
+        """
+        role = current_user.role.code if current_user.role else ""
+        if role != "MR":
+            return
+        # "Today" is the calendar date of the server clock in IST; the UTC / server-local date is accepted as well so
+        # a call made around midnight (or in a differently configured environment) is not refused for a time-zone reason.
+        if payload.dcr_date not in {ist_today(), datetime.utcnow().date(), date.today()}:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                detail="A visit can only be recorded for today's date.",
+                headers={"X-Error-Code": "VISIT_DATE_NOT_TODAY"},
+            )
+        payload.call_time = datetime.utcnow()
+
+    # Last visit ----------------------------------------------------------------------------------------------
+    def get_last_visit(self, current_user: User, customer_type: str, customer_id: int) -> LastVisitResponse:
+        """Most recent valid visit to a customer that the caller is allowed to see (MR own, Manager team, Admin all)."""
+        ctype = customer_type.upper()
+        self._require_customer_exists(ctype, customer_id)
+        # Same territory rule the customer APIs use: an MR restricted to territories may not look up a customer
+        # that belongs to a different territory.
+        from app.modules.customers.service import CustomerService
+
+        t_ids = CustomerService(self.db).get_user_accessible_territories(current_user)
+        model = {"DOCTOR": Doctor, "CHEMIST": Chemist, "HOSPITAL": Hospital, "STOCKIST": Stockist}[ctype]
+        customer = self.db.get(model, customer_id)
+        terr = getattr(customer, "territory_id", None)
+        if t_ids is not None and terr is not None and terr not in t_ids:
+            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="This customer is outside your territory.")
+
+        effective_user_id, allowed_ids = resolve_record_scope(self.db, current_user, None)
+        visit = self.repo.get_last_visit_for_customer(ctype, customer_id, effective_user_id, allowed_ids)
+        if visit is None:
+            return LastVisitResponse(has_previous_visit=False)
+        role = current_user.role.code if current_user.role else ""
+        return LastVisitResponse(
+            has_previous_visit=True,
+            visit_id=visit.id,
+            customer_type=ctype,
+            customer_id=customer_id,
+            dcr_date=visit.dcr_date,
+            call_time=visit.call_time,
+            status=visit.status,
+            call_purpose=visit.call_purpose,
+            remarks=visit.remarks,
+            call_outcome=visit.post_call_analysis.call_outcome if visit.post_call_analysis else None,
+            is_geofence_verified=visit.is_geofence_verified,
+            visited_by=visit.user.full_name if role != "MR" and visit.user else None,
         )
 
     def _map_dcr_response(self, dcr: DcrVisit) -> DcrVisitResponse:

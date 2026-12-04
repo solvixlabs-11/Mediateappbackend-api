@@ -15,6 +15,7 @@ from app.modules.dcr.schemas import (
     DcrVisitResponse,
     FollowUpCreate,
     FollowUpResponse,
+    LastVisitResponse,
     PlannedVisitCreate,
     PlannedVisitResponse,
 )
@@ -53,6 +54,10 @@ def list_dcr_visits(
     call_purpose: Literal["GROUP", "REGULAR", "REMINDER"] | None = Query(
         default=None, description="Filter by call purpose"
     ),
+    doctor_id: int | None = Query(default=None, ge=1, description="Only visits to this doctor"),
+    chemist_id: int | None = Query(default=None, ge=1, description="Only visits to this chemist"),
+    stockist_id: int | None = Query(default=None, ge=1, description="Only visits to this stockist"),
+    hospital_id: int | None = Query(default=None, ge=1, description="Only visits to this hospital"),
     skip: int = Query(default=0, ge=0),
     limit: int = Query(default=50, ge=1, le=500),
     db: Session = Depends(get_db),
@@ -68,7 +73,26 @@ def list_dcr_visits(
         skip=skip,
         limit=limit,
         call_purpose=call_purpose,
+        doctor_id=doctor_id,
+        chemist_id=chemist_id,
+        stockist_id=stockist_id,
+        hospital_id=hospital_id,
     )
+
+
+@router.get(
+    "/last-visit",
+    response_model=LastVisitResponse,
+    summary="Most recent submitted visit to one customer (within the caller's scope)",
+)
+def get_last_visit(
+    customer_type: Literal["DOCTOR", "CHEMIST", "STOCKIST", "HOSPITAL"] = Query(...),
+    customer_id: int = Query(..., ge=1),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+) -> LastVisitResponse:
+    """Drives the "Last Visit Information" card on the visit form."""
+    return DcrService(db).get_last_visit(current_user, customer_type, customer_id)
 
 
 @router.get(
@@ -81,7 +105,7 @@ def get_dcr_visit(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ) -> DcrVisitResponse:
-    """Fetch full DCR record with post-call analysis and products."""
+    """Fetch full DCR record with post-call analysis."""
     service = DcrService(db)
     return service.get_dcr_visit_by_id(visit_id, current_user)
 

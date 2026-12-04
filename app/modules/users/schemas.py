@@ -10,14 +10,6 @@ from app.common.validators import (
     validate_pan,
     validate_pincode,
 )
-from app.common.validators import (
-    clean_optional_str,
-    require_non_blank,
-    validate_indian_mobile,
-    validate_non_negative,
-    validate_pan,
-    validate_pincode,
-)
 
 
 class RoleResponse(BaseModel):

@@ -48,7 +48,7 @@ def seed_meetings(db: Session) -> None:
         },
         # Applied by MR (received by manager)
         {
-            "agenda": "Product Detailing Workshop - Medicar 500",
+            "agenda": "Quarterly field review",
             "meeting_type": "FIELD_TRAINING",
             "start_date": now + timedelta(days=7, hours=14),
             "end_date": now + timedelta(days=7, hours=16),

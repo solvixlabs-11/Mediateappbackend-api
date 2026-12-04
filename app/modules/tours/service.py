@@ -10,7 +10,7 @@ from app.core.visibility import can_view_user, visible_user_ids
 from app.db.mixins import utc_now
 from app.modules.approvals.repository import ApprovalRepository
 from app.modules.audit.service import AuditService
-from app.modules.territories.models import Territory
+from app.modules.territories.models import Territory, UserTerritoryAssignment
 from app.modules.tours.models import StandardRouteChart, TourPlanLock, TourProgram
 from app.modules.tours.repository import TourRepository
 from app.modules.tours.schemas import (
@@ -100,11 +100,23 @@ class TourService:
             .all()
         )
 
+        # A user's territories come from active assignments (unassigned_at IS NULL);
+        # User has no territory_id column.
+        territory_ids = {
+            row[0]
+            for row in self.db.query(UserTerritoryAssignment.territory_id)
+            .filter(
+                UserTerritoryAssignment.user_id == user.id,
+                UserTerritoryAssignment.unassigned_at.is_(None),
+            )
+            .all()
+        }
+
         for lock in locks:
             is_locked = False
             if lock.scope == "ALL":
                 is_locked = True
-            elif lock.scope == "TERRITORY" and user.territory_id and lock.scope_id == user.territory_id:
+            elif lock.scope == "TERRITORY" and lock.scope_id in territory_ids:
                 is_locked = True
             elif lock.scope == "EMPLOYEE" and lock.scope_id == user.id:
                 is_locked = True

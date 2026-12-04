@@ -5541,6 +5541,82 @@
             "description": "Filter by call purpose"
           },
           {
+            "name": "doctor_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only visits to this doctor",
+              "title": "Doctor Id"
+            },
+            "description": "Only visits to this doctor"
+          },
+          {
+            "name": "chemist_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only visits to this chemist",
+              "title": "Chemist Id"
+            },
+            "description": "Only visits to this chemist"
+          },
+          {
+            "name": "stockist_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only visits to this stockist",
+              "title": "Stockist Id"
+            },
+            "description": "Only visits to this stockist"
+          },
+          {
+            "name": "hospital_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only visits to this hospital",
+              "title": "Hospital Id"
+            },
+            "description": "Only visits to this hospital"
+          },
+          {
             "name": "skip",
             "in": "query",
             "required": false,
@@ -5592,13 +5668,77 @@
         }
       }
     },
+    "/api/v1/dcr/last-visit": {
+      "get": {
+        "tags": [
+          "Daily Call Report (DCR)"
+        ],
+        "summary": "Most recent submitted visit to one customer (within the caller's scope)",
+        "description": "Drives the \"Last Visit Information\" card on the visit form.",
+        "operationId": "get_last_visit_api_v1_dcr_last_visit_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "customer_type",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "enum": [
+                "DOCTOR",
+                "CHEMIST",
+                "STOCKIST",
+                "HOSPITAL"
+              ],
+              "type": "string",
+              "title": "Customer Type"
+            }
+          },
+          {
+            "name": "customer_id",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "title": "Customer Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LastVisitResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/dcr/visits/{visit_id}": {
       "get": {
         "tags": [
           "Daily Call Report (DCR)"
         ],
         "summary": "Get DCR visit details by ID",
-        "description": "Fetch full DCR record with post-call analysis and products.",
+        "description": "Fetch full DCR record with post-call analysis.",
         "operationId": "get_dcr_visit_api_v1_dcr_visits__visit_id__get",
         "security": [
           {
@@ -14776,44 +14916,6 @@
         "title": "DcrPostCallAnalysisResponse",
         "description": "Post-call analysis response."
       },
-      "DcrProductDetailCreate": {
-        "properties": {
-          "product_name": {
-            "type": "string",
-            "maxLength": 150,
-            "title": "Product Name"
-          },
-          "sample_quantity": {
-            "type": "integer",
-            "minimum": 0.0,
-            "title": "Sample Quantity",
-            "default": 0
-          },
-          "gift_quantity": {
-            "type": "integer",
-            "minimum": 0.0,
-            "title": "Gift Quantity",
-            "default": 0
-          },
-          "remarks": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Remarks"
-          }
-        },
-        "type": "object",
-        "required": [
-          "product_name"
-        ],
-        "title": "DcrProductDetailCreate",
-        "description": "Products discussed and samples given."
-      },
       "DcrProductDetailResponse": {
         "properties": {
           "id": {
@@ -14852,7 +14954,7 @@
           "gift_quantity"
         ],
         "title": "DcrProductDetailResponse",
-        "description": "Product discussion line item."
+        "description": "Historical product line on an old visit (read only)."
       },
       "DcrVisitCreate": {
         "properties": {
@@ -15058,13 +15160,6 @@
                 "type": "null"
               }
             ]
-          },
-          "product_details": {
-            "items": {
-              "$ref": "#/components/schemas/DcrProductDetailCreate"
-            },
-            "type": "array",
-            "title": "Product Details"
           },
           "client_uuid": {
             "anyOf": [
@@ -18445,6 +18540,143 @@
         "title": "ImportRowError",
         "description": "Error encountered during customer batch import."
       },
+      "LastVisitResponse": {
+        "properties": {
+          "has_previous_visit": {
+            "type": "boolean",
+            "title": "Has Previous Visit"
+          },
+          "visit_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Visit Id"
+          },
+          "customer_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Customer Type"
+          },
+          "customer_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Customer Id"
+          },
+          "dcr_date": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dcr Date"
+          },
+          "call_time": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Call Time"
+          },
+          "status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Status"
+          },
+          "call_purpose": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Call Purpose"
+          },
+          "remarks": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Remarks"
+          },
+          "call_outcome": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Call Outcome"
+          },
+          "is_geofence_verified": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Is Geofence Verified"
+          },
+          "visited_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Visited By"
+          }
+        },
+        "type": "object",
+        "required": [
+          "has_previous_visit"
+        ],
+        "title": "LastVisitResponse",
+        "description": "Most recent submitted/approved visit to one customer, within the caller's visibility scope.\n\n``has_previous_visit`` is False (and every other field empty) when the customer was never visited by anyone the\ncaller may see. Only data that is really stored is returned: the star rating is not stored by the backend, so\nthe derived ``call_outcome`` is the only \"response\" indicator available."
+      },
       "LeaveApplyRequest": {
         "properties": {
           "leave_type": {
@@ -21463,11 +21695,6 @@
           "chemists_count": {
             "type": "integer",
             "title": "Chemists Count",
-            "default": 0
-          },
-          "samples_count": {
-            "type": "integer",
-            "title": "Samples Count",
             "default": 0
           },
           "calls_target": {
