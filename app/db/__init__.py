@@ -12,6 +12,7 @@ import app.modules.files.models  # noqa: F401
 import app.modules.leaves.models  # noqa: F401
 import app.modules.mappings.models  # noqa: F401
 import app.modules.masters.models  # noqa: F401
+import app.modules.deviations.models  # noqa: F401
 import app.modules.meetings.models  # noqa: F401
 import app.modules.notifications.models  # noqa: F401
 import app.modules.releases.models  # noqa: F401

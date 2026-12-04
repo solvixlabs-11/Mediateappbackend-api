@@ -60,6 +60,7 @@ MR_SUBMIT: frozenset[tuple[str, str]] = frozenset(
         ("POST", "/tours"),
         ("POST", "/expenses"),
         ("POST", "/meetings"),
+        ("POST", "/deviations"),
         ("POST", "/meetings/{}/submit"),
         ("POST", "/tasks/{}/complete"),
         ("POST", "/tasks/{}/comments"),
@@ -79,6 +80,8 @@ MANAGER_DECIDE: frozenset[tuple[str, str]] = frozenset(
         ("POST", "/approvals/reviews/{}/{}/decision"),
         ("POST", "/meetings/{}/approve"),
         ("POST", "/meetings/{}/reject"),
+        ("POST", "/deviations/{}/approve"),
+        ("POST", "/deviations/{}/reject"),
     }
 )
 

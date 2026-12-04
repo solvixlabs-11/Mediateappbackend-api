@@ -30,6 +30,7 @@ from app.modules.customers.router import router as customers_router
 from app.modules.dashboard.router import router as dashboard_router
 from app.modules.dcr.admin_visits_router import router as admin_visits_router
 from app.modules.dcr.router import router as dcr_router
+from app.modules.deviations.router import router as deviations_router
 from app.modules.expenses.router import router as expenses_router
 from app.modules.files.router import router as files_router
 from app.modules.health.router import router as health_router
@@ -168,6 +169,7 @@ app.include_router(audit_router, prefix=settings.API_V1_PREFIX, dependencies=_RB
 app.include_router(mappings_router, prefix=settings.API_V1_PREFIX, dependencies=_RBAC)
 app.include_router(company_profile_router, prefix=settings.API_V1_PREFIX, dependencies=_RBAC)
 app.include_router(meetings_router, prefix=settings.API_V1_PREFIX, dependencies=_RBAC)
+app.include_router(deviations_router, prefix=settings.API_V1_PREFIX, dependencies=_RBAC)
 app.include_router(admin_visits_router, prefix=settings.API_V1_PREFIX, dependencies=_RBAC)
 app.include_router(releases_router, prefix=settings.API_V1_PREFIX, dependencies=_RBAC)
 app.include_router(security_router, prefix=settings.API_V1_PREFIX, dependencies=_RBAC)

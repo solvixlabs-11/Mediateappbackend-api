@@ -608,6 +608,20 @@
     "purpose": "Internal review meetings, cycle meetings, and MR performance discussions."
   },
   {
+    "id": 592,
+    "key": "utility-direct-route-deviation",
+    "label": "Route Deviation",
+    "path": "/utility/route-deviation",
+    "group": "utility",
+    "groupLabel": "Utility",
+    "subgroup": "Direct",
+    "requiredPermission": "tasks:read",
+    "status": "HAVE",
+    "tier": "T1",
+    "ourApp": "deviations",
+    "purpose": "Review requests from MRs to work a route, city or area outside the approved plan."
+  },
+  {
     "id": 82,
     "key": "utility-visit-approvals-new-chemist-visit",
     "label": "New Chemist Visit",
