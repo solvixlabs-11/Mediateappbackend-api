@@ -5,7 +5,7 @@ Revises: i3c4d5e6f7a8
 Create Date: 2026-12-05 12:00:00.000000
 
 Forward-only migration for the removal of the Expenses feature and of the legacy
-gift/sample product lines on DCR visits. Drops the `expenses` and `dcr_product_details`
+gift/sample product lines on DCR visits. Drops the `expenses`, legacy `expense_payouts` and `dcr_product_details`
 tables and deletes the rows that only existed for them (expense approvals, expense
 master items, expense permissions and settings). NOT reversible: back up first.
 """
@@ -26,8 +26,8 @@ def _has_table(name: str) -> bool:
 
 
 def upgrade() -> None:
-    # Child tables first: `expenses` references approval_requests.
-    for table_name in ("dcr_product_details", "expenses"):
+    # Child tables first: `expense_payouts` (legacy) references `expenses`.
+    for table_name in ("dcr_product_details", "expense_payouts", "expenses"):
         if _has_table(table_name):
             op.drop_table(table_name)
 
@@ -39,7 +39,7 @@ def upgrade() -> None:
             )
         op.execute("DELETE FROM approval_requests WHERE entity_type = 'EXPENSE'")
     if _has_table("notifications"):
-        op.execute("DELETE FROM notifications WHERE type = 'EXPENSE'")
+        op.execute("DELETE FROM notifications WHERE notification_type = 'EXPENSE'")
     if _has_table("master_items"):
         op.execute("DELETE FROM master_items WHERE type = 'EXPENSE_TYPE'")
     if _has_table("app_settings"):
