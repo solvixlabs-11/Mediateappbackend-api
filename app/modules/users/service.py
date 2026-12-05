@@ -46,10 +46,13 @@ class UserService:
     def get_user_scope_context(self, current_user: User) -> ScopeContext:
         """Build ScopeContext with team member IDs for managers."""
         role_code = current_user.role.code.upper() if current_user.role else "MR"
-        try:
-            role_enum = UserRole(role_code)
-        except ValueError:
-            role_enum = UserRole.MR
+        if role_code in ("ADMIN", "ERP ADMIN", "SUPERADMIN"):
+            role_enum = UserRole.ADMIN
+        else:
+            try:
+                role_enum = UserRole(role_code)
+            except ValueError:
+                role_enum = UserRole.MR
 
         team_member_ids: list[int] = []
         if role_enum == UserRole.MANAGER:

@@ -40,7 +40,7 @@ def _get_manager_scoped_user_ids(current_user: User, db: Session) -> list[int] |
 def _enforce_drilldown_scope(current_user: User, target_employee_id: int, db: Session) -> None:
     """Validate caller has permission to view employee's drilldown data."""
     role_code = current_user.role.code.upper() if current_user.role else "MR"
-    if role_code == "ADMIN":
+    if role_code in ("ADMIN", "ERP ADMIN"):
         return
 
     if role_code == "MR":
