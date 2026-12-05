@@ -20,8 +20,8 @@ htmlcov/
 .ruff_cache/
 
 # Local storage files
-storage/
-uploads/
+/storage/
+/uploads/
 
 # Build and dist
 build/
