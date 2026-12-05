@@ -88,3 +88,58 @@ def test_create_rejects_pre_decided_status_and_bad_dates(client: TestClient, mr_
 def test_submit_only_from_draft(client: TestClient, mr_headers) -> None:
     m = _meeting(client, mr_headers, status="APPLIED")
     assert client.post(f"/api/v1/meetings/{m['id']}/submit", headers=mr_headers).status_code == 409
+
+
+# --- Conference / Staff / Manager meeting types -------------------------------------------------
+
+CONF = {"organising_body": "IMA", "expected_attendees": 120, "speakers": "Dr A"}
+STAFF = {"department": "Sales", "attendees": "All ASMs", "discussion_points": "Targets"}
+MGR = {"review_focus": "Zone review", "participants": "ZM, RM"}
+
+
+def test_types_endpoint_reflects_role(client: TestClient, mr_headers, admin_headers) -> None:
+    mr = {t["value"]: t for t in client.get("/api/v1/meetings/types", headers=mr_headers).json()}
+    assert mr["CONFERENCE_MEETING"]["can_create"] is True
+    assert mr["STAFF_MEETING"]["can_create"] is False and mr["MANAGER_MEETING"]["can_create"] is False
+    assert any(f["key"] == "department" and f["required"] for f in mr["STAFF_MEETING"]["fields"])
+    adm = {t["value"]: t for t in client.get("/api/v1/meetings/types", headers=admin_headers).json()}
+    assert all(adm[k]["can_create"] for k in ("CONFERENCE_MEETING", "STAFF_MEETING", "MANAGER_MEETING"))
+
+
+def test_conference_created_by_mr_with_details(client: TestClient, mr_headers) -> None:
+    m = _meeting(client, mr_headers, meeting_type="CONFERENCE_MEETING", details={**CONF, "expected_attendees": "120"})
+    assert m["meeting_type"] == "CONFERENCE_MEETING"
+    assert m["details"]["expected_attendees"] == 120 and m["details"]["organising_body"] == "IMA"
+
+
+def test_mr_cannot_create_staff_or_manager_meeting(client: TestClient, mr_headers) -> None:
+    for mtype, details in (("STAFF_MEETING", STAFF), ("MANAGER_MEETING", MGR)):
+        body = {"agenda": "x", "meeting_type": mtype, "details": details,
+                "start_date": "2026-12-01T10:00:00", "end_date": "2026-12-01T11:00:00"}
+        assert client.post("/api/v1/meetings", headers=mr_headers, json=body).status_code == 403
+
+
+def test_manager_still_cannot_create_any_meeting(client: TestClient, mgr_headers) -> None:
+    body = {"agenda": "x", "meeting_type": "STAFF_MEETING", "details": STAFF,
+            "start_date": "2026-12-01T10:00:00", "end_date": "2026-12-01T11:00:00"}
+    assert client.post("/api/v1/meetings", headers=mgr_headers, json=body).status_code == 403
+
+
+def test_admin_creates_staff_and_manager_meetings(client: TestClient, admin_headers) -> None:
+    assert _meeting(client, admin_headers, meeting_type="STAFF_MEETING", details=STAFF)["details"] == STAFF
+    assert _meeting(client, admin_headers, meeting_type="MANAGER_MEETING", details=MGR)["details"] == MGR
+
+
+def test_details_validation(client: TestClient, admin_headers) -> None:
+    base = {"agenda": "x", "start_date": "2026-12-01T10:00:00", "end_date": "2026-12-01T11:00:00"}
+    post = lambda **kw: client.post("/api/v1/meetings", headers=admin_headers, json={**base, **kw})  # noqa: E731
+    assert post(meeting_type="STAFF_MEETING").status_code == 400  # required fields missing
+    assert post(meeting_type="CONFERENCE_MEETING", details={**CONF, "expected_attendees": 0}).status_code == 400
+    assert post(meeting_type="STAFF_MEETING", details={**STAFF, "bogus": "1"}).status_code == 400
+    assert post(meeting_type="CYCLE_MEETING", details={"x": "1"}).status_code == 400
+    assert post(meeting_type="NOPE").status_code == 400
+
+
+def test_team_manager_can_still_decide_new_type(client: TestClient, mr_headers, mgr_headers) -> None:
+    m = _meeting(client, mr_headers, meeting_type="CONFERENCE_MEETING", details=CONF)
+    assert client.post(f"/api/v1/meetings/{m['id']}/approve", headers=mgr_headers).status_code == 200

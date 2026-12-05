@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from datetime import datetime
 
-from sqlalchemy import BigInteger, DateTime, ForeignKey, String, Text
+from sqlalchemy import JSON, BigInteger, DateTime, ForeignKey, String, Text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base
@@ -19,7 +19,7 @@ class Meeting(Base, StandardAuditMixin):
     agenda: Mapped[str] = mapped_column(String(255), nullable=False, index=True)
     meeting_type: Mapped[str] = mapped_column(
         String(50), default="CYCLE_MEETING", nullable=False, index=True
-    )  # CYCLE_MEETING, BUSINESS_REVIEW, FIELD_TRAINING, ANNUAL_CONFERENCE
+    )  # see app/modules/meetings/types.py (incl. CONFERENCE_MEETING, STAFF_MEETING, MANAGER_MEETING)
     start_date: Mapped[datetime] = mapped_column(DateTime, nullable=False, index=True)
     end_date: Mapped[datetime] = mapped_column(DateTime, nullable=False)
     created_by_id: Mapped[int] = mapped_column(
@@ -33,6 +33,8 @@ class Meeting(Base, StandardAuditMixin):
         String(50), default="DRAFT", nullable=False, index=True
     )  # DRAFT, APPLIED, APPROVED, REJECTED, COMPLETED
     remarks: Mapped[str | None] = mapped_column(Text, nullable=True)
+    # Type-specific fields (validated against meetings/types.py); NULL for types without extra fields.
+    details: Mapped[dict | None] = mapped_column(JSON, nullable=True)
 
     created_by_user: Mapped[User] = relationship(  # type: ignore # noqa: F821
         "User", foreign_keys=[created_by_id]

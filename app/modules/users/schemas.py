@@ -213,8 +213,10 @@ class UserUpdate(BaseModel):
     """Update user account attributes."""
 
     full_name: str | None = Field(default=None, min_length=2, max_length=100)
+    email: EmailStr | None = None
     phone: str | None = Field(default=None, max_length=20)
     role_code: str | None = None
+    manager_id: int | None = None
     password: str | None = Field(default=None, min_length=6)
     profile_picture_file_id: int | None = None
 

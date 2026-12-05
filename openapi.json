@@ -10452,6 +10452,37 @@
         ]
       }
     },
+    "/api/v1/meetings/types": {
+      "get": {
+        "tags": [
+          "Meetings"
+        ],
+        "summary": "Meeting types with per-type form fields and create permission",
+        "description": "Drives the web/mobile create forms; ``can_create`` is advisory, create is enforced server-side.",
+        "operationId": "list_meeting_types_api_v1_meetings_types_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/MeetingTypeInfo"
+                  },
+                  "type": "array",
+                  "title": "Response List Meeting Types Api V1 Meetings Types Get"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
     "/api/v1/meetings": {
       "get": {
         "tags": [
@@ -20223,6 +20254,18 @@
             ],
             "title": "Remarks"
           },
+          "details": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Details"
+          },
           "status": {
             "type": "string",
             "title": "Status",
@@ -20238,6 +20281,73 @@
         ],
         "title": "MeetingCreateRequest",
         "description": "Payload to create a meeting (Draft or Applied)."
+      },
+      "MeetingFieldDef": {
+        "properties": {
+          "key": {
+            "type": "string",
+            "title": "Key"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "kind": {
+            "type": "string",
+            "title": "Kind"
+          },
+          "required": {
+            "type": "boolean",
+            "title": "Required"
+          },
+          "max_length": {
+            "type": "integer",
+            "title": "Max Length"
+          },
+          "min_value": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Min Value"
+          },
+          "max_value": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Value"
+          },
+          "placeholder": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Placeholder"
+          }
+        },
+        "type": "object",
+        "required": [
+          "key",
+          "label",
+          "kind",
+          "required",
+          "max_length"
+        ],
+        "title": "MeetingFieldDef",
+        "description": "One type-specific input on a meeting form."
       },
       "MeetingResponse": {
         "properties": {
@@ -20319,6 +20429,18 @@
             ],
             "title": "Remarks"
           },
+          "details": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Details"
+          },
           "created_at": {
             "type": "string",
             "format": "date-time",
@@ -20374,6 +20496,38 @@
         ],
         "title": "MeetingSummaryResponse",
         "description": "3-Tile workflow summary counts for meetings."
+      },
+      "MeetingTypeInfo": {
+        "properties": {
+          "value": {
+            "type": "string",
+            "title": "Value"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "can_create": {
+            "type": "boolean",
+            "title": "Can Create"
+          },
+          "fields": {
+            "items": {
+              "$ref": "#/components/schemas/MeetingFieldDef"
+            },
+            "type": "array",
+            "title": "Fields"
+          }
+        },
+        "type": "object",
+        "required": [
+          "value",
+          "label",
+          "can_create",
+          "fields"
+        ],
+        "title": "MeetingTypeInfo",
+        "description": "A meeting type, its form fields and whether the caller may create it."
       },
       "MessageResponse": {
         "properties": {
@@ -26778,6 +26932,18 @@
             ],
             "title": "Full Name"
           },
+          "email": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "email"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email"
+          },
           "phone": {
             "anyOf": [
               {
@@ -26800,6 +26966,17 @@
               }
             ],
             "title": "Role Code"
+          },
+          "manager_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Manager Id"
           },
           "password": {
             "anyOf": [

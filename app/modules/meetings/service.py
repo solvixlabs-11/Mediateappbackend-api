@@ -11,9 +11,12 @@ from app.modules.audit.service import AuditService
 from app.modules.meetings.models import Meeting
 from app.modules.meetings.schemas import (
     MeetingCreateRequest,
+    MeetingFieldDef,
     MeetingResponse,
     MeetingSummaryResponse,
+    MeetingTypeInfo,
 )
+from app.modules.meetings.types import MEETING_TYPES, get_type, validate_details
 from app.modules.users.models import ManagerMRAssignment, User
 
 ADMIN_CODES = ("ADMIN", "ERP ADMIN")
@@ -74,6 +77,7 @@ class MeetingService:
             location=m.location,
             status=m.status,
             remarks=m.remarks,
+            details=m.details,
             created_at=m.created_at,
             updated_at=m.updated_at,
         )
@@ -175,8 +179,36 @@ class MeetingService:
         items = query.offset((page - 1) * page_size).limit(page_size).all()
         return [self._to_response(m) for m in items]
 
+    def list_types(self, user: User) -> list[MeetingTypeInfo]:
+        """Meeting types with their form fields; ``can_create`` reflects the caller's role."""
+        role = self._role(user)
+        return [
+            MeetingTypeInfo(
+                value=t.value,
+                label=t.label,
+                can_create=role in t.create_roles,
+                fields=[MeetingFieldDef(**vars(f)) for f in t.fields],
+            )
+            for t in MEETING_TYPES
+        ]
+
     def create_meeting(self, payload: MeetingCreateRequest, user: User) -> MeetingResponse:
         """Create new meeting draft or applied."""
+        type_def = get_type(payload.meeting_type or "CYCLE_MEETING")
+        if type_def is None:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=f"Unknown meeting type '{payload.meeting_type}'.",
+            )
+        if self._role(user) not in type_def.create_roles:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail=f"Your role is not permitted to create a {type_def.label}.",
+            )
+        try:
+            details = validate_details(type_def, payload.details)
+        except ValueError as exc:
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
         initial_status = (payload.status or "DRAFT").upper()
         if initial_status not in CREATABLE_STATUSES:
             raise HTTPException(
@@ -190,7 +222,7 @@ class MeetingService:
             )
         meeting = Meeting(
             agenda=payload.agenda,
-            meeting_type=payload.meeting_type or "CYCLE_MEETING",
+            meeting_type=type_def.value,
             start_date=payload.start_date,
             end_date=payload.end_date,
             created_by_id=user.id,
@@ -198,6 +230,7 @@ class MeetingService:
             location=payload.location,
             status=initial_status,
             remarks=payload.remarks,
+            details=details,
         )
         self.db.add(meeting)
         self.db.commit()

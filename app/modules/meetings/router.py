@@ -11,6 +11,7 @@ from app.modules.meetings.schemas import (
     MeetingCreateRequest,
     MeetingResponse,
     MeetingSummaryResponse,
+    MeetingTypeInfo,
 )
 from app.modules.meetings.service import MeetingService
 from app.modules.users.models import User
@@ -30,6 +31,19 @@ def get_meetings_summary(
     """Fetch counts for Drafts (with +), Applied, Received, and Total."""
     service = MeetingService(db)
     return service.get_summary(current_user)
+
+
+@router.get(
+    "/types",
+    response_model=list[MeetingTypeInfo],
+    summary="Meeting types with per-type form fields and create permission",
+)
+def list_meeting_types(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+) -> list[MeetingTypeInfo]:
+    """Drives the web/mobile create forms; ``can_create`` is advisory, create is enforced server-side."""
+    return MeetingService(db).list_types(current_user)
 
 
 @router.get(

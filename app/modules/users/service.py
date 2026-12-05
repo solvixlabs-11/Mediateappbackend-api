@@ -253,6 +253,18 @@ class UserService:
             user.phone = payload.phone.strip() if payload.phone else None
             changes["phone"] = user.phone
 
+        if payload.email is not None:
+            new_email = str(payload.email).strip().lower()
+            if new_email != (user.email or "").lower():
+                clash = self.repo.get_by_email(new_email)
+                if clash and clash.id != user.id:
+                    raise HTTPException(
+                        status_code=status.HTTP_409_CONFLICT,
+                        detail=f"A user with email '{new_email}' already exists",
+                    )
+                user.email = new_email
+                changes["email"] = new_email
+
         if payload.role_code is not None:
             new_role = self.repo.get_role_by_code(payload.role_code)
             if not new_role:
@@ -267,6 +279,22 @@ class UserService:
         if payload.password is not None and payload.password.strip():
             user.hashed_password = hash_password(payload.password.strip())
             changes["password"] = "CHANGED"
+
+        # Reporting manager (MRs only): re-assign with history, like POST /users/{id}/assign-manager.
+        if payload.manager_id is not None and user.role and user.role.code == "MR":
+            active = self.repo.get_active_assignment_for_mr(user.id)
+            if not active or active.manager_id != payload.manager_id:
+                manager = self.repo.get_by_id(payload.manager_id)
+                if not manager or not manager.is_active or manager.role.code not in ("MANAGER", "ADMIN"):
+                    raise HTTPException(
+                        status_code=status.HTTP_400_BAD_REQUEST,
+                        detail=f"Manager ID {payload.manager_id} is invalid or not an active manager",
+                    )
+                self.repo.close_active_assignment(user.id, updated_by_user_id=current_user.id)
+                self.repo.create_assignment(
+                    manager_id=manager.id, mr_id=user.id, assigned_by_user_id=current_user.id
+                )
+                changes["manager_id"] = str(manager.id)
 
         if payload.profile_picture_file_id is not None:
             user.profile_picture_file_id = payload.profile_picture_file_id
