@@ -151,3 +151,24 @@ def _contains_user(res, user_id: int) -> bool:
     body = res.json()
     items = body if isinstance(body, list) else body.get("items", body.get("data", []))
     return any(isinstance(i, dict) and i.get("user_id") == user_id for i in items or [])
+
+
+def test_user_summary_and_manager_list_are_team_scoped(client: TestClient, org: Org) -> None:  # noqa: F811
+    """Web Employee Master: a Manager's counts and manager dropdown must not expose other teams."""
+    mgr = client.get(f"{API}/users/summary", headers=org.mgr_a).json()
+    adm = client.get(f"{API}/users/summary", headers=org.admin).json()
+    assert 1 <= mgr["total_subscriptions"] < adm["total_subscriptions"]
+    assert mgr["total_subscriptions"] == mgr["active_subscriptions"] + mgr["pending_subscriptions"]
+    listing = client.get(f"{API}/users", headers=org.mgr_a, params={"page_size": 100}).json()
+    ids = {u["id"] for u in (listing["items"] if isinstance(listing, dict) else listing)}
+    assert org.mr_b_id not in ids and org.mgr_b_id not in ids and org.mr_a_id in ids
+    managers = {m["id"] for m in client.get(f"{API}/users/managers", headers=org.mgr_a).json()}
+    assert managers <= {org.mgr_a_id}
+    assert org.mgr_b_id in {m["id"] for m in client.get(f"{API}/users/managers", headers=org.admin).json()}
+
+
+def test_manager_cannot_open_other_teams_dashboard_metrics(client: TestClient, org: Org) -> None:  # noqa: F811
+    res = client.get(f"{API}/dashboard/visits-summary/{org.mr_b_id}/metrics/visits", headers=org.mgr_a)
+    assert res.status_code in (400, 403, 404, 422), res.status_code
+    assert client.get(f"{API}/dashboard/visits-summary", headers=org.mr_a).status_code in (200, 403)
+    assert client.get(f"{API}/dashboard/admin/live-activity", headers=org.mgr_a).status_code in (200, 403)

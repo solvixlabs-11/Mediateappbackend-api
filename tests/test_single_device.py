@@ -76,11 +76,60 @@ def test_reinstall_or_cleared_data_cannot_bypass(client: TestClient, admin_heade
     assert _signin(client, email, new_device("after-reinstall")).status_code == 409
 
 
-def test_same_device_id_is_not_trusted_either(client: TestClient, admin_headers: dict[str, str]) -> None:
-    email = _new_account(client, admin_headers)
+@pytest.mark.parametrize("role", ["MR", "MANAGER", "ADMIN"])
+def test_same_device_login_replaces_the_old_session(
+    client: TestClient, admin_headers: dict[str, str], db_session: Session, role: str
+) -> None:
+    email = _new_account(client, admin_headers, role)
     dev = new_device("same")
+    first = _signin(client, email, dev)
+    assert first.status_code == 200, first.text
+    second = _signin(client, email, dev)
+    assert second.status_code == 200, second.text
+    # old session is dead (access + refresh), the new one works
+    assert client.get("/api/v1/auth/me", headers=_bearer(first)).status_code == 401
+    assert client.post("/api/v1/auth/refresh", json={"refresh_token": first.json()["refresh_token"]}).status_code == 401
+    assert client.get("/api/v1/auth/me", headers=_bearer(second)).status_code == 200
+    # exactly one live mobile session
+    from app.modules.users.models import User
+
+    uid = db_session.query(User).filter(User.email == email).one().id
+    db_session.expire_all()
+    live = db_session.query(RefreshToken).filter(
+        RefreshToken.user_id == uid, RefreshToken.is_revoked == False, RefreshToken.device_id.isnot(None)  # noqa: E712
+    ).all()
+    assert len({t.family_id for t in live}) == 1
+    # a different device is still refused while the replacement is live
+    other = _signin(client, email, new_device("other"))
+    assert other.status_code == 409 and other.json()["detail"] == EXACT_MESSAGE
+    assert client.get("/api/v1/auth/me", headers=_bearer(second)).status_code == 200
+
+
+def test_replacement_keeps_rotation_reuse_detection_logout_and_admin_revoke(
+    client: TestClient, admin_headers: dict[str, str]
+) -> None:
+    email = _new_account(client, admin_headers)
+    dev = new_device("same2")
     assert _signin(client, email, dev).status_code == 200
-    assert _signin(client, email, dev).status_code == 409
+    cur = _signin(client, email, dev)
+    assert cur.status_code == 200
+    # rotation works, and re-using the old refresh token is rejected and kills the family
+    t1 = cur.json()["refresh_token"]
+    rot = client.post("/api/v1/auth/refresh", json={"refresh_token": t1})
+    assert rot.status_code == 200
+    assert client.post("/api/v1/auth/refresh", json={"refresh_token": t1}).status_code == 401
+    assert client.post("/api/v1/auth/refresh", json={"refresh_token": rot.json()["refresh_token"]}).status_code == 401
+    # sign in again on the same device, then logout frees the slot for another device
+    cur = _signin(client, email, dev)
+    assert cur.status_code == 200
+    assert client.post("/api/v1/auth/logout", headers=_bearer(cur), json={"refresh_token": cur.json()["refresh_token"]}).status_code == 200
+    cur = _signin(client, email, dev)
+    assert cur.status_code == 200
+    # admin revoke kills the replacement session
+    sid = jwt.get_unverified_claims(cur.json()["access_token"])["sid"]
+    assert client.post(f"/api/v1/security/sessions/{sid}/revoke", headers=admin_headers).status_code == 200
+    assert client.get("/api/v1/auth/me", headers=_bearer(cur)).status_code == 401
+    assert _signin(client, email, new_device("new-phone")).status_code == 200
 
 
 def test_login_works_again_after_logout(client: TestClient, admin_headers: dict[str, str]) -> None:
