@@ -4,12 +4,14 @@ from __future__ import annotations
 
 from fastapi.testclient import TestClient
 
+from tests.auth_helpers import sign_in
+
 
 def get_token(client: TestClient, email: str = "admin@mediatehealthcare.com") -> str:
-    resp = client.post("/api/v1/auth/login", json={"email": email, "password": "Admin@123"})
+    resp = sign_in(client, email, "Admin@123")
     if resp.status_code != 200:
         # Fallback to dev test account
-        resp = client.post("/api/v1/auth/login", json={"email": "admin@example.com", "password": "Password123!"})
+        resp = sign_in(client, "admin@example.com", "Password123!")
     assert resp.status_code == 200, resp.text
     return resp.json()["access_token"]
 

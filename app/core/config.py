@@ -80,9 +80,7 @@ class Settings(BaseSettings):
     LOGIN_MAX_FAILED_ATTEMPTS: int = 5
     LOGIN_LOCKOUT_MINUTES: int = 15
 
-    # Sessions & devices
-    MAX_ACTIVE_DEVICES_MR: int = 1
-    MAX_ACTIVE_DEVICES_OTHER: int = 3
+    # Sessions & devices (every user may hold ONE active mobile device session; not configurable)
     DEVELOPER_OPTIONS_POLICY: Literal["BLOCK", "FLAG", "OFF"] = "BLOCK"  # blocks attendance/visit submissions
     ROOT_POLICY: Literal["BLOCK", "FLAG", "OFF"] = "FLAG"
     EMULATOR_POLICY: Literal["BLOCK", "FLAG", "OFF"] = "FLAG"
@@ -113,10 +111,6 @@ class Settings(BaseSettings):
     GPS_DUPLICATE_WINDOW_SECONDS: int = 300
     GPS_CLIENT_TIME_SKEW_SECONDS: int = 600
     SECURITY_NOTIFY_ADMINS: bool = True
-
-    # Development convenience only: expose demo account e-mails (never passwords) on GET /auth/config.
-    # Honoured only when ENVIRONMENT == "development".
-    ENABLE_DEMO_ACCOUNTS: bool = False
 
     # Storage
     STORAGE_PROVIDER: Literal["local", "s3", "azure"] = "local"
@@ -167,10 +161,6 @@ class Settings(BaseSettings):
         if problems:
             raise ValueError("Unsafe " + self.ENVIRONMENT + " configuration: " + "; ".join(problems))
         return self
-
-    @property
-    def demo_accounts_enabled(self) -> bool:
-        return self.ENVIRONMENT == "development" and self.ENABLE_DEMO_ACCOUNTS
 
     @property
     def docs_enabled(self) -> bool:

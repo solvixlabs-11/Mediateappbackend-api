@@ -1,11 +1,21 @@
 import logging
+import secrets
+from datetime import UTC, datetime
 
 from sqlalchemy.orm import Session
 
 import app.db  # noqa: F401
+from app.common.validators import mobile_match_key
 from app.core.security import hash_password
 from app.db.session import SessionLocal
-from app.modules.users.models import ManagerMRAssignment, Permission, Role, RolePermission, User
+from app.modules.users.models import (
+    EmployeeProfile,
+    ManagerMRAssignment,
+    Permission,
+    Role,
+    RolePermission,
+    User,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -30,7 +40,6 @@ INITIAL_ROLES = [
 INITIAL_PERMISSIONS = [
     # Auth
     {"code": "auth:me", "module": "auth", "description": "View own profile and active permissions"},
-    {"code": "auth:change_password", "module": "auth", "description": "Change own login password"},
     # Users
     {"code": "users:read", "module": "users", "description": "View user accounts and profiles"},
     {"code": "users:write", "module": "users", "description": "Create and update user accounts"},
@@ -74,33 +83,46 @@ INITIAL_PERMISSIONS = [
     {"code": "security:manage", "module": "security", "description": "Block devices and revoke user sessions"},
 ]
 
-DEV_SAMPLE_USERS = [
+# --- Approved mock accounts -------------------------------------------------------------------------------
+# The ONLY user accounts the development system is seeded with: 1 Admin, 4 Managers, 10 MRs. Everyone signs in
+# with Registration Code + mobile (there is no password). MED01 / 8238848764 is the permanent Admin.
+# Mobiles are obvious test numbers (71000 000xx); the seeder refuses to continue if any is already used by
+# somebody else.
+MOCK_ADMIN = {
+    "reg_code": "MED01",
+    "name": "System Administrator",
+    "email": "admin@mediatehealthcare.com",
+    "mobile": "8238848764",
+    "role_code": "ADMIN",
+}
+MOCK_MANAGERS = [
     {
-        "email": "admin@mediatehealthcare.com",
-        "full_name": "System Administrator",
-        "password": "Admin@123",
-        "phone": "+919876543210",
-        "role_code": "ADMIN",
-    },
-    {
-        "email": "manager@mediatehealthcare.com",
-        "full_name": "Regional Manager Demo",
-        "password": "Manager@123",
-        "phone": "+919876543211",
+        "reg_code": f"MED{n + 1:02d}",
+        "name": f"Test Manager {n:02d}",
+        "email": f"mock.manager{n:02d}@mediatehealthcare.com",
+        "mobile": f"710000000{n}",
         "role_code": "MANAGER",
-    },
-    {
-        "email": "mr@mediatehealthcare.com",
-        "full_name": "Field MR Demo",
-        "password": "Mr@123",
-        "phone": "+919876543212",
-        "role_code": "MR",
-    },
+    }
+    for n in range(1, 5)
 ]
+# MR n reports to the manager in MOCK_MR_MANAGER[n-1] (1-based manager number)
+MOCK_MR_MANAGER = [1, 1, 1, 2, 2, 2, 3, 3, 4, 4]
+MOCK_MRS = [
+    {
+        "reg_code": f"MED{n + 5:02d}",
+        "name": f"Test MR {n:02d}",
+        "email": f"mock.mr{n:02d}@mediatehealthcare.com",
+        "mobile": f"71000001{n:02d}",
+        "role_code": "MR",
+        "manager": MOCK_MANAGERS[MOCK_MR_MANAGER[n - 1] - 1]["reg_code"],
+    }
+    for n in range(1, 11)
+]
+MOCK_ACCOUNTS = [MOCK_ADMIN, *MOCK_MANAGERS, *MOCK_MRS]
 
 
-def seed_database(db: Session) -> None:
-    """Seed initial roles, permissions, and default accounts."""
+def seed_database(db: Session, *, with_accounts: bool = True) -> None:
+    """Seed roles, permissions and (unless ``with_accounts`` is False) the approved mock accounts."""
     # 1. Seed Roles
     role_map: dict[str, Role] = {}
     for role_data in INITIAL_ROLES:
@@ -144,7 +166,6 @@ def seed_database(db: Session) -> None:
     # MANAGER permissions
     manager_perms = [
         "auth:me",
-        "auth:change_password",
         "users:read",
         "customers:read",
         "customers:write",
@@ -171,7 +192,6 @@ def seed_database(db: Session) -> None:
     # MR permissions
     mr_perms = [
         "auth:me",
-        "auth:change_password",
         "customers:read",
         "customers:write",
         "dcr:read",
@@ -195,48 +215,108 @@ def seed_database(db: Session) -> None:
 
     db.flush()
 
-    # 4. Seed Users
-    for user_data in DEV_SAMPLE_USERS:
-        existing_user = db.query(User).filter(User.email == user_data["email"]).first()
-        if not existing_user:
-            role = role_map[user_data["role_code"]]
-            new_user = User(
-                email=user_data["email"],
-                full_name=user_data["full_name"],
-                phone=user_data["phone"],
-                hashed_password=hash_password(user_data["password"]),
+    db.commit()
+
+    if with_accounts:
+        seed_mock_accounts(db)
+
+    logger.info("Seeding completed successfully.")
+
+
+def _mobile_key(value: str | None) -> str:
+    return mobile_match_key(value) or ""
+
+
+def seed_mock_accounts(db: Session, *, commit: bool = True) -> dict[str, int]:
+    """Make the database hold exactly the approved mock accounts. Safe to run repeatedly.
+
+    Accounts are found by Registration Code (then by e-mail), so existing User / Employee ids are kept and
+    nothing is duplicated. Name, role, mobile and active state are brought back to the approved values and
+    each MR gets exactly one active manager assignment. Other users are never touched here; use
+    ``scripts/cleanup_dev_users.py`` to retire them.
+    """
+    roles = {r.code: r for r in db.query(Role).all()}
+    stats = {"created": 0, "updated": 0, "unchanged": 0}
+    by_code: dict[str, User] = {}
+
+    # mobile numbers must not belong to anyone else
+    live_users = db.query(User).filter(User.phone.is_not(None), User.is_deleted == False).all()
+    for acc in MOCK_ACCOUNTS:
+        key = _mobile_key(acc["mobile"])
+        for other in live_users:
+            if _mobile_key(other.phone) == key:
+                owner = other.employee_profile.reg_code if other.employee_profile else None
+                if owner != acc["reg_code"] and other.email != acc["email"]:
+                    raise RuntimeError(f"mock mobile for {acc['reg_code']} is already used by user id {other.id}")
+
+    for acc in MOCK_ACCOUNTS:
+        user = db.query(User).filter(User.registration_code == acc["reg_code"]).first() or (
+            db.query(User).filter(User.email == acc["email"]).first()
+        )
+        role = roles[acc["role_code"]]
+        if user is None:
+            user = User(
+                email=acc["email"],
+                full_name=acc["name"],
+                phone=acc["mobile"],
+                hashed_password=hash_password(secrets.token_urlsafe(32)),  # nobody signs in with a password
                 role_id=role.id,
                 is_active=True,
                 force_password_change=False,
             )
-            db.add(new_user)
-            logger.info("Seeded user: %s (%s)", new_user.email, user_data["role_code"])
-    db.commit()
+            db.add(user)
+            db.flush()
+            created, changed = True, False
+        else:
+            created, changed = False, False
+            for attr, value in (
+                ("full_name", acc["name"]),
+                ("phone", acc["mobile"]),
+                ("role_id", role.id),
+                ("is_active", True),
+                ("is_deleted", False),
+            ):
+                if getattr(user, attr) != value:
+                    setattr(user, attr, value)
+                    changed = True
+        if user.registration_code != acc["reg_code"]:
+            user.registration_code = acc["reg_code"]
+            changed = True
+        profile = user.employee_profile or db.query(EmployeeProfile).filter_by(user_id=user.id).first()
+        if profile is None:
+            profile = EmployeeProfile(user_id=user.id)
+            db.add(profile)
+            changed = True
+        if not profile.login_enabled:
+            profile.login_enabled = True
+            changed = True
+        db.flush()
+        if created:
+            stats["created"] += 1
+        elif changed:
+            stats["updated"] += 1
+        else:
+            stats["unchanged"] += 1
+        by_code[acc["reg_code"]] = user
 
-    # 5. Seed initial Manager-MR relationship if not exists
-    manager_user = db.query(User).filter(User.email == "manager@mediatehealthcare.com").first()
-    mr_user = db.query(User).filter(User.email == "mr@mediatehealthcare.com").first()
-    if manager_user and mr_user:
-        existing_assignment = (
+    # exactly one active manager per MR
+    for acc in MOCK_MRS:
+        mr, manager = by_code[acc["reg_code"]], by_code[acc["manager"]]
+        active = (
             db.query(ManagerMRAssignment)
-            .filter(
-                ManagerMRAssignment.manager_id == manager_user.id,
-                ManagerMRAssignment.mr_id == mr_user.id,
-                ManagerMRAssignment.unassigned_at.is_(None),
-            )
-            .first()
+            .filter(ManagerMRAssignment.mr_id == mr.id, ManagerMRAssignment.unassigned_at.is_(None))
+            .all()
         )
-        if not existing_assignment:
-            db.add(
-                ManagerMRAssignment(
-                    manager_id=manager_user.id,
-                    mr_id=mr_user.id,
-                )
-            )
-            db.commit()
-            logger.info("Seeded manager-MR assignment: %s -> %s", manager_user.email, mr_user.email)
-
-    logger.info("Seeding completed successfully.")
+        keep = next((a for a in active if a.manager_id == manager.id), None)
+        for a in active:
+            if a is not keep:
+                a.unassigned_at = datetime.now(UTC).replace(tzinfo=None)
+        if keep is None:
+            db.add(ManagerMRAssignment(manager_id=manager.id, mr_id=mr.id))
+    if commit:
+        db.commit()
+    logger.info("Mock accounts ready: %s", stats)
+    return stats
 
 
 if __name__ == "__main__":

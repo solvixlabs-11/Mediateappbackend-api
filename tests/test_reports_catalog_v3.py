@@ -4,6 +4,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.main import app
+from tests.auth_helpers import sign_in
 
 
 @pytest.fixture
@@ -12,29 +13,29 @@ def client():
 
 
 def test_reports_catalog_v3(client):
-    """Catalog endpoint returns 34 active reports with groups and pagination."""
-    # Login as admin to get token
-    login_res = client.post(
-        "/api/v1/auth/login",
-        json={"email": "admin@mediatehealthcare.com", "password": "AdminPassword123!"},
-    )
-    if login_res.status_code != 200:
-        login_res = client.post(
-            "/api/v1/auth/login",
-            json={"email": "admin@mediatehealthcare.com", "password": "password"},
-        )
-    if login_res.status_code != 200:
-        # Fallback to dev bypass if any
-        return
+    from seed.base import load_json
 
-    token = login_res.json()["data"]["access_token"]
+    """Catalog endpoint returns every seeded active report with groups and pagination."""
+    # This test talks to the app's own throw-away DB; load the catalog it asserts on
+    from app.db.session import SessionLocal
+    from seed import seed_report_definitions
+
+    with SessionLocal() as seed_session:
+        seed_report_definitions.run(seed_session)
+        seed_session.commit()
+
+    # Login as admin to get token
+    login_res = sign_in(client, "admin@mediatehealthcare.com")
+    assert login_res.status_code == 200, login_res.text
+
+    token = login_res.json()["access_token"]
     headers = {"Authorization": f"Bearer {token}"}
 
     # 1. Catalog
     res = client.get("/api/v1/reports", headers=headers)
     assert res.status_code == 200
     data = res.json()
-    assert data["total"] == 34
+    assert data["total"] == len(load_json("report_definitions.json"))
     assert len(data["groups"]) > 0
 
     # 2. Options

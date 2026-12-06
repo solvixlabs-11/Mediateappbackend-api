@@ -9,12 +9,14 @@ import uuid
 import pytest
 from fastapi.testclient import TestClient
 
+from tests.auth_helpers import create_account, sign_in
+
 PASSWORD = "Password@123"
 _day_offsets = itertools.count(500, 20)
 
 
 def _login(client: TestClient, email: str, password: str) -> dict[str, str]:
-    res = client.post("/api/v1/auth/login", json={"email": email, "password": password})
+    res = sign_in(client, email, password)
     assert res.status_code == 200, res.text
     return {"Authorization": f"Bearer {res.json()['access_token']}"}
 
@@ -33,16 +35,7 @@ def _create_user(
     client: TestClient, admin_headers: dict[str, str], role_code: str
 ) -> tuple[int, str, dict[str, str]]:
     email = f"sec_{role_code.lower()}_{uuid.uuid4().hex[:8]}@mediatehealthcare.com"
-    res = client.post(
-        "/api/v1/auth/register",
-        headers=admin_headers,
-        json={
-            "email": email,
-            "password": PASSWORD,
-            "full_name": f"Sec {role_code} User",
-            "role_code": role_code,
-        },
-    )
+    res = create_account(client, admin_headers, email, role_code, full_name=f"Sec {role_code} User")
     assert res.status_code == 201, res.text
     return res.json()["id"], email, _login(client, email, PASSWORD)
 
@@ -102,81 +95,45 @@ def _decide(
 # Registration
 # --------------------------------------------------------------------------
 class TestRegistration:
-    @pytest.mark.parametrize("role_code", ["ADMIN", "MANAGER", "MR"])
-    def test_anonymous_registration_is_rejected(self, client: TestClient, role_code: str) -> None:
-        email = f"anon_{role_code.lower()}_{uuid.uuid4().hex[:6]}@mediatehealthcare.com"
-        res = client.post(
-            "/api/v1/auth/register",
-            json={
-                "email": email,
-                "password": PASSWORD,
-                "full_name": "Anonymous Attacker",
-                "role_code": role_code,
-            },
-        )
-        assert res.status_code in (401, 403)
-        # no account was created
-        login = client.post("/api/v1/auth/login", json={"email": email, "password": PASSWORD})
-        assert login.status_code == 401
+    """Only an Admin creates accounts (POST /users); there is no self-registration endpoint at all."""
 
-    def test_anonymous_registration_without_role_is_rejected(self, client: TestClient) -> None:
-        res = client.post(
-            "/api/v1/auth/register",
-            json={
-                "email": f"norole_{uuid.uuid4().hex[:6]}@mediatehealthcare.com",
-                "password": PASSWORD,
-                "full_name": "No Role",
-            },
-        )
+    @pytest.mark.parametrize("role_code", ["ADMIN", "MANAGER", "MR"])
+    def test_anonymous_creation_is_rejected(self, client: TestClient, role_code: str) -> None:
+        email = f"anon_{role_code.lower()}_{uuid.uuid4().hex[:6]}@mediatehealthcare.com"
+        res = create_account(client, {}, email, role_code, full_name="Anonymous Attacker")
         assert res.status_code in (401, 403)
+        assert sign_in(client, email).status_code == 401  # no account was created
+
+    @pytest.mark.parametrize("path", ["/api/v1/auth/register", "/api/v1/auth/mr-login", "/api/v1/auth/change-password"])
+    def test_legacy_email_password_endpoints_no_longer_exist(
+        self, client: TestClient, admin_headers: dict[str, str], path: str
+    ) -> None:
+        res = client.post(path, headers=admin_headers, json={"email": "a@b.co", "password": PASSWORD})
+        assert res.status_code in (404, 405)
+
+    def test_login_no_longer_accepts_email_and_password(self, client: TestClient) -> None:
+        res = client.post(
+            "/api/v1/auth/login", json={"email": "admin@mediatehealthcare.com", "password": "Admin@123"}
+        )
+        assert res.status_code == 422
 
     def test_client_supplied_role_id_is_ignored(
         self, client: TestClient, admin_headers: dict[str, str]
     ) -> None:
         email = f"roleid_{uuid.uuid4().hex[:6]}@mediatehealthcare.com"
-        res = client.post(
-            "/api/v1/auth/register",
-            headers=admin_headers,
-            json={
-                "email": email,
-                "password": PASSWORD,
-                "full_name": "Role Id Tamper",
-                "role_code": "MR",
-                "role_id": 1,
-            },
-        )
+        res = create_account(client, admin_headers, email, "MR", full_name="Role Id Tamper", role_id=1)
         assert res.status_code == 201, res.text
-        assert res.json()["role"] == "MR"
+        assert res.json()["role"]["code"] == "MR"
 
-    def test_mr_cannot_register_anyone(
-        self, client: TestClient, mr_headers: dict[str, str]
-    ) -> None:
-        res = client.post(
-            "/api/v1/auth/register",
-            headers=mr_headers,
-            json={
-                "email": f"x_{uuid.uuid4().hex[:6]}@mediatehealthcare.com",
-                "password": PASSWORD,
-                "full_name": "Escalation",
-                "role_code": "ADMIN",
-            },
-        )
+    def test_mr_cannot_create_anyone(self, client: TestClient, mr_headers: dict[str, str]) -> None:
+        res = create_account(client, mr_headers, f"x_{uuid.uuid4().hex[:6]}@mediatehealthcare.com", "ADMIN")
         assert res.status_code == 403
 
     def test_manager_cannot_create_admin_or_any_user(
         self, client: TestClient, mgr_headers: dict[str, str]
     ) -> None:
         for role in ("ADMIN", "MR"):
-            res = client.post(
-                "/api/v1/auth/register",
-                headers=mgr_headers,
-                json={
-                    "email": f"m_{role}_{uuid.uuid4().hex[:6]}@mediatehealthcare.com",
-                    "password": PASSWORD,
-                    "full_name": "Manager Escalation",
-                    "role_code": role,
-                },
-            )
+            res = create_account(client, mgr_headers, f"m_{role}_{uuid.uuid4().hex[:6]}@mediatehealthcare.com", role)
             assert res.status_code == 403
 
     def test_admin_can_create_each_role_and_new_user_can_log_in_and_refresh(
@@ -187,9 +144,8 @@ class TestRegistration:
             me = client.get("/api/v1/auth/me", headers=headers)
             assert me.status_code == 200
             assert me.json()["role"] == role
-        login = client.post(
-            "/api/v1/auth/login", json={"email": email, "password": PASSWORD}
-        ).json()
+            assert me.json()["reg_code"]
+        login = sign_in(client, email).json()
         refreshed = client.post(
             "/api/v1/auth/refresh", json={"refresh_token": login["refresh_token"]}
         )
@@ -198,27 +154,16 @@ class TestRegistration:
     def test_unknown_role_is_rejected(
         self, client: TestClient, admin_headers: dict[str, str]
     ) -> None:
-        res = client.post(
-            "/api/v1/auth/register",
-            headers=admin_headers,
-            json={
-                "email": f"bad_{uuid.uuid4().hex[:6]}@mediatehealthcare.com",
-                "password": PASSWORD,
-                "full_name": "Bad Role",
-                "role_code": "SUPERUSER",
-            },
+        res = create_account(
+            client, admin_headers, f"bad_{uuid.uuid4().hex[:6]}@mediatehealthcare.com", "SUPERUSER", full_name="Bad Role"
         )
         assert res.status_code == 400
 
-    def test_duplicate_registration_returns_409(
+    def test_duplicate_email_returns_409(
         self, client: TestClient, admin_headers: dict[str, str]
     ) -> None:
         _, email, _ = _create_user(client, admin_headers, "MR")
-        res = client.post(
-            "/api/v1/auth/register",
-            headers=admin_headers,
-            json={"email": email.upper(), "password": PASSWORD, "full_name": "Dup User"},
-        )
+        res = create_account(client, admin_headers, email.upper(), "MR", full_name="Dup User")
         assert res.status_code == 409
 
     def test_existing_session_endpoints_still_work(
@@ -291,9 +236,10 @@ class TestApprovalAuthorization:
     def test_manager_cannot_decide_own_request(
         self, client: TestClient, mgr_headers: dict[str, str]
     ) -> None:
-        # Managers cannot submit tours/leaves at all, so there is no own request to approve
-        res = client.post("/api/v1/tours", headers=mgr_headers, json={})
-        assert res.status_code == 403
+        # A manager submits their own leave/tour like an MR, but can never decide it themselves
+        app_id = _submit_leave_approval(client, mgr_headers)
+        res = _decide(client, mgr_headers, app_id)
+        assert res.status_code in (403, 404)
 
     def test_admin_can_approve_and_reject(
         self,

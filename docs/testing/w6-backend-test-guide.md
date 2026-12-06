@@ -7,9 +7,9 @@ This guide provides step-by-step verification instructions for QA and project ow
 ## 1. Authentication
 1. Navigate to `http://localhost:8000/docs` (Swagger UI).
 2. Click **Authorize** and login using:
-   - **Admin**: `admin@mediatehealthcare.com` / `Admin@123`
-   - **Manager**: `manager@mediatehealthcare.com` / `Manager@123`
-   - **MR**: `mr@mediatehealthcare.com` / `Mr@123`
+   - **Admin**: `MED01` / `8238848764`
+   - **Manager**: `MED02` / `7100000001`
+   - **MR**: `MED06` / `7100000101`
 
 ---
 

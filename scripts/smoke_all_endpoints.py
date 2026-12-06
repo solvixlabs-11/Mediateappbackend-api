@@ -8,25 +8,26 @@ Fails with exit code 1 if any endpoint returns 500 or an unexpected status code.
 
 from __future__ import annotations
 
-import sys
-import os
 import re
+import sys
 from pathlib import Path
 from typing import Any
+
 from fastapi.testclient import TestClient
 
 # Add backend root to sys.path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from app.main import app
+from app.common.validators import mobile_match_key
 from app.db.session import SessionLocal
-from app.modules.users.models import User
-from app.modules.customers.models import Doctor, Chemist, Stockist
-from app.modules.territories.models import Territory
-from app.modules.leaves.models import LeaveRequest
-from app.modules.tours.models import TourProgram
-from app.modules.tasks.models import Task
+from app.main import app
+from app.modules.customers.models import Chemist, Doctor, Stockist
 from app.modules.dashboard.metrics import metric_registry
+from app.modules.leaves.models import LeaveRequest
+from app.modules.tasks.models import Task
+from app.modules.territories.models import Territory
+from app.modules.tours.models import TourProgram
+from app.modules.users.models import User
 
 
 def run_smoke_matrix() -> int:
@@ -35,14 +36,24 @@ def run_smoke_matrix() -> int:
 
     # 1. Acquire tokens for ADMIN, MANAGER, MR
     creds = {
-        "ADMIN": ("admin@mediatehealthcare.com", "Admin@123"),
-        "MANAGER": ("manager@mediatehealthcare.com", "Manager@123"),
-        "MR": ("mr@mediatehealthcare.com", "Mr@123"),
+        # approved dev mock accounts (MED01 / MED02 / MED06); the test database has its own fixtures instead
+        "ADMIN": ("admin@mediatehealthcare.com", ""),
+        "MANAGER": ("mock.manager01@mediatehealthcare.com", "manager@mediatehealthcare.com"),
+        "MR": ("mock.mr01@mediatehealthcare.com", "mr@mediatehealthcare.com"),
     }
     tokens: dict[str, str] = {}
     user_ids_by_role: dict[str, int] = {}
-    for role, (email, pwd) in creds.items():
-        resp = client.post("/api/v1/auth/login", json={"email": email, "password": pwd})
+    for role, (email, fallback) in creds.items():
+        if fallback and not db.query(User).filter(User.email == email).first():
+            email = fallback
+        # Every role signs in with Registration Code + registered mobile (MRs from a mobile device)
+        who = db.query(User).filter(User.email == email).first()
+        reg_code = who.employee_profile.reg_code if who and who.employee_profile else ""
+        mobile = mobile_match_key(who.phone if who else None) or ""
+        body: dict[str, Any] = {"reg_code": reg_code, "mobile": mobile}
+        if role == "MR":
+            body["device"] = {"device_id": "smoke-matrix-device-01", "platform": "android"}
+        resp = client.post("/api/v1/auth/login", json=body)
         if resp.status_code != 200:
             print(f"[FATAL] Failed to login as {role} ({email}): {resp.text}")
             return 1

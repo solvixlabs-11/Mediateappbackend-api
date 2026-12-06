@@ -171,8 +171,8 @@ def seed_rich_data():
         mr_role = db.query(Role).filter_by(code="MR").first()
         mgr_role = db.query(Role).filter_by(code="MANAGER").first()
 
-        mr_user = db.query(User).filter_by(email="mr@mediatehealthcare.com").first()
-        mgr_user = db.query(User).filter_by(email="manager@mediatehealthcare.com").first()
+        mr_user = db.query(User).filter_by(email="mock.mr01@mediatehealthcare.com").first()
+        mgr_user = db.query(User).filter_by(email="mock.manager01@mediatehealthcare.com").first()
         admin_user = db.query(User).filter_by(email="admin@mediatehealthcare.com").first()
 
         if not mr_user or not mgr_user:
@@ -431,8 +431,8 @@ def seed_rich_data():
             db.flush()
             planned_visits.append(pv)
 
-        # Step 8b: Seed Today's Planned Visits specifically for mr@mediatehealthcare.com
-        logger.info("Step 8b: Seeding Today's Planned Visits for mr@mediatehealthcare.com...")
+        # Step 8b: Seed Today's Planned Visits specifically for mock.mr01@mediatehealthcare.com
+        logger.info("Step 8b: Seeding Today's Planned Visits for mock.mr01@mediatehealthcare.com...")
         today_mr_targets = [
             (doctors[0], "HIGH", "Discuss CardioMet-50 clinical trial findings and patient tolerance", "COMPLETED"),
             (doctors[1], "HIGH", "Quarterly review and share journal reprints", "COMPLETED"),
@@ -465,7 +465,7 @@ def seed_rich_data():
         db.commit()
 
         # Step 8c: Ensure Today's Attendance Check-in for mr_user
-        logger.info("Step 8c: Ensuring Today's Attendance Check-in for mr@mediatehealthcare.com...")
+        logger.info("Step 8c: Ensuring Today's Attendance Check-in for mock.mr01@mediatehealthcare.com...")
         today_att = db.query(Attendance).filter_by(user_id=mr_user.id, date=today).first()
         if not today_att:
             db.add(
@@ -532,8 +532,8 @@ def seed_rich_data():
             )
         db.commit()
 
-        # Step 9b: Seed Today's Completed DCR Visits specifically for mr@mediatehealthcare.com
-        logger.info("Step 9b: Seeding Today's Completed DCR Visits for mr@mediatehealthcare.com...")
+        # Step 9b: Seed Today's Completed DCR Visits specifically for mock.mr01@mediatehealthcare.com
+        logger.info("Step 9b: Seeding Today's Completed DCR Visits for mock.mr01@mediatehealthcare.com...")
         today_dcr_calls = [
             (doctors[0], 25000.0, 10, 15, "Dr. Rajesh Sharma confirmed CardioMet-50 prescribing for 15+ OPD patients. Detailed safety profile."),
             (doctors[1], 18500.0, 11, 45, "Detailed scientific study reprints. Dr. Priya Nair asked for more study reprints."),

@@ -3,7 +3,7 @@
 from datetime import datetime
 from typing import TYPE_CHECKING
 
-from sqlalchemy import BigInteger, Boolean, DateTime, ForeignKey, String
+from sqlalchemy import BigInteger, Boolean, DateTime, ForeignKey, Index, String, text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base
@@ -17,6 +17,17 @@ class RefreshToken(Base, StandardAuditMixin):
     """Persisted refresh tokens with rotation and token family support."""
 
     __tablename__ = "refresh_tokens"
+    # Database-level single-device guarantee: a user can hold at most ONE unrevoked mobile (device-bound)
+    # refresh token at any moment, so two simultaneous logins can never both succeed.
+    __table_args__ = (
+        Index(
+            "uq_refresh_tokens_one_active_mobile",
+            "user_id",
+            unique=True,
+            sqlite_where=text("is_revoked = 0 AND device_id IS NOT NULL"),
+            mssql_where=text("is_revoked = 0 AND device_id IS NOT NULL"),
+        ),
+    )
 
     user_id: Mapped[int] = mapped_column(
         BigInteger,

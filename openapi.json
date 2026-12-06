@@ -120,8 +120,8 @@
         "tags": [
           "Authentication"
         ],
-        "summary": "User login with email and password",
-        "description": "Authenticates credentials, issues a short-lived JWT access token and rotating refresh token.",
+        "summary": "Sign in with Registration Code and registered mobile number (all roles)",
+        "description": "The only sign-in method for Admin, Manager and MR. Verifies the Registration Code (e.g. MED01) and registered mobile number, enforces one active mobile device per user, then issues a short-lived JWT access token and a rotating refresh token.",
         "operationId": "login_api_v1_auth_login_post",
         "requestBody": {
           "content": {
@@ -386,100 +386,6 @@
         ]
       }
     },
-    "/api/v1/auth/change-password": {
-      "post": {
-        "tags": [
-          "Authentication"
-        ],
-        "summary": "Change user password",
-        "description": "Validates current password, applies new password, and revokes all active sessions.",
-        "operationId": "change_password_api_v1_auth_change_password_post",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ChangePasswordRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/MessageResponse"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ]
-      }
-    },
-    "/api/v1/auth/register": {
-      "post": {
-        "tags": [
-          "Authentication"
-        ],
-        "summary": "Register a new user account (authorized administrators only)",
-        "description": "Creates a new account with the specified role. Requires an authenticated caller holding 'users:write'; creating ADMIN accounts additionally requires an ADMIN caller.",
-        "operationId": "register_api_v1_auth_register_post",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/RegisterRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "201": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/UserSummary"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ]
-      }
-    },
     "/api/v1/users/roles": {
       "get": {
         "tags": [
@@ -710,6 +616,64 @@
                   },
                   "type": "array",
                   "title": "Response List Managers Api V1 Users Managers Get"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/users/login-mappings/issues": {
+      "get": {
+        "tags": [
+          "Users"
+        ],
+        "summary": "Registration Code / mobile mapping problems (Admin)",
+        "description": "Missing, invalid or duplicate MR Registration Codes and mobile numbers that block MR sign-in.",
+        "operationId": "list_login_mapping_issues_api_v1_users_login_mappings_issues_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/LoginMappingIssue"
+                  },
+                  "type": "array",
+                  "title": "Response List Login Mapping Issues Api V1 Users Login Mappings Issues Get"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/users/next-reg-code": {
+      "get": {
+        "tags": [
+          "Users"
+        ],
+        "summary": "Next free MR Registration Code (Admin)",
+        "description": "The next code in the MED sequence (MED01, MED02, ...), used to prefill a new MR.",
+        "operationId": "get_next_reg_code_api_v1_users_next_reg_code_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NextRegCodeResponse"
                 }
               }
             }
@@ -12182,6 +12146,81 @@
         }
       }
     },
+    "/api/v1/security/active-sessions": {
+      "get": {
+        "tags": [
+          "Security"
+        ],
+        "summary": "Users with a live mobile device session",
+        "description": "One row per user who is currently signed in on a mobile device (the single-device rule).",
+        "operationId": "list_active_sessions_api_v1_security_active_sessions_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ActiveSessionPage"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/security/sessions/{session_id}/revoke": {
+      "post": {
+        "tags": [
+          "Security"
+        ],
+        "summary": "Revoke one session (lost phone / changed device)",
+        "description": "Ends the session immediately; the user can then sign in again from a new device.",
+        "operationId": "revoke_session_api_v1_security_sessions__session_id__revoke_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "session_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Session Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessageResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/security/users/{user_id}/revoke-sessions": {
       "post": {
         "tags": [
@@ -12305,6 +12344,169 @@
   },
   "components": {
     "schemas": {
+      "ActiveSessionOut": {
+        "properties": {
+          "session_id": {
+            "type": "string",
+            "title": "Session Id"
+          },
+          "user_id": {
+            "type": "integer",
+            "title": "User Id"
+          },
+          "user_name": {
+            "type": "string",
+            "title": "User Name"
+          },
+          "reg_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reg Code"
+          },
+          "role": {
+            "type": "string",
+            "title": "Role"
+          },
+          "device_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Device Id"
+          },
+          "platform": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Platform"
+          },
+          "model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model"
+          },
+          "os_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Os Version"
+          },
+          "app_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "App Version"
+          },
+          "ip_address": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ip Address"
+          },
+          "signed_in_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Signed In At"
+          },
+          "last_used_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Used At"
+          },
+          "expires_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expires At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "session_id",
+          "user_id",
+          "user_name",
+          "role"
+        ],
+        "title": "ActiveSessionOut",
+        "description": "A user's live mobile session. Never contains tokens or token hashes."
+      },
+      "ActiveSessionPage": {
+        "properties": {
+          "total": {
+            "type": "integer",
+            "title": "Total"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ActiveSessionOut"
+            },
+            "type": "array",
+            "title": "Items"
+          }
+        },
+        "type": "object",
+        "required": [
+          "total",
+          "items"
+        ],
+        "title": "ActiveSessionPage"
+      },
       "AdminLiveActivityResponse": {
         "properties": {
           "summary": {
@@ -13723,14 +13925,6 @@
               }
             ],
             "title": "Logo Url"
-          },
-          "demo_accounts": {
-            "items": {
-              "$ref": "#/components/schemas/DemoAccount"
-            },
-            "type": "array",
-            "title": "Demo Accounts",
-            "default": []
           }
         },
         "type": "object",
@@ -13825,29 +14019,6 @@
           "checked"
         ],
         "title": "ChainVerification"
-      },
-      "ChangePasswordRequest": {
-        "properties": {
-          "old_password": {
-            "type": "string",
-            "minLength": 1,
-            "title": "Old Password"
-          },
-          "new_password": {
-            "type": "string",
-            "maxLength": 256,
-            "minLength": 8,
-            "title": "New Password",
-            "description": "Minimum 8 characters"
-          }
-        },
-        "type": "object",
-        "required": [
-          "old_password",
-          "new_password"
-        ],
-        "title": "ChangePasswordRequest",
-        "description": "Request payload for updating password."
       },
       "ChemistCreate": {
         "properties": {
@@ -15736,41 +15907,6 @@
         "title": "DeleteVisitsPreviewResponse",
         "description": "Response containing matching count, preview token, and sample records."
       },
-      "DemoAccount": {
-        "properties": {
-          "role": {
-            "type": "string",
-            "title": "Role"
-          },
-          "email": {
-            "type": "string",
-            "title": "Email"
-          },
-          "label": {
-            "type": "string",
-            "title": "Label"
-          },
-          "description": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Description"
-          }
-        },
-        "type": "object",
-        "required": [
-          "role",
-          "email",
-          "label"
-        ],
-        "title": "DemoAccount",
-        "description": "Development-only demo account hint. Passwords are never returned by the API."
-      },
       "DeviationCreateRequest": {
         "properties": {
           "deviation_date": {
@@ -16293,7 +16429,8 @@
           },
           "max_active_devices": {
             "type": "integer",
-            "title": "Max Active Devices"
+            "title": "Max Active Devices",
+            "default": 1
           },
           "device_blocked": {
             "type": "boolean",
@@ -16320,8 +16457,7 @@
           "root_policy",
           "emulator_policy",
           "gps_enforcement_mode",
-          "gps_max_accuracy_m",
-          "max_active_devices"
+          "gps_max_accuracy_m"
         ],
         "title": "DevicePolicy",
         "description": "Policy the mobile app should apply before allowing sensitive actions."
@@ -19158,19 +19294,84 @@
         "title": "LiveTrackingItem",
         "description": "Last known real location of an MR (from today's attendance punch). Never synthesised."
       },
+      "LoginMappingIssue": {
+        "properties": {
+          "user_id": {
+            "type": "integer",
+            "title": "User Id"
+          },
+          "full_name": {
+            "type": "string",
+            "title": "Full Name"
+          },
+          "reg_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reg Code"
+          },
+          "role": {
+            "type": "string",
+            "title": "Role"
+          },
+          "is_active": {
+            "type": "boolean",
+            "title": "Is Active"
+          },
+          "login_enabled": {
+            "type": "boolean",
+            "title": "Login Enabled"
+          },
+          "issue": {
+            "type": "string",
+            "enum": [
+              "MISSING_REG_CODE",
+              "INVALID_REG_CODE",
+              "DUPLICATE_REG_CODE",
+              "MISSING_MOBILE",
+              "INVALID_MOBILE",
+              "DUPLICATE_MOBILE"
+            ],
+            "title": "Issue"
+          },
+          "detail": {
+            "type": "string",
+            "title": "Detail"
+          }
+        },
+        "type": "object",
+        "required": [
+          "user_id",
+          "full_name",
+          "role",
+          "is_active",
+          "login_enabled",
+          "issue",
+          "detail"
+        ],
+        "title": "LoginMappingIssue",
+        "description": "A Registration Code / mobile mapping that blocks or endangers sign-in."
+      },
       "LoginRequest": {
         "properties": {
-          "email": {
+          "reg_code": {
             "type": "string",
-            "format": "email",
-            "title": "Email"
+            "maxLength": 20,
+            "minLength": 3,
+            "title": "Reg Code",
+            "description": "Registration Code, e.g. MED01"
           },
-          "password": {
+          "mobile": {
             "type": "string",
-            "maxLength": 256,
-            "minLength": 6,
-            "title": "Password",
-            "description": "Plaintext login password"
+            "maxLength": 16,
+            "minLength": 10,
+            "title": "Mobile",
+            "description": "Registered 10-digit mobile number"
           },
           "device": {
             "anyOf": [
@@ -19185,11 +19386,11 @@
         },
         "type": "object",
         "required": [
-          "email",
-          "password"
+          "reg_code",
+          "mobile"
         ],
         "title": "LoginRequest",
-        "description": "User credentials for standard email/password authentication."
+        "description": "Sign-in for every role (Admin, Manager, MR): Registration Code + registered mobile number.\n\nFormat checks only; whether the pair belongs to an active MR is decided by the server."
       },
       "LogoutRequest": {
         "properties": {
@@ -22222,6 +22423,20 @@
         "title": "NearbyCustomerItem",
         "description": "Customer found nearby using Haversine calculation."
       },
+      "NextRegCodeResponse": {
+        "properties": {
+          "reg_code": {
+            "type": "string",
+            "title": "Reg Code"
+          }
+        },
+        "type": "object",
+        "required": [
+          "reg_code"
+        ],
+        "title": "NextRegCodeResponse",
+        "description": "Next free Registration Code in the MED sequence."
+      },
       "NotificationBroadcastRequest": {
         "properties": {
           "title": {
@@ -22844,51 +23059,6 @@
         ],
         "title": "RefreshTokenRequest",
         "description": "Refresh token payload used to rotate tokens."
-      },
-      "RegisterRequest": {
-        "properties": {
-          "email": {
-            "type": "string",
-            "format": "email",
-            "title": "Email"
-          },
-          "password": {
-            "type": "string",
-            "minLength": 8,
-            "title": "Password"
-          },
-          "full_name": {
-            "type": "string",
-            "maxLength": 100,
-            "minLength": 2,
-            "title": "Full Name"
-          },
-          "phone": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Phone"
-          },
-          "role_code": {
-            "type": "string",
-            "title": "Role Code",
-            "description": "Role to assign: MR, MANAGER, or ADMIN (ADMIN requires an admin caller)",
-            "default": "MR"
-          }
-        },
-        "type": "object",
-        "required": [
-          "email",
-          "password",
-          "full_name"
-        ],
-        "title": "RegisterRequest",
-        "description": "Self-registration request for new personnel."
       },
       "ReportCatalogV3Response": {
         "properties": {
@@ -26164,18 +26334,6 @@
             "description": "Role code: ADMIN, MANAGER, or MR",
             "default": "MR"
           },
-          "password": {
-            "type": "string",
-            "minLength": 6,
-            "title": "Password",
-            "description": "Initial password",
-            "default": "Secret@123"
-          },
-          "force_password_change": {
-            "type": "boolean",
-            "title": "Force Password Change",
-            "default": false
-          },
           "manager_id": {
             "anyOf": [
               {
@@ -26197,7 +26355,13 @@
                 "type": "null"
               }
             ],
-            "title": "Reg Code"
+            "title": "Reg Code",
+            "description": "Registration Code (MED01...), the sign-in ID. Next free code when omitted."
+          },
+          "login_enabled": {
+            "type": "boolean",
+            "title": "Login Enabled",
+            "default": true
           },
           "dob": {
             "anyOf": [
@@ -26865,6 +27029,17 @@
             ],
             "title": "Phone"
           },
+          "reg_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reg Code"
+          },
           "role": {
             "type": "string",
             "title": "Role"
@@ -26978,18 +27153,6 @@
             ],
             "title": "Manager Id"
           },
-          "password": {
-            "anyOf": [
-              {
-                "type": "string",
-                "minLength": 6
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Password"
-          },
           "profile_picture_file_id": {
             "anyOf": [
               {
@@ -27011,6 +27174,17 @@
               }
             ],
             "title": "Reg Code"
+          },
+          "login_enabled": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Login Enabled"
           },
           "dob": {
             "anyOf": [

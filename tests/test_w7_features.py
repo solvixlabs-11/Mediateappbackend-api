@@ -12,11 +12,12 @@ from sqlalchemy.orm import Session
 
 from app.modules.dcr.models import DcrVisit, FollowUp, PlannedVisit
 from app.modules.users.models import User
+from tests.auth_helpers import sign_in
 
 
 def get_token(client: TestClient, email: str = "admin@mediatehealthcare.com", password: str = "Admin@123") -> str:
     """Helper to authenticate and return access token."""
-    res = client.post("/api/v1/auth/login", json={"email": email, "password": password})
+    res = sign_in(client, email, password)
     assert res.status_code == 200, res.text
     return res.json()["access_token"]
 

@@ -2,6 +2,8 @@
 
 from fastapi.testclient import TestClient
 
+from tests.auth_helpers import sign_in
+
 
 def get_token(client: TestClient, role: str = "admin") -> str:
     """Helper to authenticate and get JWT access token."""
@@ -11,10 +13,7 @@ def get_token(client: TestClient, role: str = "admin") -> str:
         "manager": ("manager@mediatehealthcare.com", "Manager@123"),
     }
     email, password = creds.get(role, ("admin@mediatehealthcare.com", "Admin@123"))
-    response = client.post(
-        "/api/v1/auth/login",
-        json={"email": email, "password": password},
-    )
+    response = sign_in(client, email, password)
     assert response.status_code == 200, response.text
     return response.json()["access_token"]
 
@@ -26,7 +25,7 @@ def test_navigation_menu_unauthorized(client: TestClient) -> None:
 
 
 def test_navigation_menu_admin(client: TestClient) -> None:
-    """Admin user fetches all 56 dynamic inventory menu items across 6 groups."""
+    """Admin user fetches all 57 dynamic inventory menu items across 6 groups."""
     token = get_token(client, "admin")
     response = client.get(
         "/api/v1/navigation/menu",
@@ -35,8 +34,8 @@ def test_navigation_menu_admin(client: TestClient) -> None:
     assert response.status_code == 200, response.text
     data = response.json()
 
-    assert data["totalItems"] == 56
-    assert data["permittedItems"] == 56
+    assert data["totalItems"] == 57
+    assert data["permittedItems"] == 57
     assert len(data["groups"]) == 6
 
     group_keys = [g["key"] for g in data["groups"]]

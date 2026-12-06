@@ -86,8 +86,11 @@ ruff format .
 
 ## 🔑 Default Seed Accounts
 
-| Role | Email | Default Password |
+| Role | Registration Code | Mobile |
 | :--- | :--- | :--- |
-| **Admin** | `admin@mediatehealthcare.com` | `Admin@12345` |
-| **Manager** | `manager@mediatehealthcare.com` | `Manager@12345` |
-| **Medical Rep (MR)** | `mr@mediatehealthcare.com` | `Mr@12345` |
+| **Admin** | `MED01` | `8238848764` |
+| **Managers** (4) | `MED02` - `MED05` | `7100000001` - `7100000004` |
+| **MRs** (10) | `MED06` - `MED15` | `7100000101` - `7100000110` |
+
+Everyone signs in with Registration Code + mobile only (no password). `python seed/seed_all.py` /
+`app.modules.users.seed.seed_mock_accounts` maintain exactly these 15 accounts and can be re-run safely.

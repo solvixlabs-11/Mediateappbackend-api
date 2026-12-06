@@ -2,19 +2,24 @@
 
 from __future__ import annotations
 
+import itertools
+import random
 import uuid
 
 from fastapi.testclient import TestClient
 
 from tests.test_security_phase1 import _create_user
 
+_seq = itertools.count(1)
+
 
 def _form_payload(**over) -> dict:
+    n = next(_seq)
     return {
         "full_name": "Edited Name",
-        "phone": "9876543210",
+        "phone": f"98765{43300 + n}",  # unique: an MR's mobile is a sign-in credential
         "role_code": "MR",
-        "reg_code": "EMP-777",
+        "reg_code": f"MED{random.randint(20000, 89999)}",  # not the sequential range auto-assignment uses
         "dob": "1990-05-01",
         "doj": "2020-01-15",
         "delay_days": 2,
@@ -30,10 +35,12 @@ def _form_payload(**over) -> dict:
 
 def test_admin_edits_profile_and_it_persists(client: TestClient, admin_headers) -> None:
     uid, _, _ = _create_user(client, admin_headers, "MR")
-    res = client.put(f"/api/v1/users/{uid}", headers=admin_headers, json=_form_payload())
+    payload = _form_payload()
+    res = client.put(f"/api/v1/users/{uid}", headers=admin_headers, json=payload)
     assert res.status_code == 200, res.text
     got = client.get(f"/api/v1/users/{uid}", headers=admin_headers).json()
-    assert got["full_name"] == "Edited Name" and got["phone"] == "9876543210"
+    assert got["full_name"] == "Edited Name" and got["phone"] == payload["phone"]
+    assert got["reg_code"] == payload["reg_code"]
     assert got["profile"]["city"] == "Pune" and got["profile"]["salary"] == 25000
 
 

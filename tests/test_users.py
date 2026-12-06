@@ -2,13 +2,12 @@
 
 from fastapi.testclient import TestClient
 
+from tests.auth_helpers import sign_in
+
 
 def get_token(client: TestClient, email: str, password: str) -> str:
     """Helper to authenticate and return access token."""
-    response = client.post(
-        "/api/v1/auth/login",
-        json={"email": email, "password": password},
-    )
+    response = sign_in(client, email, password)
     assert response.status_code == 200
     data = response.json()
     token: str = data["access_token"]
@@ -111,10 +110,7 @@ def test_admin_create_user(client: TestClient) -> None:
 def test_deactivate_user_revokes_tokens_br14(client: TestClient) -> None:
     """BR-14: Deactivating a user immediately revokes their tokens."""
     # First login as MR to get active tokens
-    mr_login = client.post(
-        "/api/v1/auth/login",
-        json={"email": "mr@mediatehealthcare.com", "password": "Mr@123"},
-    )
+    mr_login = sign_in(client, "mr@mediatehealthcare.com", "Mr@123")
     assert mr_login.status_code == 200
     mr_data = mr_login.json()
     mr_refresh_token = mr_data["refresh_token"]
@@ -138,10 +134,7 @@ def test_deactivate_user_revokes_tokens_br14(client: TestClient) -> None:
     assert refresh_res.status_code == 401
 
     # Attempting to login while deactivated must fail
-    login_attempt = client.post(
-        "/api/v1/auth/login",
-        json={"email": "mr@mediatehealthcare.com", "password": "Mr@123"},
-    )
+    login_attempt = sign_in(client, "mr@mediatehealthcare.com", "Mr@123")
     assert login_attempt.status_code in (401, 403)
 
     # Reactivate MR for subsequent tests
@@ -171,10 +164,20 @@ def test_profile_endpoints(client: TestClient) -> None:
     # Update profile
     update_res = client.put(
         "/api/v1/users/me/profile",
-        json={"full_name": "Field MR Demo Updated", "phone": "+919111122222"},
+        json={"full_name": "Field MR Demo Updated"},
         headers={"Authorization": f"Bearer {mr_token}"},
     )
     assert update_res.status_code == 200
     updated = update_res.json()
     assert updated["full_name"] == "Field MR Demo Updated"
-    assert updated["phone"] == "+919111122222"
+
+    # An MR's registered mobile is their sign-in ID: only an Admin may change it
+    phone_res = client.put(
+        "/api/v1/users/me/profile",
+        json={"phone": "+919111122222"},
+        headers={"Authorization": f"Bearer {mr_token}"},
+    )
+    assert phone_res.status_code == 403
+    assert client.get(
+        "/api/v1/users/me/profile", headers={"Authorization": f"Bearer {mr_token}"}
+    ).json()["phone"] != "+919111122222"

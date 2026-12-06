@@ -21,7 +21,6 @@ atexit.register(shutil.rmtree, _APP_DB_DIR, ignore_errors=True)
 os.environ["RATE_LIMIT_ENABLED"] = "false"
 # ENVIRONMENT has no default (fail closed); the suite is a development environment with demo hints on.
 os.environ["ENVIRONMENT"] = "development"
-os.environ["ENABLE_DEMO_ACCOUNTS"] = "true"
 
 import pytest  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
@@ -35,6 +34,8 @@ from app.db.session import get_db  # noqa: E402
 from app.main import app  # noqa: E402
 from app.modules.masters.seed import seed_masters  # noqa: E402
 from app.modules.users.seed import seed_database  # noqa: E402
+from tests.auth_helpers import sign_in  # noqa: E402
+from tests.fixture_accounts import seed_test_accounts  # noqa: E402
 
 # In-memory SQLite engine for tests
 SQLALCHEMY_TEST_DATABASE_URL = "sqlite:///:memory:"
@@ -60,13 +61,13 @@ def setup_test_db() -> Generator[None, None, None]:
         Base.metadata.create_all(bind=bind)
         session = factory()
         try:
-            seed_database(session)
+            seed_database(session, with_accounts=False)
+            seed_test_accounts(session)
             seed_masters(session)
             if bind is app_engine:
-                # Extra reference data some SessionLocal-based tests expect (a second MR, release notes)
-                from seed import seed_app_releases, seed_users
+                # Extra reference data some SessionLocal-based tests expect (release notes)
+                from seed import seed_app_releases
 
-                seed_users.run(session, dev=True)
                 seed_app_releases.run(session, dev=True)
             session.commit()
         finally:
@@ -102,16 +103,13 @@ def client(db_session: Session) -> Generator[TestClient, None, None]:
 @pytest.fixture
 def admin_headers(client: TestClient) -> dict[str, str]:
     """Authorization header for the seeded test ADMIN account."""
-    res = client.post(
-        "/api/v1/auth/login",
-        json={"email": "admin@mediatehealthcare.com", "password": "Admin@123"},
-    )
+    res = sign_in(client, "admin@mediatehealthcare.com", "Admin@123")
     assert res.status_code == 200, res.text
     return {"Authorization": f"Bearer {res.json()['access_token']}"}
 
 
 def _login_headers(client: TestClient, email: str, password: str) -> dict[str, str]:
-    res = client.post("/api/v1/auth/login", json={"email": email, "password": password})
+    res = sign_in(client, email, password)
     assert res.status_code == 200, res.text
     return {"Authorization": f"Bearer {res.json()['access_token']}"}
 

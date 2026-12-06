@@ -4,6 +4,7 @@ from datetime import UTC, datetime
 
 from sqlalchemy.orm import Session
 
+from app.common.validators import mobile_match_key
 from app.modules.auth.models import RefreshToken
 from app.modules.common.models import AuditLog
 from app.modules.users.models import Role, User
@@ -25,6 +26,35 @@ class AuthRepository:
             )
             .first()
         )
+
+    def get_users_by_reg_code(self, reg_code: str) -> list[User]:
+        """Non-deleted users carrying this canonical Registration Code (``users.registration_code``).
+
+        Returns a list so a (legacy, pre-index) duplicate mapping can be detected and refused.
+        """
+        return (
+            self.db.query(User)
+            .filter(
+                User.registration_code == reg_code,
+                User.is_deleted == False,  # noqa: E712
+            )
+            .limit(2)
+            .all()
+        )
+
+    def other_users_with_mobile(self, user_id: int, mobile_key: str) -> int:
+        """Count other active, non-deleted users whose phone is the same 10-digit mobile."""
+        candidates = (
+            self.db.query(User.phone)
+            .filter(
+                User.id != user_id,
+                User.is_deleted == False,  # noqa: E712
+                User.is_active == True,  # noqa: E712
+                User.phone.like(f"%{mobile_key}"),
+            )
+            .all()
+        )
+        return sum(1 for (phone,) in candidates if mobile_match_key(phone) == mobile_key)
 
     def get_user_by_id(self, user_id: int) -> User | None:
         """Find active/non-deleted user by primary ID."""

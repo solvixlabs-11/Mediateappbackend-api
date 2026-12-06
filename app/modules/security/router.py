@@ -15,10 +15,11 @@ from app.db.session import get_db
 from app.modules.auth.models import RefreshToken
 from app.modules.auth.schemas import MessageResponse
 from app.modules.security import events as sec_events
-from app.modules.security.devices import device_limit_for
 from app.modules.security.events import RISK_ORDER, SecurityEventService
 from app.modules.security.models import DeviceRegistration, GpsEvidence, SecurityEvent
 from app.modules.security.schemas import (
+    ActiveSessionOut,
+    ActiveSessionPage,
     BlockDeviceRequest,
     ChainVerification,
     DeviceOut,
@@ -298,6 +299,99 @@ def unblock_device(
     return MessageResponse(message="Device unblocked")
 
 
+@router.get(
+    "/active-sessions",
+    response_model=ActiveSessionPage,
+    summary="Users with a live mobile device session",
+    description="One row per user who is currently signed in on a mobile device (the single-device rule).",
+)
+def list_active_sessions(
+    db: Session = Depends(get_db),
+    _: User = Depends(_read),
+) -> ActiveSessionPage:
+    now = datetime.now(UTC)
+    rows = (
+        db.query(RefreshToken, User)
+        .join(User, User.id == RefreshToken.user_id)
+        .filter(
+            RefreshToken.is_revoked == False,  # noqa: E712
+            RefreshToken.device_id.isnot(None),
+            RefreshToken.expires_at > now,
+            User.is_deleted == False,  # noqa: E712
+        )
+        .order_by(RefreshToken.last_used_at.desc())
+        .limit(1000)
+        .all()
+    )
+    codes = dict(
+        db.query(User.id, User.registration_code)
+        .filter(User.id.in_({u.id for _, u in rows} or {-1}))
+        .all()
+    )
+    devices = {
+        (d.user_id, d.device_id): d
+        for d in db.query(DeviceRegistration)
+        .filter(DeviceRegistration.user_id.in_({u.id for _, u in rows} or {-1}))
+        .all()
+    }
+    items = []
+    for token, user in rows:
+        dev = devices.get((user.id, token.device_id))
+        items.append(
+            ActiveSessionOut(
+                session_id=token.family_id,
+                user_id=user.id,
+                user_name=user.full_name,
+                reg_code=codes.get(user.id),
+                role=user.role.code if user.role else "",
+                device_id=token.device_id,
+                platform=dev.platform if dev else None,
+                model=dev.model if dev else None,
+                os_version=dev.os_version if dev else None,
+                app_version=dev.app_version if dev else None,
+                ip_address=token.ip_address,
+                signed_in_at=token.created_at,
+                last_used_at=token.last_used_at,
+                expires_at=token.expires_at,
+            )
+        )
+    return ActiveSessionPage(total=len(items), items=items)
+
+
+@router.post(
+    "/sessions/{session_id}/revoke",
+    response_model=MessageResponse,
+    summary="Revoke one session (lost phone / changed device)",
+    description="Ends the session immediately; the user can then sign in again from a new device.",
+)
+def revoke_session(
+    session_id: str,
+    db: Session = Depends(get_db),
+    admin: User = Depends(_manage),
+) -> MessageResponse:
+    tokens = db.query(RefreshToken).filter(RefreshToken.family_id == session_id).all()
+    if not tokens:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Session not found")
+    revoked = (
+        db.query(RefreshToken)
+        .filter(RefreshToken.family_id == session_id, RefreshToken.is_revoked == False)  # noqa: E712
+        .update({"is_revoked": True})
+    )
+    SecurityEventService.record(
+        db,
+        sec_events.SESSION_REVOKED,
+        risk="MEDIUM",
+        user_id=tokens[0].user_id,
+        device_id=tokens[0].device_id,
+        ip_address=getattr(admin, "request_ip", None),
+        request_id=getattr(admin, "request_id", None),
+        description=f"Session revoked by admin {admin.id}",
+        metadata={"admin_id": admin.id, "tokens_revoked": revoked},
+    )
+    db.commit()
+    return MessageResponse(message="Session revoked; the user can sign in again")
+
+
 @router.post(
     "/users/{user_id}/revoke-sessions",
     response_model=MessageResponse,
@@ -425,7 +519,7 @@ def _policy_for(device: DeviceRegistration | None, user: User) -> DevicePolicy:
         emulator_policy=s.EMULATOR_POLICY,
         gps_enforcement_mode=s.GPS_ENFORCEMENT_MODE,
         gps_max_accuracy_m=s.GPS_MAX_ACCURACY_M,
-        max_active_devices=device_limit_for(user.role.code if user.role else None),
+        max_active_devices=1,
         device_blocked=bool(device and device.status == "BLOCKED"),
         submissions_allowed=not reasons,
         blocking_reasons=reasons,

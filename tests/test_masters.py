@@ -2,6 +2,8 @@
 
 from fastapi.testclient import TestClient
 
+from tests.auth_helpers import sign_in
+
 
 def get_token(client: TestClient, role: str = "admin") -> str:
     """Helper to authenticate and get JWT access token."""
@@ -11,10 +13,7 @@ def get_token(client: TestClient, role: str = "admin") -> str:
         "manager": ("manager@mediatehealthcare.com", "Manager@123"),
     }
     email, password = creds.get(role, ("admin@mediatehealthcare.com", "Admin@123"))
-    response = client.post(
-        "/api/v1/auth/login",
-        json={"email": email, "password": password},
-    )
+    response = sign_in(client, email, password)
     assert response.status_code == 200, response.text
     return response.json()["access_token"]
 

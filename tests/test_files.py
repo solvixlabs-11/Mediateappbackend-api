@@ -4,13 +4,12 @@ import io
 
 from fastapi.testclient import TestClient
 
+from tests.auth_helpers import sign_in
+
 
 def get_token(client: TestClient, email: str, password: str) -> str:
     """Helper to authenticate and return access token."""
-    response = client.post(
-        "/api/v1/auth/login",
-        json={"email": email, "password": password},
-    )
+    response = sign_in(client, email, password)
     assert response.status_code == 200
     token: str = response.json()["access_token"]
     return token

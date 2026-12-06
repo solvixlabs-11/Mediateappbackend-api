@@ -11,8 +11,10 @@ from app.modules.users.schemas import (
     AssignManagerRequest,
     ForceLogoutResponse,
     LiveTrackingItem,
+    LoginMappingIssue,
     ManagerMRAssignmentResponse,
     ManagerSummary,
+    NextRegCodeResponse,
     ProfileUpdateRequest,
     RoleCreate,
     RoleResponse,
@@ -115,6 +117,32 @@ def list_managers(
     """List eligible managers and administrators for MR assignment."""
     service = UserService(db)
     return service.get_managers_list()
+
+
+@router.get(
+    "/login-mappings/issues",
+    response_model=list[LoginMappingIssue],
+    summary="Registration Code / mobile mapping problems (Admin)",
+    description="Missing, invalid or duplicate MR Registration Codes and mobile numbers that block MR sign-in.",
+)
+def list_login_mapping_issues(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_permission("users:write")),
+) -> list[LoginMappingIssue]:
+    return UserService(db).list_login_mapping_issues()
+
+
+@router.get(
+    "/next-reg-code",
+    response_model=NextRegCodeResponse,
+    summary="Next free MR Registration Code (Admin)",
+    description="The next code in the MED sequence (MED01, MED02, ...), used to prefill a new MR.",
+)
+def get_next_reg_code(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_permission("users:write")),
+) -> NextRegCodeResponse:
+    return UserService(db).next_reg_code()
 
 
 @router.get(
