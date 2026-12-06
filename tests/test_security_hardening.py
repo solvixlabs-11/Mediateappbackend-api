@@ -17,6 +17,7 @@ from app.core.config import get_settings
 from app.core.security import create_access_token
 from app.modules.security.events import SecurityEventService
 from app.modules.security.models import GpsEvidence, SecurityEvent
+from tests.auth_helpers import create_account, sign_in
 
 settings = get_settings()
 _counter = itertools.count(1)
@@ -29,20 +30,14 @@ def _device(n: str = "a") -> dict[str, str]:
 
 def _new_mr(client: TestClient, admin_headers: dict[str, str], role: str = "MR") -> str:
     email = f"sec.user{next(_counter)}.{uuid.uuid4().hex[:6]}@mediatehealthcare.com"
-    res = client.post(
-        "/api/v1/auth/register",
-        json={"email": email, "password": PASSWORD, "full_name": "Security Tester", "role_code": role},
-        headers=admin_headers,
-    )
+    res = create_account(client, admin_headers, email, role, full_name="Security Tester")
     assert res.status_code == 201, res.text
     return email
 
 
 def _login(client: TestClient, email: str, device: dict[str, str] | None = None):
-    body: dict = {"email": email, "password": PASSWORD}
-    if device:
-        body["device"] = device
-    return client.post("/api/v1/auth/login", json=body)
+    """Plain sign-in (strict: earlier sessions of the account are NOT cleared first)."""
+    return sign_in(client, email, device=device, fresh=False)
 
 
 def _bearer(res) -> dict[str, str]:
@@ -146,9 +141,10 @@ def test_legacy_tokens_are_rejected_when_switched_off(client: TestClient, mode) 
 
 
 def test_user_can_list_and_revoke_own_sessions(client: TestClient, admin_headers: dict[str, str]) -> None:
-    email = _new_mr(client, admin_headers, role="MANAGER")  # managers may hold several devices
-    first = _login(client, email, _device("phone"))
-    second = _login(client, email, _device("tablet"))
+    # Browser sessions carry no device and are not device-limited, so one manager can hold two of them
+    email = _new_mr(client, admin_headers, role="MANAGER")
+    first = _login(client, email)
+    second = _login(client, email)
     sessions = client.get("/api/v1/auth/sessions", headers=_bearer(second)).json()
     assert len(sessions) == 2 and sum(s["current"] for s in sessions) == 1
     other = next(s for s in sessions if not s["current"])
@@ -157,18 +153,6 @@ def test_user_can_list_and_revoke_own_sessions(client: TestClient, admin_headers
     assert client.get("/api/v1/auth/me", headers=_bearer(second)).status_code == 200
     # Unknown / foreign session ids are indistinguishable
     assert client.delete(f"/api/v1/auth/sessions/{uuid.uuid4()}", headers=_bearer(second)).status_code == 404
-
-
-def test_mr_is_limited_to_one_device_and_the_older_one_is_signed_out(
-    client: TestClient, admin_headers: dict[str, str], db_session: Session
-) -> None:
-    email = _new_mr(client, admin_headers)
-    phone = _login(client, email, _device("old"))
-    new_phone = _login(client, email, _device("new"))
-    assert new_phone.status_code == 200
-    assert client.get("/api/v1/auth/me", headers=_bearer(phone)).status_code == 401
-    assert client.get("/api/v1/auth/me", headers=_bearer(new_phone)).status_code == 200
-    assert db_session.query(SecurityEvent).filter(SecurityEvent.event_type == "DEVICE_CHANGED").count() >= 1
 
 
 def test_blocked_device_cannot_sign_in_and_admin_block_revokes_session(
@@ -190,41 +174,22 @@ def test_blocked_device_cannot_sign_in_and_admin_block_revokes_session(
     assert _login(client, email, dev).status_code == 200
 
 
-def test_unknown_account_and_wrong_password_are_indistinguishable(client: TestClient, admin_headers: dict[str, str]) -> None:
-    email = _new_mr(client, admin_headers)
-    wrong_pw = client.post("/api/v1/auth/login", json={"email": email, "password": "WrongPass99"})
-    unknown = client.post(
-        "/api/v1/auth/login", json={"email": "nobody.here@mediatehealthcare.com", "password": "WrongPass99"}
-    )
-    assert wrong_pw.status_code == unknown.status_code == 401
-    assert wrong_pw.json()["detail"] == unknown.json()["detail"]
+def test_unknown_code_and_wrong_mobile_are_indistinguishable(client: TestClient, admin_headers: dict[str, str]) -> None:
+    email = _new_mr(client, admin_headers, role="MANAGER")
+    code = sign_in(client, email).json()["user"]["reg_code"]
+    wrong_mobile = client.post("/api/v1/auth/login", json={"reg_code": code, "mobile": "7111111111"})
+    unknown = client.post("/api/v1/auth/login", json={"reg_code": "MED98765", "mobile": "7111111111"})
+    assert wrong_mobile.status_code == unknown.status_code == 401
+    assert wrong_mobile.json()["detail"] == unknown.json()["detail"]
 
 
-def test_password_policy_rejects_weak_passwords(client: TestClient, admin_headers: dict[str, str]) -> None:
-    weak = client.post(
-        "/api/v1/auth/register",
-        json={"email": "weak.pw@mediatehealthcare.com", "password": "abcdefgh", "full_name": "Weak Password"},
-        headers=admin_headers,
-    )
-    assert weak.status_code == 400
-    email = _new_mr(client, admin_headers)
-    headers = _bearer(_login(client, email))
-    change = client.post(
-        "/api/v1/auth/change-password", json={"old_password": PASSWORD, "new_password": "12345678"}, headers=headers
-    )
-    assert change.status_code == 400
-
-
-def test_password_change_revokes_existing_sessions(client: TestClient, admin_headers: dict[str, str]) -> None:
-    email = _new_mr(client, admin_headers)
-    headers = _bearer(_login(client, email, _device()))
-    res = client.post(
-        "/api/v1/auth/change-password",
-        json={"old_password": PASSWORD, "new_password": "An0therStrong77"},
-        headers=headers,
-    )
-    assert res.status_code == 200, res.text
-    assert client.get("/api/v1/auth/me", headers=headers).status_code == 401
+def test_no_password_credentials_are_exposed_or_accepted(client: TestClient, admin_headers: dict[str, str]) -> None:
+    created = create_account(client, admin_headers, "nopw@mediatehealthcare.com", "MANAGER", password="Str0ngPass99")
+    assert created.status_code == 201  # unknown input is ignored, never stored as a credential
+    assert "password" not in created.text.lower().replace("force_password_change", "")
+    # the account has no usable password: email+password sign-in is gone for everyone
+    res = client.post("/api/v1/auth/login", json={"email": "nopw@mediatehealthcare.com", "password": "Str0ngPass99"})
+    assert res.status_code == 422
 
 
 # ------------------------------------------------------------------------------------------- GPS
@@ -442,11 +407,11 @@ def limiter_on(mode) -> Iterator[None]:
 def test_login_is_rate_limited_per_client(client: TestClient, mode, limiter_on) -> None:
     mode("RATE_LIMIT_LOGIN_PER_MINUTE", 3)
     statuses = [
-        client.post("/api/v1/auth/login", json={"email": "ghost@mediatehealthcare.com", "password": "Whatever99"}).status_code
+        sign_in(client, "ghost@mediatehealthcare.com", "Whatever99").status_code
         for _ in range(5)
     ]
     assert statuses[:3] == [401, 401, 401] and statuses[3:] == [429, 429]
-    blocked = client.post("/api/v1/auth/login", json={"email": "ghost@mediatehealthcare.com", "password": "Whatever99"})
+    blocked = sign_in(client, "ghost@mediatehealthcare.com", "Whatever99")
     assert blocked.headers.get("Retry-After")
 
 
@@ -469,7 +434,7 @@ def test_security_headers_present(client: TestClient) -> None:
     assert res.headers["x-frame-options"] == "DENY"
     assert res.headers["referrer-policy"] == "no-referrer"
     assert "frame-ancestors 'none'" in res.headers["content-security-policy"]
-    auth = client.post("/api/v1/auth/login", json={"email": "a@b.co", "password": "Whatever99"})
+    auth = sign_in(client, "a@b.co", "Whatever99")
     assert auth.headers["cache-control"] == "no-store"
 
 
@@ -515,8 +480,8 @@ _PROD_OK = {
 
 @pytest.fixture
 def clean_settings_env(monkeypatch: pytest.MonkeyPatch) -> None:
-    """The suite exports ENVIRONMENT/RATE_LIMIT_ENABLED/ENABLE_DEMO_ACCOUNTS; unit-test Settings from scratch."""
-    for name in ("ENVIRONMENT", "RATE_LIMIT_ENABLED", "ENABLE_DEMO_ACCOUNTS", "DEBUG", "JWT_ACCEPT_LEGACY_TOKENS"):
+    """The suite exports ENVIRONMENT/RATE_LIMIT_ENABLED; unit-test Settings from scratch."""
+    for name in ("ENVIRONMENT", "RATE_LIMIT_ENABLED", "DEBUG", "JWT_ACCEPT_LEGACY_TOKENS"):
         monkeypatch.delenv(name, raising=False)
 
 
@@ -546,7 +511,7 @@ def test_production_config_guard_rejects_dev_defaults(clean_settings_env: None) 
             _settings(**bad)
     ok = _settings()
     assert ok.docs_enabled is False and ok.hsts_enabled is True
-    assert ok.JWT_ACCEPT_LEGACY_TOKENS is False and ok.demo_accounts_enabled is False
+    assert ok.JWT_ACCEPT_LEGACY_TOKENS is False
 
 
 def test_staging_guard_applies_core_rules_but_not_host_requirement(clean_settings_env: None) -> None:
@@ -571,29 +536,15 @@ def test_development_defaults_are_explicitly_scoped_to_development(clean_setting
 
     dev = Settings(_env_file=None, ENVIRONMENT="development")
     assert dev.DEBUG is True and dev.JWT_ACCEPT_LEGACY_TOKENS is True
-    assert dev.demo_accounts_enabled is False  # needs ENABLE_DEMO_ACCOUNTS too
-    assert Settings(_env_file=None, ENVIRONMENT="development", ENABLE_DEMO_ACCOUNTS=True).demo_accounts_enabled
     assert Settings(_env_file=None, ENVIRONMENT="development", DEBUG=False).DEBUG is False
-    # the demo flag can never switch demo hints on outside development
-    assert _settings(ENABLE_DEMO_ACCOUNTS=True).demo_accounts_enabled is False
 
 
-def test_auth_config_never_returns_passwords_and_hides_demo_accounts_when_disabled(
-    client: TestClient, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    from app.modules.auth import service as auth_service
-
-    data = client.get("/api/v1/auth/config").json()
-    assert data["demo_accounts"], "test env enables demo hints"
-    assert all("password" not in acc for acc in data["demo_accounts"])
-    assert "Admin@123" not in client.get("/api/v1/auth/config").text
-
-    monkeypatch.setattr(auth_service.settings, "ENABLE_DEMO_ACCOUNTS", False)
-    assert client.get("/api/v1/auth/config").json()["demo_accounts"] == []
-
-    monkeypatch.setattr(auth_service.settings, "ENABLE_DEMO_ACCOUNTS", True)
-    monkeypatch.setattr(auth_service.settings, "ENVIRONMENT", "production")
-    assert client.get("/api/v1/auth/config").json()["demo_accounts"] == []
+def test_auth_config_never_returns_credentials_or_demo_accounts(client: TestClient) -> None:
+    res = client.get("/api/v1/auth/config")
+    assert res.status_code == 200
+    assert "demo_accounts" not in res.json()
+    for secret in ("Admin@123", "Manager@123", "Mr@123", "password"):
+        assert secret not in res.text
 
 
 def test_create_access_token_honours_custom_expiry() -> None:

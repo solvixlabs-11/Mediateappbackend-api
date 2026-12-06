@@ -16,22 +16,17 @@ from app.common.validators import (
     validate_pan,
     validate_pincode,
 )
+from tests.auth_helpers import sign_in
 
 
 def _get_admin_token(client: TestClient) -> str:
-    res = client.post(
-        "/api/v1/auth/login",
-        json={"email": "admin@mediatehealthcare.com", "password": "Admin@123"},
-    )
+    res = sign_in(client, "admin@mediatehealthcare.com", "Admin@123")
     assert res.status_code == 200, res.text
     return res.json()["access_token"]
 
 
 def _get_mr_token(client: TestClient) -> str:
-    res = client.post(
-        "/api/v1/auth/login",
-        json={"email": "mr@mediatehealthcare.com", "password": "Mr@123"},
-    )
+    res = sign_in(client, "mr@mediatehealthcare.com", "Mr@123")
     assert res.status_code == 200, res.text
     return res.json()["access_token"]
 
@@ -90,25 +85,6 @@ class TestCommonValidators:
 
 
 class TestEndpointMobileAndFormValidation:
-    @pytest.mark.parametrize(
-        "bad_mobile",
-        ["987654321", "98765432101", "1234567890", "98765abc10"],
-    )
-    def test_register_rejects_invalid_mobile(
-        self, client: TestClient, admin_headers: dict[str, str], bad_mobile: str
-    ) -> None:
-        res = client.post(
-            "/api/v1/auth/register",
-            json={
-                "email": f"bad_{bad_mobile}@mediatehealthcare.com",
-                "password": "Password@123",
-                "full_name": "Validation Tester",
-                "phone": bad_mobile,
-            },
-            headers=admin_headers,
-        )
-        assert res.status_code == 422
-
     @pytest.mark.parametrize(
         "bad_mobile",
         ["987654321", "98765432101", "1234567890", "98765abc10"],

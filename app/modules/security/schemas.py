@@ -128,10 +128,34 @@ class DevicePolicy(BaseModel):
     emulator_policy: str
     gps_enforcement_mode: str
     gps_max_accuracy_m: float
-    max_active_devices: int
+    max_active_devices: int = 1
     device_blocked: bool = False
     submissions_allowed: bool = True
     blocking_reasons: list[str] = []
+
+
+class ActiveSessionOut(BaseModel):
+    """A user's live mobile session. Never contains tokens or token hashes."""
+
+    session_id: str
+    user_id: int
+    user_name: str
+    reg_code: str | None = None
+    role: str
+    device_id: str | None = None
+    platform: str | None = None
+    model: str | None = None
+    os_version: str | None = None
+    app_version: str | None = None
+    ip_address: str | None = None
+    signed_in_at: dt.datetime | None = None
+    last_used_at: dt.datetime | None = None
+    expires_at: dt.datetime | None = None
+
+
+class ActiveSessionPage(BaseModel):
+    total: int
+    items: list[ActiveSessionOut]
 
 
 class SecuritySummary(BaseModel):

@@ -51,6 +51,36 @@ def normalize_mobile_number(
     return cleaned
 
 
+REG_CODE_PREFIX = "MED"
+_REG_CODE_INPUT_REGEX = re.compile(r"^MED\s*-?\s*0*(\d{1,6})$")
+
+
+def normalize_reg_code(value: str | None) -> str | None:
+    """Canonical MR Registration Code: upper-case ``MED`` + number padded to at least two digits.
+
+    ``med1``, ``MED01``, ``Med-001`` all become ``MED01``; ``med118`` becomes ``MED118``. Returns None for
+    blank input and raises ValueError for anything that is not a MED code.
+    """
+    cleaned = clean_optional_str(value)
+    if cleaned is None:
+        return None
+    match = _REG_CODE_INPUT_REGEX.match(cleaned.upper())
+    if not match or int(match.group(1)) == 0:
+        raise ValueError("Registration code must look like MED01 (MED followed by a number).")
+    return f"{REG_CODE_PREFIX}{int(match.group(1)):02d}"
+
+
+def reg_code_number(code: str) -> int:
+    """Numeric part of a canonical registration code (MED118 -> 118)."""
+    return int(code[len(REG_CODE_PREFIX):])
+
+
+def mobile_match_key(value: str | None) -> str | None:
+    """The bare 10-digit Indian mobile used to compare numbers stored as 98..., +9198... or 098...; else None."""
+    cleaned = normalize_mobile_number(value, strip_country_code=True)
+    return cleaned if cleaned and INDIAN_MOBILE_REGEX.match(cleaned) else None
+
+
 def validate_indian_mobile(
     value: str | None,
     *,

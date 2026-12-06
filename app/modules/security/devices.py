@@ -7,18 +7,16 @@ from datetime import UTC, datetime
 from fastapi import HTTPException, status
 from sqlalchemy.orm import Session
 
-from app.core.config import get_settings
 from app.modules.auth.models import RefreshToken
 from app.modules.security import events as sec_events
 from app.modules.security.events import SecurityEventService
 from app.modules.security.models import DeviceRegistration
 from app.modules.users.models import User
 
-
-def device_limit_for(role_code: str | None) -> int:
-    """Max simultaneously signed-in devices for a role (MR is tied to a single device by default)."""
-    s = get_settings()
-    return s.MAX_ACTIVE_DEVICES_MR if role_code == "MR" else s.MAX_ACTIVE_DEVICES_OTHER
+ACTIVE_DEVICE_MESSAGE = (
+    "Your account is already logged in on another device. Please log out from your previous device "
+    "before signing in here. If you cannot access your previous device, contact your administrator."
+)
 
 
 class DeviceService:
@@ -95,61 +93,58 @@ class DeviceService:
             )
         return device
 
-    def enforce_device_limit(
+    def sweep_expired(self, user_id: int, now: datetime) -> None:
+        """Revoke this user's expired-but-unrevoked mobile tokens so they can never hold the device slot."""
+        self.db.query(RefreshToken).filter(
+            RefreshToken.user_id == user_id,
+            RefreshToken.is_revoked == False,  # noqa: E712
+            RefreshToken.device_id.isnot(None),
+            RefreshToken.expires_at <= now,
+        ).update({"is_revoked": True}, synchronize_session=False)
+        self.db.flush()
+
+    def other_active_session(self, user_id: int, now: datetime) -> RefreshToken | None:
+        """The user's live mobile session, if any (valid, unrevoked, unexpired)."""
+        return (
+            self.db.query(RefreshToken)
+            .filter(
+                RefreshToken.user_id == user_id,
+                RefreshToken.is_revoked == False,  # noqa: E712
+                RefreshToken.device_id.isnot(None),
+                RefreshToken.expires_at > now,
+            )
+            .first()
+        )
+
+    def reject_if_logged_in_elsewhere(
         self,
         user: User,
-        current_device_id: str,
+        info,
         *,
         ip_address: str | None,
         request_id: str | None = None,
-    ) -> int:
-        """If the user has more signed-in devices than allowed, sign out the least recently used others.
+    ) -> None:
+        """Single active device: refuse a new mobile login while another session is live.
 
-        Returns the number of sessions revoked. Replacement (rather than refusal) means a lost phone never
-        locks a rep out, while the change is still recorded as a HIGH-risk DEVICE_CHANGED event.
+        No exception is made for "the same device": an app reinstall or cleared app data produces a new
+        client-side id, and the server cannot tell a re-install from a second phone, so any live session
+        blocks the login until the user logs out or an Admin revokes it.
         """
-        limit = device_limit_for(user.role.code if user.role else None)
         now = datetime.now(UTC)
-        active = (
-            self.db.query(RefreshToken)
-            .filter(
-                RefreshToken.user_id == user.id,
-                RefreshToken.is_revoked == False,  # noqa: E712
-                RefreshToken.expires_at > now,
-                RefreshToken.device_id.isnot(None),
-                RefreshToken.device_id != current_device_id,
-            )
-            .all()
+        self.sweep_expired(user.id, now)
+        live = self.other_active_session(user.id, now)
+        if live is None:
+            return
+        SecurityEventService.record(
+            self.db,
+            sec_events.LOGIN_BLOCKED_ACTIVE_DEVICE,
+            risk="HIGH",
+            user_id=user.id,
+            device_id=info.device_id,
+            ip_address=ip_address,
+            request_id=request_id,
+            description="Login refused: the account already has an active session on another device",
+            metadata={"active_session_device": live.device_id},
         )
-        by_device: dict[str, list[RefreshToken]] = {}
-        for tok in active:
-            by_device.setdefault(tok.device_id, []).append(tok)  # type: ignore[arg-type]
-        allowed_others = max(limit - 1, 0)
-        if len(by_device) <= allowed_others:
-            return 0
-
-        def last_used(tokens: list[RefreshToken]) -> datetime:
-            stamps = [(t.last_used_at or t.created_at) for t in tokens]
-            stamps = [s if s.tzinfo else s.replace(tzinfo=UTC) for s in stamps if s]
-            return max(stamps) if stamps else datetime.min.replace(tzinfo=UTC)
-
-        ordered = sorted(by_device.items(), key=lambda kv: last_used(kv[1]))  # oldest first
-        to_drop = ordered[: len(by_device) - allowed_others]
-        revoked = 0
-        for dev_id, tokens in to_drop:
-            for tok in tokens:
-                tok.is_revoked = True
-                revoked += 1
-            SecurityEventService.record(
-                self.db,
-                sec_events.DEVICE_CHANGED,
-                risk="HIGH",
-                user_id=user.id,
-                device_id=dev_id,
-                ip_address=ip_address,
-                request_id=request_id,
-                description="Signed out an older device because the per-role device limit was reached",
-                metadata={"limit": limit, "new_device": current_device_id},
-            )
-        self.db.flush()
-        return revoked
+        self.db.commit()
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=ACTIVE_DEVICE_MESSAGE)

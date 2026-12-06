@@ -20,7 +20,8 @@ from app.db.mixins import utc_now
 from app.modules.approvals.models import ApprovalRequest
 from app.modules.territories.models import Territory, UserTerritoryAssignment
 from app.modules.tours.models import TourPlanLock, TourProgram
-from app.modules.users.models import Role, User
+from app.modules.users.models import EmployeeProfile, Role, User
+from tests.auth_helpers import sign_in
 
 MONTH, YEAR = 3, 2031
 OTHER_PWD = "Other@12345"
@@ -72,10 +73,13 @@ def ctx(db_session: Session) -> Generator[Ctx, None, None]:
         email="other.manager.lock@mediatehealthcare.com",
         hashed_password=hash_password(OTHER_PWD),
         full_name="Other Manager",
+        phone="9500000771",
         role_id=mgr_role.id,
     )
     db_session.add_all([own, other, other_mgr])
     db_session.flush()
+    other_mgr.registration_code = "MED6101"
+    db_session.add(EmployeeProfile(user_id=other_mgr.id))
     assignment = UserTerritoryAssignment(user_id=mr.id, territory_id=own.id)
     db_session.add(assignment)
     db_session.commit()
@@ -96,6 +100,7 @@ def ctx(db_session: Session) -> Generator[Ctx, None, None]:
         db_session.query(UserTerritoryAssignment).filter(
             UserTerritoryAssignment.territory_id.in_([own.id, other.id])
         ).delete(synchronize_session=False)
+        db_session.query(EmployeeProfile).filter(EmployeeProfile.user_id == other_mgr.id).delete()
         db_session.query(User).filter(User.id == other_mgr.id).delete()
         db_session.query(Territory).filter(Territory.id.in_([own.id, other.id])).delete(
             synchronize_session=False
@@ -186,10 +191,7 @@ def test_tour_ownership_scoping(
     assert client.get(f"/api/v1/tours/{tour_id}", headers=mgr_headers).status_code == 200
 
     # A manager with no assignment to this MR must not (404, not 403 — no existence leak).
-    login = client.post(
-        "/api/v1/auth/login",
-        json={"email": ctx.other_mgr.email, "password": OTHER_PWD},
-    )
+    login = sign_in(client, ctx.other_mgr.email, OTHER_PWD)
     assert login.status_code == 200, login.text
     other_headers = {"Authorization": f"Bearer {login.json()['access_token']}"}
     assert client.get(f"/api/v1/tours/{tour_id}", headers=other_headers).status_code == 404

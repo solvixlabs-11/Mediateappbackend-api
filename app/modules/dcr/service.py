@@ -445,7 +445,7 @@ class DcrService:
         legitimate MR submission is always for the current moment.
         """
         role = current_user.role.code if current_user.role else ""
-        if role != "MR":
+        if role not in ("MR", "MANAGER"):
             return
         # "Today" is the calendar date of the server clock in IST; the UTC / server-local date is accepted as well so
         # a call made around midnight (or in a differently configured environment) is not refused for a time-zone reason.

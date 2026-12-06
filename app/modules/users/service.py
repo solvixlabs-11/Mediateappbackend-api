@@ -2,12 +2,20 @@
 
 import math
 import re
+import secrets
+from collections import defaultdict
 from datetime import UTC, datetime
 from typing import Any
 
 from fastapi import HTTPException, status
 from sqlalchemy.orm import Session
 
+from app.common.validators import (
+    REG_CODE_PREFIX,
+    mobile_match_key,
+    normalize_reg_code,
+    reg_code_number,
+)
 from app.core.config import get_settings
 from app.core.logging import get_logger
 from app.core.scope import ScopeContext, UserRole, get_accessible_user_ids
@@ -19,8 +27,10 @@ from app.modules.users.schemas import (
     AssignManagerRequest,
     LiveTrackingCoordinates,
     LiveTrackingItem,
+    LoginMappingIssue,
     ManagerMRAssignmentResponse,
     ManagerSummary,
+    NextRegCodeResponse,
     ProfileUpdateRequest,
     RoleCreate,
     RoleResponse,
@@ -42,6 +52,113 @@ class UserService:
         self.db = db
         self.repo = UserRepository(db)
         self.settings = get_settings()
+
+    # ---- MR login mapping (Registration Code + mobile) -------------------------------------------
+
+    def next_reg_code(self) -> NextRegCodeResponse:
+        """Next code in the MED sequence: one above the highest canonical code ever issued (MED01 first)."""
+        highest = 0
+        for (code,) in self.db.query(User.registration_code).filter(User.registration_code.isnot(None)):
+            try:
+                canonical = normalize_reg_code(code)
+            except ValueError:
+                continue
+            if canonical:
+                highest = max(highest, reg_code_number(canonical))
+        return NextRegCodeResponse(reg_code=f"{REG_CODE_PREFIX}{highest + 1:02d}")
+
+    def _ensure_reg_code_free(self, reg_code: str, user_id: int | None) -> None:
+        clash = (
+            self.db.query(User)
+            .filter(User.registration_code == reg_code, User.id != (user_id or -1))
+            .first()
+        )
+        if clash:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail=f"Registration code {reg_code} is already assigned to another employee",
+            )
+
+    def _ensure_mobile_free(self, phone: str | None, user_id: int | None) -> None:
+        """A registered mobile is a sign-in credential, so no other active employee may share it."""
+        key = mobile_match_key(phone)
+        if not key:
+            return
+        others = (
+            self.db.query(User.id, User.phone)
+            .filter(
+                User.id != (user_id or -1),
+                User.is_deleted == False,  # noqa: E712
+                User.is_active == True,  # noqa: E712
+                User.phone.like(f"%{key}"),
+            )
+            .all()
+        )
+        if any(mobile_match_key(p) == key for _, p in others):
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="This mobile number is already registered to another active employee",
+            )
+
+    def list_login_mapping_issues(self) -> list[LoginMappingIssue]:
+        """Every Registration Code / mobile problem that blocks or endangers sign-in, all roles (Admin review)."""
+        users = (
+            self.db.query(User)
+            .filter(User.is_deleted == False)  # noqa: E712
+            .order_by(User.id)
+            .all()
+        )
+        issues: list[LoginMappingIssue] = []
+        by_code: dict[str, list[User]] = defaultdict(list)
+        by_mobile: dict[str, list[User]] = defaultdict(list)
+
+        def add(user: User, issue: str, detail: str) -> None:
+            ep = user.employee_profile
+            issues.append(
+                LoginMappingIssue(
+                    user_id=user.id,
+                    full_name=user.full_name,
+                    reg_code=ep.reg_code if ep else None,
+                    role=user.role.code if user.role else "",
+                    is_active=user.is_active,
+                    login_enabled=ep.login_enabled if ep else False,
+                    issue=issue,  # type: ignore[arg-type]
+                    detail=detail,
+                )
+            )
+
+        for user in users:
+            if not user.is_active:
+                continue  # inactive accounts cannot sign in whatever their mapping says
+            raw_code = user.employee_profile.reg_code if user.employee_profile else None
+            if raw_code:
+                try:
+                    canonical = normalize_reg_code(raw_code)
+                except ValueError:
+                    canonical = None
+                    add(user, "INVALID_REG_CODE", "Registration code is not in the MED01 format")
+                if canonical:
+                    by_code[canonical].append(user)
+            else:
+                add(user, "MISSING_REG_CODE", "No registration code: this user cannot sign in")
+
+            key = mobile_match_key(user.phone)
+            if not user.phone:
+                add(user, "MISSING_MOBILE", "No registered mobile number: this user cannot sign in")
+            elif not key:
+                add(user, "INVALID_MOBILE", "Registered mobile number is not a valid 10-digit number")
+            else:
+                by_mobile[key].append(user)
+
+        for code, holders in by_code.items():
+            if len(holders) > 1:
+                for user in holders:
+                    add(user, "DUPLICATE_REG_CODE", f"{code} is shared by {len(holders)} employees")
+        for holders in by_mobile.values():
+            if len(holders) > 1:
+                for user in holders:
+                    add(user, "DUPLICATE_MOBILE", f"Mobile number is shared by {len(holders)} active employees")
+        return issues
 
     def get_user_scope_context(self, current_user: User) -> ScopeContext:
         """Build ScopeContext with team member IDs for managers."""
@@ -130,9 +247,14 @@ class UserService:
         import re
         from datetime import datetime
 
+        # Every account signs in with Registration Code + mobile: both must be unique
+        reg_code = payload.reg_code or self.next_reg_code().reg_code
+        self._ensure_reg_code_free(reg_code, None)
+        self._ensure_mobile_free(payload.phone, None)
+
         user_email = payload.email
         if not user_email:
-            clean_reg = re.sub(r"[^a-zA-Z0-9]", "", payload.reg_code or "").lower()
+            clean_reg = re.sub(r"[^a-zA-Z0-9]", "", reg_code or "").lower()
             clean_phone = re.sub(r"[^0-9]", "", payload.phone or "")
             clean_name = re.sub(r"[^a-zA-Z0-9]", "", payload.full_name or "").lower()
             suffix = clean_reg or clean_phone or clean_name or f"emp{int(datetime.now().timestamp())}"
@@ -166,22 +288,25 @@ class UserService:
                     detail=f"Manager ID {payload.manager_id} is invalid or not an active manager",
                 )
 
-        hashed_pw = hash_password(payload.password)
+        # There is no password sign-in: the stored hash is random and unusable (the column is kept
+        # for rollback; see docs).
+        hashed_pw = hash_password(secrets.token_urlsafe(32))
         new_user = self.repo.create_user(
             email=user_email,
             full_name=payload.full_name,
             phone=payload.phone,
             role_id=role.id,
             hashed_password=hashed_pw,
-            force_password_change=payload.force_password_change,
+            force_password_change=False,
             created_by_user_id=current_user.id,
         )
+        new_user.registration_code = reg_code
         self.db.flush()
 
         # Create detailed EmployeeProfile
         profile = EmployeeProfile(
             user_id=new_user.id,
-            reg_code=payload.reg_code,
+            login_enabled=payload.login_enabled,
             dob=payload.dob,
             doj=payload.doj,
             delay_days=payload.delay_days or 0,
@@ -248,13 +373,21 @@ class UserService:
             )
 
         changes: dict[str, str | None] = {}
+        old_code = user.employee_profile.reg_code if user.employee_profile else None
+        old_mobile = mobile_match_key(user.phone)
+        old_login_enabled = user.employee_profile.login_enabled if user.employee_profile else True
+        if payload.reg_code is not None and payload.reg_code != old_code:
+            self._ensure_reg_code_free(payload.reg_code, user.id)
+        if payload.phone is not None:
+            self._ensure_mobile_free(payload.phone, user.id)
+
         if payload.full_name is not None and payload.full_name.strip() != user.full_name:
             user.full_name = payload.full_name.strip()
             changes["full_name"] = user.full_name
 
         if payload.phone is not None and payload.phone.strip() != (user.phone or ""):
             user.phone = payload.phone.strip() if payload.phone else None
-            changes["phone"] = user.phone
+            changes["phone"] = "CHANGED"  # a sign-in credential for MRs: never copied into the audit trail
 
         if payload.email is not None:
             new_email = str(payload.email).strip().lower()
@@ -278,10 +411,6 @@ class UserService:
             if new_role.id != user.role_id:
                 user.role_id = new_role.id
                 changes["role_code"] = new_role.code
-
-        if payload.password is not None and payload.password.strip():
-            user.hashed_password = hash_password(payload.password.strip())
-            changes["password"] = "CHANGED"
 
         # Reporting manager (MRs only): re-assign with history, like POST /users/{id}/assign-manager.
         if payload.manager_id is not None and user.role and user.role.code == "MR":
@@ -310,12 +439,16 @@ class UserService:
             self.db.add(profile)
 
         profile_fields = [
-            "reg_code", "dob", "doj", "delay_days", "alt_phone", "aadhar_no", "pan_no", "driving_license",
+            "dob", "doj", "delay_days", "alt_phone", "aadhar_no", "pan_no", "driving_license",
             "uan_no", "esic_no", "contact_person_name", "address_line1", "address_line2", "address_line3",
             "area_name", "pincode", "city", "district", "state_code", "state", "latitude", "longitude",
             "bank_account_no", "bank_beneficiary_name", "bank_branch", "hq_allowance", "ex_allowance",
             "os_allowance", "salary", "mobile_exp", "internet_exp", "per_km_rate", "minimum_km",
+            "login_enabled",
         ]
+        if payload.reg_code is not None:
+            user.registration_code = payload.reg_code
+            changes["reg_code"] = str(payload.reg_code)
         for field in profile_fields:
             val = getattr(payload, field, None)
             if val is not None:
@@ -324,6 +457,15 @@ class UserService:
 
         user.updated_by = current_user.id
         self.db.flush()
+
+        # A changed sign-in mapping (or disabled sign-in) ends the user's existing sessions.
+        if (
+            profile.reg_code != old_code
+            or mobile_match_key(user.phone) != old_mobile
+            or (old_login_enabled and not profile.login_enabled)
+        ):
+            revoked = self.repo.revoke_all_user_tokens(user.id)
+            changes["sessions_revoked"] = str(revoked)
 
         if changes:
             self._log_audit(
@@ -594,7 +736,13 @@ class UserService:
             current_user.full_name = payload.full_name.strip()
 
         if payload.phone is not None:
-            current_user.phone = payload.phone.strip() if payload.phone.strip() else None
+            new_phone = payload.phone.strip() or None
+            if mobile_match_key(new_phone) != mobile_match_key(current_user.phone):
+                raise HTTPException(
+                    status_code=status.HTTP_403_FORBIDDEN,
+                    detail="Your registered mobile number is your sign-in ID; ask your administrator to change it.",
+                )
+            current_user.phone = new_phone
 
         if payload.profile_picture_file_id is not None:
             current_user.profile_picture_file_id = payload.profile_picture_file_id
@@ -656,6 +804,7 @@ class UserService:
                 state_name = ep.state
             profile_dict = {
                 "reg_code": ep.reg_code,
+                "login_enabled": ep.login_enabled,
                 "dob": ep.dob,
                 "doj": ep.doj,
                 "delay_days": ep.delay_days,

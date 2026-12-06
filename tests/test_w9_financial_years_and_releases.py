@@ -3,12 +3,13 @@
 from fastapi.testclient import TestClient
 
 from app.main import app
+from tests.auth_helpers import sign_in
 
 client = TestClient(app)
 
 
 def get_auth_token(email: str = "admin@mediatehealthcare.com", password: str = "Admin@123") -> str:
-    res = client.post("/api/v1/auth/login", json={"email": email, "password": password})
+    res = sign_in(client, email, password)
     assert res.status_code == 200, f"Login failed: {res.text}"
     return res.json()["access_token"]
 

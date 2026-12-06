@@ -1,19 +1,17 @@
 """Authentication endpoints and session management router."""
 
-from fastapi import APIRouter, Depends, Request, status
+from fastapi import APIRouter, Depends, Request
 from sqlalchemy.orm import Session
 
 from app.core.client import get_client_ip
-from app.core.dependencies import get_current_user, require_permission
+from app.core.dependencies import get_current_user
 from app.db.session import get_db
 from app.modules.auth.schemas import (
     AuthConfigResponse,
-    ChangePasswordRequest,
     LoginRequest,
     LogoutRequest,
     MessageResponse,
     RefreshTokenRequest,
-    RegisterRequest,
     SessionInfo,
     TokenResponse,
     UserSummary,
@@ -52,10 +50,11 @@ def get_auth_config(
 @router.post(
     "/login",
     response_model=TokenResponse,
-    summary="User login with email and password",
+    summary="Sign in with Registration Code and registered mobile number (all roles)",
     description=(
-        "Authenticates credentials, issues a short-lived JWT access token "
-        "and rotating refresh token."
+        "The only sign-in method for Admin, Manager and MR. Verifies the Registration Code (e.g. MED01) "
+        "and registered mobile number, enforces one active mobile device per user, then issues a "
+        "short-lived JWT access token and a rotating refresh token."
     ),
 )
 def login(
@@ -63,8 +62,7 @@ def login(
     request: Request,
     db: Session = Depends(get_db),
 ) -> TokenResponse:
-    service = AuthService(db)
-    return service.login(
+    return AuthService(db).login(
         request=payload,
         ip_address=_get_client_ip(request),
         user_agent=_get_user_agent(request),
@@ -184,54 +182,3 @@ def get_me(
 ) -> UserSummary:
     service = AuthService(db)
     return service.get_me(current_user)
-
-
-@router.post(
-    "/change-password",
-    response_model=MessageResponse,
-    summary="Change user password",
-    description=(
-        "Validates current password, applies new password, and revokes all active sessions."
-    ),
-)
-def change_password(
-    payload: ChangePasswordRequest,
-    request: Request,
-    current_user: User = Depends(get_current_user),
-    db: Session = Depends(get_db),
-) -> MessageResponse:
-    service = AuthService(db)
-    service.change_password(
-        user=current_user,
-        request=payload,
-        ip_address=_get_client_ip(request),
-        user_agent=_get_user_agent(request),
-    )
-    return MessageResponse(
-        message="Password changed successfully. Please log in again with your new password."
-    )
-
-
-@router.post(
-    "/register",
-    response_model=UserSummary,
-    status_code=status.HTTP_201_CREATED,
-    summary="Register a new user account (authorized administrators only)",
-    description=(
-        "Creates a new account with the specified role. Requires an authenticated caller "
-        "holding 'users:write'; creating ADMIN accounts additionally requires an ADMIN caller."
-    ),
-)
-def register(
-    payload: RegisterRequest,
-    request: Request,
-    actor: User = Depends(require_permission("users:write")),
-    db: Session = Depends(get_db),
-) -> UserSummary:
-    service = AuthService(db)
-    return service.register(
-        request=payload,
-        actor=actor,
-        ip_address=_get_client_ip(request),
-        user_agent=_get_user_agent(request),
-    )

@@ -1,73 +1,54 @@
 """Authentication domain business logic and session security."""
 
+import hmac
 import logging
 from datetime import UTC, datetime, timedelta
 
 from fastapi import HTTPException, status
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from app.common.validators import mobile_match_key, normalize_reg_code
 from app.core.config import get_settings
 from app.core.rbac import effective_permissions
 from app.core.security import (
     create_access_token,
     create_refresh_token,
-    hash_password,
     hash_token,
-    verify_password,
 )
 from app.modules.auth.constants import (
     AUTH_LOGIN_FAILED,
     AUTH_LOGIN_SUCCESS,
     AUTH_LOGOUT,
     AUTH_LOGOUT_ALL,
-    AUTH_PASSWORD_CHANGED,
-    AUTH_REGISTER,
     AUTH_TOKEN_REFRESH,
     AUTH_TOKEN_REUSE_DETECTED,
 )
 from app.modules.auth.repository import AuthRepository
 from app.modules.auth.schemas import (
     AuthConfigResponse,
-    ChangePasswordRequest,
-    DemoAccount,
+    DeviceInfo,
     LoginRequest,
-    RegisterRequest,
     SessionInfo,
     TokenResponse,
     UserSummary,
 )
 from app.modules.security import events as sec_events
-from app.modules.security.devices import DeviceService
+from app.modules.security.devices import ACTIVE_DEVICE_MESSAGE, DeviceService
 from app.modules.security.events import SecurityEventService
 from app.modules.users.models import User
 
 logger = logging.getLogger(__name__)
 settings = get_settings()
 
-# Verified against when the account does not exist, so unknown/known emails take similar time.
-_DUMMY_HASH = hash_password("not-a-real-password-timing-equaliser")
-
-REGISTRABLE_ROLE_CODES = frozenset({"ADMIN", "MANAGER", "MR"})
-ADMIN_ROLE_CODES = frozenset({"ADMIN", "ERP ADMIN"})
+MR_ROLE_CODE = "MR"
+INVALID_CREDENTIALS_DETAIL = "Invalid registration code or mobile number"
+MOBILE_REQUIRED_DETAIL = "Medical Representatives can only sign in from the mobile app."
 
 
 def ensure_utc(dt: datetime) -> datetime:
     """Ensure datetime is timezone-aware in UTC."""
     return dt if dt.tzinfo else dt.replace(tzinfo=UTC)
-
-
-def password_policy_problem(password: str, email: str | None = None) -> str | None:
-    """Return a human-readable reason a new password is unacceptable, or None when it passes."""
-    if len(password) < 8:
-        return "Password must be at least 8 characters"
-    if not any(c.isalpha() for c in password) or not any(c.isdigit() for c in password):
-        return "Password must contain both letters and numbers"
-    lowered = password.lower()
-    if email and (lowered == email.lower() or lowered == email.split("@")[0].lower()):
-        return "Password must not be your email address"
-    if lowered in {"password1", "password123", "12345678a", "qwerty123", "admin1234", "welcome123"}:
-        return "Password is too common"
-    return None
 
 
 class AuthService:
@@ -97,95 +78,74 @@ class AuthService:
             email=user.email,
             full_name=user.full_name,
             phone=user.phone,
+            reg_code=user.employee_profile.reg_code if user.employee_profile else None,
             role=role_code,
             force_password_change=user.force_password_change,
             permissions=perms,
         )
 
-    def login(
+    def _record_login_failure(
         self,
-        request: LoginRequest,
-        ip_address: str | None = None,
-        user_agent: str | None = None,
-        request_id: str | None = None,
-    ) -> TokenResponse:
-        """Authenticate user credentials and issue tokens."""
-        now = datetime.now(UTC)
-        user = self.repo.get_user_by_email(request.email)
+        user_id: int | None,
+        event: str,
+        risk: str,
+        why: str,
+        *,
+        device_id: str | None,
+        ip_address: str | None,
+        user_agent: str | None,
+        request_id: str | None,
+    ) -> None:
+        """Audit + security-event a refused sign-in. ``why`` must never contain credentials."""
+        self.repo.create_audit_log(
+            action=AUTH_LOGIN_FAILED,
+            user_id=user_id,
+            entity_id=None if user_id else "unknown",
+            details=why,
+            ip_address=ip_address,
+            user_agent=user_agent,
+        )
+        SecurityEventService.record(
+            self.db,
+            event,
+            risk=risk,
+            user_id=user_id,
+            device_id=device_id,
+            ip_address=ip_address,
+            request_id=request_id,
+            description=why,
+        )
+        self.db.commit()
 
-        device_info = request.device
+    def _register_failed_attempt(self, user: User, now: datetime) -> bool:
+        """Count a wrong credential against the account; True when this attempt locked it."""
+        user.failed_login_attempts = (user.failed_login_attempts or 0) + 1
+        locked = user.failed_login_attempts >= settings.LOGIN_MAX_FAILED_ATTEMPTS
+        if locked:
+            user.locked_until = now + timedelta(minutes=settings.LOGIN_LOCKOUT_MINUTES)
+            user.failed_login_attempts = 0
+        return locked
+
+    def _complete_login(
+        self,
+        user: User,
+        device_info: DeviceInfo | None,
+        *,
+        method: str,
+        now: datetime,
+        ip_address: str | None,
+        user_agent: str | None,
+        request_id: str | None,
+    ) -> TokenResponse:
+        """Shared tail of every sign-in method: device policy, session tokens, audit trail."""
         device_id = device_info.device_id if device_info else None
 
-        def fail(user_id: int | None, event: str, risk: str, why: str) -> None:
-            self.repo.create_audit_log(
-                action=AUTH_LOGIN_FAILED,
-                user_id=user_id,
-                entity_id=None if user_id else "unknown",
-                details=why,
-                ip_address=ip_address,
-                user_agent=user_agent,
-            )
-            SecurityEventService.record(
-                self.db,
-                event,
-                risk=risk,
-                user_id=user_id,
-                device_id=device_id,
-                ip_address=ip_address,
-                request_id=request_id,
-                description=why,
-            )
-            self.db.commit()
-
-        # Unknown user: spend comparable time hashing so response timing does not reveal existence
-        if not user:
-            verify_password(request.password, _DUMMY_HASH)
-            fail(None, sec_events.LOGIN_FAILED, "LOW", "Login failed: unknown account")
-            raise HTTPException(
-                status_code=status.HTTP_401_UNAUTHORIZED,
-                detail="Invalid email or password",
-            )
-
-        # Temporary lockout after repeated failures
-        if user.locked_until and ensure_utc(user.locked_until) > now:
-            fail(user.id, sec_events.LOGIN_LOCKED, "MEDIUM", "Login refused: account temporarily locked")
-            raise HTTPException(
-                status_code=status.HTTP_429_TOO_MANY_REQUESTS,
-                detail="Too many failed attempts. Try again later.",
-            )
-
-        # Password check (before revealing anything about the account state)
-        if not verify_password(request.password, user.hashed_password):
-            user.failed_login_attempts = (user.failed_login_attempts or 0) + 1
-            locked = user.failed_login_attempts >= settings.LOGIN_MAX_FAILED_ATTEMPTS
-            if locked:
-                user.locked_until = now + timedelta(minutes=settings.LOGIN_LOCKOUT_MINUTES)
-                user.failed_login_attempts = 0
-            fail(
-                user.id,
-                sec_events.LOGIN_LOCKED if locked else sec_events.LOGIN_FAILED,
-                "HIGH" if locked else "LOW",
-                "Account locked after repeated failed logins" if locked else "Login failed: bad password",
-            )
-            raise HTTPException(
-                status_code=status.HTTP_401_UNAUTHORIZED,
-                detail="Invalid email or password",
-            )
-
-        # Deactivated or soft-deleted user (only disclosed to someone who knows the password)
-        if not user.is_active or user.is_deleted:
-            fail(user.id, sec_events.LOGIN_FAILED, "MEDIUM", "Login rejected: account deactivated")
-            raise HTTPException(
-                status_code=status.HTTP_403_FORBIDDEN,
-                detail="User account is deactivated. Contact your administrator.",
-            )
-
-        # Device registration, block list and active-device limit
+        # Device registration, block list and the single-active-device rule (mobile sessions only)
         if device_info:
             devices = DeviceService(self.db)
             devices.register_for_login(user, device_info, ip_address=ip_address, request_id=request_id)
-            devices.enforce_device_limit(
-                user, device_info.device_id, ip_address=ip_address, request_id=request_id
+            devices.reject_if_logged_in_elsewhere(
+                user, device_info, ip_address=ip_address, request_id=request_id
             )
 
         # Authentication succeeded: reset counters and record last login
@@ -201,20 +161,37 @@ class AuthService:
             session_id=family_id,
             device_id=device_id,
         )
-        self.repo.save_refresh_token(
-            user_id=user.id,
-            token_hash=token_hash,
-            family_id=family_id,
-            expires_at=refresh_expire,
-            device_id=device_id,
-            ip_address=ip_address,
-            user_agent=user_agent,
-        )
+        try:
+            self.repo.save_refresh_token(
+                user_id=user.id,
+                token_hash=token_hash,
+                family_id=family_id,
+                expires_at=refresh_expire,
+                device_id=device_id,
+                ip_address=ip_address,
+                user_agent=user_agent,
+            )
+        except IntegrityError:
+            # Lost a race with a concurrent login: the unique "one active mobile session" index held.
+            self.db.rollback()
+            if device_info:
+                SecurityEventService.record(
+                    self.db,
+                    sec_events.LOGIN_BLOCKED_ACTIVE_DEVICE,
+                    risk="HIGH",
+                    user_id=user.id,
+                    device_id=device_id,
+                    ip_address=ip_address,
+                    request_id=request_id,
+                    description="Login refused: concurrent login already holds the device session",
+                )
+                self.db.commit()
+            raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=ACTIVE_DEVICE_MESSAGE) from None
 
         self.repo.create_audit_log(
             action=AUTH_LOGIN_SUCCESS,
             user_id=user.id,
-            details=f"Login successful for role {user_summary.role}",
+            details=f"Login successful for role {user_summary.role} ({method})",
             ip_address=ip_address,
             user_agent=user_agent,
         )
@@ -226,7 +203,7 @@ class AuthService:
             device_id=device_id,
             ip_address=ip_address,
             request_id=request_id,
-            description=f"Login successful ({user_summary.role})",
+            description=f"Login successful ({user_summary.role}, {method})",
         )
         self.db.commit()
 
@@ -237,6 +214,114 @@ class AuthService:
             token_type="Bearer",
             expires_in=expires_in,
             user=user_summary,
+        )
+
+    def login(
+        self,
+        request: LoginRequest,
+        ip_address: str | None = None,
+        user_agent: str | None = None,
+        request_id: str | None = None,
+    ) -> TokenResponse:
+        """Authenticate ANY user (Admin, Manager, MR) with Registration Code + registered mobile number.
+
+        Every refusal before the pair is proven correct returns the same 401, so a caller cannot learn
+        whether a code exists. Wrong mobiles count towards the account's lockout like wrong passwords.
+        Neither the code nor the mobile number is written to logs, audit rows or security events.
+        """
+        now = datetime.now(UTC)
+        device_info = request.device
+        device_id = device_info.device_id if device_info else None
+
+        def fail(user_id: int | None, event: str, risk: str, why: str) -> None:
+            self._record_login_failure(
+                user_id,
+                event,
+                risk,
+                why,
+                device_id=device_id,
+                ip_address=ip_address,
+                user_agent=user_agent,
+                request_id=request_id,
+            )
+
+        def invalid() -> HTTPException:
+            return HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail=INVALID_CREDENTIALS_DETAIL)
+
+        try:
+            reg_code = normalize_reg_code(request.reg_code)
+        except ValueError:
+            reg_code = None
+        mobile_key = mobile_match_key(request.mobile)
+        if not reg_code or not mobile_key:
+            fail(None, sec_events.LOGIN_FAILED, "LOW", "Login failed: malformed code or mobile")
+            raise invalid()
+
+        matches = self.repo.get_users_by_reg_code(reg_code)
+        if not matches:
+            fail(None, sec_events.LOGIN_FAILED, "LOW", "Login failed: unknown registration code")
+            raise invalid()
+        if len(matches) > 1:
+            fail(None, sec_events.LOGIN_FAILED, "HIGH", "Login refused: registration code mapped to several users")
+            raise invalid()
+        user = matches[0]
+
+        if user.locked_until and ensure_utc(user.locked_until) > now:
+            fail(user.id, sec_events.LOGIN_LOCKED, "MEDIUM", "Login refused: account temporarily locked")
+            raise HTTPException(
+                status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                detail="Too many failed attempts. Try again later.",
+            )
+
+        stored_key = mobile_match_key(user.phone)
+        if not stored_key or not hmac.compare_digest(stored_key, mobile_key):
+            locked = self._register_failed_attempt(user, now)
+            fail(
+                user.id,
+                sec_events.LOGIN_LOCKED if locked else sec_events.LOGIN_FAILED,
+                "HIGH" if locked else "LOW",
+                "Account locked after repeated failed logins" if locked else "Login failed: mobile mismatch",
+            )
+            raise invalid()
+
+        # From here the caller has proven the pair, so specific reasons may be disclosed.
+        if not user.is_active or user.is_deleted:
+            fail(user.id, sec_events.LOGIN_FAILED, "MEDIUM", "Login rejected: account deactivated")
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="User account is deactivated. Contact your administrator.",
+            )
+        if not user.role:
+            fail(user.id, sec_events.LOGIN_FAILED, "MEDIUM", "Login rejected: account has no role")
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Your account has no role assigned. Contact your administrator.",
+            )
+        if user.role.code == MR_ROLE_CODE and device_info is None:
+            fail(user.id, sec_events.LOGIN_FAILED, "MEDIUM", "Login rejected: no mobile device identity")
+            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=MOBILE_REQUIRED_DETAIL)
+        profile = user.employee_profile
+        if profile is None or not profile.login_enabled:
+            fail(user.id, sec_events.LOGIN_FAILED, "MEDIUM", "Login rejected: sign-in disabled by admin")
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Sign-in is disabled for this account. Contact your administrator.",
+            )
+        if self.repo.other_users_with_mobile(user.id, mobile_key):
+            fail(user.id, sec_events.LOGIN_FAILED, "HIGH", "Login refused: mobile number shared by another user")
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Your login mapping needs review. Contact your administrator.",
+            )
+
+        return self._complete_login(
+            user,
+            device_info,
+            method="reg_code",
+            now=now,
+            ip_address=ip_address,
+            user_agent=user_agent,
+            request_id=request_id,
         )
 
     def refresh(
@@ -319,6 +404,8 @@ class AuthService:
         new_raw_refresh, new_token_hash, _, new_refresh_expire = create_refresh_token(
             family_id=token_record.family_id
         )
+        # Retire the consumed token FIRST: the one-active-mobile-session index allows only one live token
+        self.repo.revoke_refresh_token(token_record)
         new_token_record = self.repo.save_refresh_token(
             user_id=user.id,
             token_hash=new_token_hash,
@@ -329,8 +416,8 @@ class AuthService:
             user_agent=user_agent,
         )
 
-        # Revoke the consumed token and link to successor
-        self.repo.revoke_refresh_token(token_record, replaced_by_id=new_token_record.id)
+        # Link the consumed token to its successor
+        token_record.replaced_by_token_id = new_token_record.id
 
         user_summary = self._build_user_summary(user)
         access_token, expire_at = create_access_token(
@@ -463,147 +550,14 @@ class AuthService:
         self.db.commit()
         return count
 
-    def change_password(
-        self,
-        user: User,
-        request: ChangePasswordRequest,
-        ip_address: str | None = None,
-        user_agent: str | None = None,
-    ) -> None:
-        """Verify old password, update to new hashed password, and revoke sessions."""
-        if not verify_password(request.old_password, user.hashed_password):
-            raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                detail="Current password does not match",
-            )
-
-        if request.old_password == request.new_password:
-            raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                detail="New password must be different from current password",
-            )
-
-        problem = password_policy_problem(request.new_password, user.email)
-        if problem:
-            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=problem)
-
-        user.hashed_password = hash_password(request.new_password)
-        user.force_password_change = False
-        self.repo.revoke_all_user_tokens(user.id)
-        SecurityEventService.record(
-            self.db,
-            sec_events.PASSWORD_CHANGE,
-            risk="MEDIUM",
-            user_id=user.id,
-            device_id=getattr(user, "session_device_id", None),
-            ip_address=ip_address,
-            request_id=getattr(user, "request_id", None),
-            description="Password changed; all sessions revoked",
-        )
-
-        self.repo.create_audit_log(
-            action=AUTH_PASSWORD_CHANGED,
-            user_id=user.id,
-            details="Password changed successfully; all existing sessions revoked",
-            ip_address=ip_address,
-            user_agent=user_agent,
-        )
-        self.db.commit()
-
     def get_me(self, user: User) -> UserSummary:
         """Retrieve current authenticated user profile and permissions."""
         return self._build_user_summary(user)
-
-    def register(
-        self,
-        request: RegisterRequest,
-        actor: User,
-        ip_address: str | None = None,
-        user_agent: str | None = None,
-    ) -> UserSummary:
-        """Register a new user account on behalf of an already-authorized actor.
-
-        The requested role is validated against an explicit allow-list and creating an
-        ADMIN requires the actor to be an ADMIN; the client can never self-assign privilege.
-        """
-        requested_code = request.role_code.strip().upper()
-        if requested_code not in REGISTRABLE_ROLE_CODES:
-            raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                detail="Invalid role requested",
-            )
-        actor_role = actor.role.code if actor.role else ""
-        if requested_code == "ADMIN" and actor_role not in ADMIN_ROLE_CODES:
-            raise HTTPException(
-                status_code=status.HTTP_403_FORBIDDEN,
-                detail="Only administrators may create administrator accounts",
-            )
-
-        problem = password_policy_problem(request.password, request.email)
-        if problem:
-            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=problem)
-
-        existing = self.repo.get_user_by_email(request.email)
-        if existing:
-            raise HTTPException(
-                status_code=status.HTTP_409_CONFLICT,
-                detail="An account with this email address already exists",
-            )
-
-        role = self.repo.get_role_by_code(requested_code)
-        if not role:
-            raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                detail="Invalid role requested",
-            )
-
-        new_user = User(
-            email=request.email.strip().lower(),
-            full_name=request.full_name.strip(),
-            phone=request.phone.strip() if request.phone else None,
-            hashed_password=hash_password(request.password),
-            role_id=role.id,
-            is_active=True,
-            force_password_change=False,
-        )
-        self.repo.create_user(new_user)
-        self.repo.create_audit_log(
-            action=AUTH_REGISTER,
-            user_id=new_user.id,
-            details=f"User registered with role {role.code} by user {actor.id}",
-            ip_address=ip_address,
-            user_agent=user_agent,
-        )
-        self.db.commit()
-        return self._build_user_summary(new_user)
 
     def get_auth_config(self) -> AuthConfigResponse:
         """Return public auth configuration, available roles, and dev demo accounts."""
         active_roles = self.repo.get_active_roles()
         role_codes = [r.code for r in active_roles]
-
-        demo_accounts: list[DemoAccount] = []
-        if settings.demo_accounts_enabled:
-            demo_accounts = [
-                DemoAccount(
-                    role="MR",
-                    email="mr@mediatehealthcare.com",
-                    label="Medical Representative",
-                    description="Field force visits, DCR reporting, and chemist orders",
-                ),
-                DemoAccount(
-                    role="MANAGER",
-                    email="manager@mediatehealthcare.com",
-                    label="Regional Manager",
-                    description="Team supervision, visit tracking, and approvals",
-                ),
-                DemoAccount(
-                    role="ADMIN",
-                    email="admin@mediatehealthcare.com",
-                    label="System Administrator",
-                    description="Full administrative access and system configuration",
-                ),
-            ]
 
         from app.modules.company_profile.models import CompanyProfile
 
@@ -624,5 +578,4 @@ class AuthService:
             company_name=company_name,
             company_code=company_code,
             logo_url=logo_url,
-            demo_accounts=demo_accounts,
         )

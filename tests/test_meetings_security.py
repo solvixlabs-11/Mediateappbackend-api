@@ -54,9 +54,12 @@ def test_unrelated_manager_cannot_see_or_decide(client: TestClient, mr_headers, 
     assert client.post(f"/api/v1/meetings/{m['id']}/approve", headers=other_mgr).status_code == 404
 
 
-def test_manager_cannot_create_or_decide_own_meeting(client: TestClient, mgr_headers) -> None:
-    res = client.post("/api/v1/meetings", headers=mgr_headers, json={})
-    assert res.status_code == 403  # policy gate runs before validation
+def test_manager_creates_own_meeting_but_cannot_decide_it(client: TestClient, mgr_headers, admin_headers) -> None:
+    m = _meeting(client, mgr_headers)
+    assert m["id"] in _ids(client, mgr_headers)
+    for verb in ("approve", "reject"):  # a manager's own submission is decided by the Admin
+        assert client.post(f"/api/v1/meetings/{m['id']}/{verb}", headers=mgr_headers).status_code in (403, 404, 409)
+    assert client.post(f"/api/v1/meetings/{m['id']}/approve", headers=admin_headers).status_code == 200
 
 
 def test_mr_only_sees_own_and_organised_meetings(client: TestClient, mr_headers, admin_headers) -> None:
@@ -119,10 +122,10 @@ def test_mr_cannot_create_staff_or_manager_meeting(client: TestClient, mr_header
         assert client.post("/api/v1/meetings", headers=mr_headers, json=body).status_code == 403
 
 
-def test_manager_still_cannot_create_any_meeting(client: TestClient, mgr_headers) -> None:
+def test_manager_can_create_staff_meeting(client: TestClient, mgr_headers) -> None:
     body = {"agenda": "x", "meeting_type": "STAFF_MEETING", "details": STAFF,
             "start_date": "2026-12-01T10:00:00", "end_date": "2026-12-01T11:00:00"}
-    assert client.post("/api/v1/meetings", headers=mgr_headers, json=body).status_code == 403
+    assert client.post("/api/v1/meetings", headers=mgr_headers, json=body).status_code == 201
 
 
 def test_admin_creates_staff_and_manager_meetings(client: TestClient, admin_headers) -> None:

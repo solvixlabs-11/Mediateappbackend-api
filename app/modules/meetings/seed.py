@@ -14,8 +14,8 @@ logger = logging.getLogger(__name__)
 def seed_meetings(db: Session) -> None:
     """Idempotently seed demo cycle meetings and reviews."""
     admin = db.query(User).filter(User.email == "admin@mediatehealthcare.com").first()
-    manager = db.query(User).filter(User.email == "manager@mediatehealthcare.com").first()
-    mr = db.query(User).filter(User.email == "mr@mediatehealthcare.com").first()
+    manager = db.query(User).filter(User.email == "mock.manager01@mediatehealthcare.com").first()
+    mr = db.query(User).filter(User.email == "mock.mr01@mediatehealthcare.com").first()
 
     if not admin or not manager:
         return

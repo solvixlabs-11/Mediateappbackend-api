@@ -4,6 +4,7 @@ from typing import Any, Literal
 from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
 
 from app.common.validators import (
+    normalize_reg_code,
     require_non_blank,
     validate_indian_mobile,
     validate_non_negative,
@@ -123,14 +124,15 @@ class UserCreate(BaseModel):
     full_name: str = Field(min_length=2, max_length=100)
     phone: str | None = Field(default=None, max_length=20)
     role_code: str = Field(default="MR", description="Role code: ADMIN, MANAGER, or MR")
-    password: str = Field(default="Secret@123", min_length=6, description="Initial password")
-    force_password_change: bool = False
     manager_id: int | None = Field(
         default=None, description="Assigned Manager ID if creating an MR"
     )
 
     # Extended Employee Profile fields (from 3-tab UI)
-    reg_code: str | None = None
+    reg_code: str | None = Field(
+        default=None, description="Registration Code (MED01...), the sign-in ID. Next free code when omitted."
+    )
+    login_enabled: bool = True
     dob: str | None = None
     doj: str | None = None
     delay_days: int = 0
@@ -172,6 +174,11 @@ class UserCreate(BaseModel):
     @classmethod
     def validate_full_name(cls, v: Any) -> str:
         return require_non_blank(str(v) if v is not None else None, "Full name")
+
+    @field_validator("reg_code", mode="before")
+    @classmethod
+    def check_reg_code(cls, v: Any) -> str | None:
+        return normalize_reg_code(str(v) if v is not None else None)
 
     @field_validator("phone", mode="before")
     @classmethod
@@ -217,11 +224,11 @@ class UserUpdate(BaseModel):
     phone: str | None = Field(default=None, max_length=20)
     role_code: str | None = None
     manager_id: int | None = None
-    password: str | None = Field(default=None, min_length=6)
     profile_picture_file_id: int | None = None
 
     # Extended Employee Profile fields
     reg_code: str | None = None
+    login_enabled: bool | None = None
     dob: str | None = None
     doj: str | None = None
     delay_days: int | None = None
@@ -266,6 +273,11 @@ class UserUpdate(BaseModel):
             return None
         return require_non_blank(str(v), "Full name")
 
+    @field_validator("reg_code", mode="before")
+    @classmethod
+    def check_reg_code(cls, v: Any) -> str | None:
+        return normalize_reg_code(str(v) if v is not None else None)
+
     @field_validator("phone", mode="before")
     @classmethod
     def validate_phone(cls, v: Any) -> str | None:
@@ -300,6 +312,32 @@ class UserUpdate(BaseModel):
     @classmethod
     def check_non_negative_numbers(cls, v: Any) -> Any:
         return validate_non_negative(v, "Numeric field")
+
+
+class LoginMappingIssue(BaseModel):
+    """A Registration Code / mobile mapping that blocks or endangers sign-in."""
+
+    user_id: int
+    full_name: str
+    reg_code: str | None = None
+    role: str
+    is_active: bool
+    login_enabled: bool
+    issue: Literal[
+        "MISSING_REG_CODE",
+        "INVALID_REG_CODE",
+        "DUPLICATE_REG_CODE",
+        "MISSING_MOBILE",
+        "INVALID_MOBILE",
+        "DUPLICATE_MOBILE",
+    ]
+    detail: str
+
+
+class NextRegCodeResponse(BaseModel):
+    """Next free Registration Code in the MED sequence."""
+
+    reg_code: str
 
 
 class UserStatusUpdate(BaseModel):

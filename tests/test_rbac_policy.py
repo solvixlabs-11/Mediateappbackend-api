@@ -1,7 +1,7 @@
 """Final strict RBAC policy, tested through the real HTTP API (not UI visibility).
 
 ADMIN   = organisation-wide view + create + edit + delete + approval management.
-MANAGER = assigned MRs only; view + approve/reject. No edit, no delete, no create.
+MANAGER = everything an MR does for themselves + own team view + approve/reject. No edit, no delete.
 MR      = own data only; view + submit. No edit, no delete, no approval.
 """
 
@@ -117,13 +117,18 @@ def test_every_unlisted_write_endpoint_returns_403(client: TestClient, org: Org,
 
 
 def test_policy_table_matches_the_final_rules() -> None:
-    # Managers: decide only; nothing that creates/edits/deletes a record
+    # Managers: everything an MR submits, plus decisions; never edit/delete or admin functions
     for method, path in [("PUT", "/api/v1/customers/doctors/{id}"), ("DELETE", "/api/v1/customers/doctors/{id}"),
-                         ("POST", "/api/v1/customers/doctors"), ("PUT", "/api/v1/tasks/{id}"),
-                         ("POST", "/api/v1/attendance/check-in"), ("POST", "/api/v1/leaves"),
+                         ("PUT", "/api/v1/tasks/{id}"), ("DELETE", "/api/v1/meetings/{id}"),
+                         ("PUT", "/api/v1/attendance/{id}"), ("PUT", "/api/v1/dcr/visits/{id}"),
                          ("PUT", "/api/v1/settings/{key}"), ("POST", "/api/v1/users/roles"),
                          ("PUT", "/api/v1/users/{id}"), ("POST", "/api/v1/users/{id}/assign-manager")]:
         assert not rbac.is_allowed("MANAGER", method, path), (method, path)
+    for method, path in [("POST", "/api/v1/attendance/check-in"), ("POST", "/api/v1/attendance/check-out"),
+                         ("POST", "/api/v1/dcr/visits"), ("POST", "/api/v1/customers/doctors"),
+                         ("POST", "/api/v1/customers/chemists"), ("POST", "/api/v1/customers/stockists"),
+                         ("POST", "/api/v1/meetings"), ("POST", "/api/v1/leaves"), ("POST", "/api/v1/tours")]:
+        assert rbac.is_allowed("MANAGER", method, path), (method, path)
     assert rbac.is_allowed("MANAGER", "POST", "/api/v1/approvals/{id}/decision")
     assert rbac.is_allowed("MANAGER", "POST", "/api/v1/approvals/reviews/{t}/{id}/decision")
     # MRs: submit only
@@ -161,7 +166,6 @@ def test_mr_cannot_create_edit_or_delete_customers_and_doctors(client: TestClien
     doc = client.post("/api/v1/customers/doctors", headers=org.admin, json={"full_name": "Dr Policy Test"})
     assert doc.status_code == 201, doc.text
     doc_id = doc.json()["id"]
-    assert client.post("/api/v1/customers/doctors", headers=org.mgr_a, json={"full_name": "New"}).status_code == 403
     for hdr in (org.mr_a, org.mgr_a):
         assert client.put(f"/api/v1/customers/doctors/{doc_id}", headers=hdr, json={"full_name": "Hacked"}).status_code == 403
         assert client.delete(f"/api/v1/customers/doctors/{doc_id}", headers=hdr).status_code == 403
@@ -304,8 +308,8 @@ def test_manager_cannot_change_roles_permissions_or_settings(client: TestClient,
     assert client.put("/api/v1/settings/bulk", headers=h, json={}).status_code == 403
     assert client.put("/api/v1/settings/geofence", headers=h, json={}).status_code == 403
     assert client.put("/api/v1/company-profile", headers=h, json={}).status_code == 403
-    assert client.post("/api/v1/auth/register", headers=h,
-                       json={"email": "x@y.co", "password": "Str0ngPass99", "full_name": "X Y", "role_code": "ADMIN"}).status_code == 403
+    assert client.post("/api/v1/users", headers=h,
+                       json={"email": "x@y.co", "full_name": "X Y", "role_code": "ADMIN", "phone": "7000099999"}).status_code == 403
 
 
 # -------------------------------------------------------------------------------- 11: admin powers
@@ -485,8 +489,9 @@ def test_effective_permissions_match_the_role_policy(client: TestClient, org: Or
     mgr = client.get("/api/v1/auth/me", headers=org.mgr_a).json()["permissions"]
     mr = client.get("/api/v1/auth/me", headers=org.mr_a).json()["permissions"]
     adm = client.get("/api/v1/auth/me", headers=org.admin).json()["permissions"]
-    assert not [p for p in mgr if p.endswith((":write", ":delete", ":manage_roles", ":manage", ":checkin"))]
+    assert not [p for p in mgr if p.endswith((":delete", ":manage_roles", ":manage")) or p in ("users:write", "settings:write", "tasks:write")]
     assert any(p.endswith(":approve") for p in mgr) and "reports:read" in mgr
+    assert "attendance:checkin" in mgr and "dcr:write" in mgr  # a manager carries every MR operational permission
     assert not [p for p in mr if p.endswith((":approve", ":delete", ":manage_roles", ":manage")) or p in ("users:write", "settings:write", "tasks:write")]
     assert "attendance:checkin" in mr and "dcr:write" in mr
     assert "users:write" in adm and "customers:write" in adm and "security:manage" in adm

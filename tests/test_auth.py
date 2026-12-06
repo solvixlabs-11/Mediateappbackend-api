@@ -2,13 +2,12 @@
 
 from fastapi.testclient import TestClient
 
+from tests.auth_helpers import create_account, sign_in
+
 
 def test_login_success_mr(client: TestClient) -> None:
     """Ensure MR user can log in and receives access & refresh tokens."""
-    res = client.post(
-        "/api/v1/auth/login",
-        json={"email": "mr@mediatehealthcare.com", "password": "Mr@123"},
-    )
+    res = sign_in(client, "mr@mediatehealthcare.com", "Mr@123")
     assert res.status_code == 200
     data = res.json()
     assert "access_token" in data
@@ -18,14 +17,13 @@ def test_login_success_mr(client: TestClient) -> None:
     assert "dcr:write" in data["user"]["permissions"]
 
 
-def test_login_invalid_password(client: TestClient) -> None:
-    """Ensure wrong password returns 401."""
-    res = client.post(
-        "/api/v1/auth/login",
-        json={"email": "mr@mediatehealthcare.com", "password": "WrongPassword"},
-    )
-    assert res.status_code == 401
-    assert "Invalid email or password" in res.json()["detail"]
+def test_login_invalid_credentials(client: TestClient) -> None:
+    """Wrong mobile for a valid code and an unknown code are the same generic 401."""
+    wrong_mobile = client.post("/api/v1/auth/login", json={"reg_code": "MED991", "mobile": "7999999990"})
+    unknown_code = client.post("/api/v1/auth/login", json={"reg_code": "MED98765", "mobile": "7999999990"})
+    assert wrong_mobile.status_code == unknown_code.status_code == 401
+    assert wrong_mobile.json()["detail"] == unknown_code.json()["detail"]
+    assert "Invalid registration code or mobile number" in wrong_mobile.json()["detail"]
 
 
 def test_login_repeated_failures_temporarily_lock_account(
@@ -33,35 +31,26 @@ def test_login_repeated_failures_temporarily_lock_account(
 ) -> None:
     """Repeated failures lock only that account for a short time; other accounts are unaffected."""
     email = "lockout.test@mediatehealthcare.com"
-    reg = client.post(
-        "/api/v1/auth/register",
-        json={"email": email, "password": "Password@123", "full_name": "Lockout Tester"},
-        headers=admin_headers,
-    )
-    assert reg.status_code == 201
+    created = create_account(client, admin_headers, email, "MANAGER", full_name="Lockout Tester")
+    assert created.status_code == 201, created.text
+    code = created.json()["reg_code"]
 
     for _ in range(5):
-        res = client.post("/api/v1/auth/login", json={"email": email, "password": "BadPassword"})
+        res = client.post("/api/v1/auth/login", json={"reg_code": code, "mobile": "7999999991"})
         assert res.status_code == 401
 
-    # Even the correct password is refused while locked (429, no information about validity)
-    locked = client.post("/api/v1/auth/login", json={"email": email, "password": "Password@123"})
+    # Even the correct mobile is refused while locked (429, no information about validity)
+    locked = sign_in(client, email)
     assert locked.status_code == 429
 
     # A different account is not affected
-    other = client.post(
-        "/api/v1/auth/login",
-        json={"email": "admin@mediatehealthcare.com", "password": "Admin@123"},
-    )
+    other = sign_in(client, "admin@mediatehealthcare.com")
     assert other.status_code == 200
 
 
 def test_token_refresh_rotation(client: TestClient) -> None:
     """Ensure token refresh rotates the refresh token and returns new pair."""
-    login_res = client.post(
-        "/api/v1/auth/login",
-        json={"email": "admin@mediatehealthcare.com", "password": "Admin@123"},
-    )
+    login_res = sign_in(client, "admin@mediatehealthcare.com", "Admin@123")
     assert login_res.status_code == 200
     old_refresh = login_res.json()["refresh_token"]
 
@@ -86,10 +75,7 @@ def test_token_refresh_rotation(client: TestClient) -> None:
 
 def test_auth_me_endpoint(client: TestClient) -> None:
     """Ensure /auth/me returns current user identity with valid Bearer token."""
-    login_res = client.post(
-        "/api/v1/auth/login",
-        json={"email": "admin@mediatehealthcare.com", "password": "Admin@123"},
-    )
+    login_res = sign_in(client, "admin@mediatehealthcare.com", "Admin@123")
     access_token = login_res.json()["access_token"]
 
     me_res = client.get(
@@ -106,10 +92,7 @@ def test_auth_me_endpoint(client: TestClient) -> None:
 
 def test_logout(client: TestClient) -> None:
     """Ensure logout invalidates session."""
-    login_res = client.post(
-        "/api/v1/auth/login",
-        json={"email": "mr@mediatehealthcare.com", "password": "Mr@123"},
-    )
+    login_res = sign_in(client, "mr@mediatehealthcare.com", "Mr@123")
     access_token = login_res.json()["access_token"]
     refresh_token = login_res.json()["refresh_token"]
 
@@ -130,10 +113,7 @@ def test_logout(client: TestClient) -> None:
 
 def test_logout_all(client: TestClient) -> None:
     """Ensure logout-all revokes all sessions for the user."""
-    login_res = client.post(
-        "/api/v1/auth/login",
-        json={"email": "mr@mediatehealthcare.com", "password": "Mr@123"},
-    )
+    login_res = sign_in(client, "mr@mediatehealthcare.com", "Mr@123")
     access_token = login_res.json()["access_token"]
     refresh_token = login_res.json()["refresh_token"]
 
@@ -151,51 +131,8 @@ def test_logout_all(client: TestClient) -> None:
     assert refresh_res.status_code == 401
 
 
-def test_change_password(client: TestClient, admin_headers: dict[str, str]) -> None:
-    """Ensure password change updates credentials and invalidates active tokens."""
-    # Register a new user to test password change
-    reg_res = client.post(
-        "/api/v1/auth/register",
-        json={
-            "email": "pwdtest@mediatehealthcare.com",
-            "password": "OldPassword123",
-            "full_name": "Password Test User",
-            "role_code": "MR",
-        },
-        headers=admin_headers,
-    )
-    assert reg_res.status_code == 201
-
-    login_res = client.post(
-        "/api/v1/auth/login",
-        json={"email": "pwdtest@mediatehealthcare.com", "password": "OldPassword123"},
-    )
-    access_token = login_res.json()["access_token"]
-
-    change_res = client.post(
-        "/api/v1/auth/change-password",
-        json={"old_password": "OldPassword123", "new_password": "NewPassword123"},
-        headers={"Authorization": f"Bearer {access_token}"},
-    )
-    assert change_res.status_code == 200
-
-    # Old password fails
-    old_fail = client.post(
-        "/api/v1/auth/login",
-        json={"email": "pwdtest@mediatehealthcare.com", "password": "OldPassword123"},
-    )
-    assert old_fail.status_code == 401
-
-    # New password succeeds
-    new_ok = client.post(
-        "/api/v1/auth/login",
-        json={"email": "pwdtest@mediatehealthcare.com", "password": "NewPassword123"},
-    )
-    assert new_ok.status_code == 200
-
-
 def test_get_auth_config(client: TestClient) -> None:
-    """Ensure /auth/config returns dynamic roles and demo accounts in dev."""
+    """Ensure /auth/config returns dynamic roles and no credentials."""
     res = client.get("/api/v1/auth/config")
     assert res.status_code == 200
     data = res.json()
@@ -203,5 +140,4 @@ def test_get_auth_config(client: TestClient) -> None:
     assert "MR" in data["roles"]
     assert "MANAGER" in data["roles"]
     assert "ADMIN" in data["roles"]
-    assert "demo_accounts" in data
-    assert len(data["demo_accounts"]) >= 3
+    assert "demo_accounts" not in data  # no credentials or demo hints are ever published

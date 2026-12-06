@@ -6,15 +6,20 @@ import sys
 sys.path.insert(0, os.path.abspath("."))
 
 from fastapi.testclient import TestClient
+
 from app.main import app
 
 client = TestClient(app)
 
 
-def get_token(email: str, password: str) -> str:
-    res = client.post("/api/v1/auth/login", json={"email": email, "password": password})
+def get_token(reg_code: str, mobile: str, device: bool = False) -> str:
+    """Every role signs in with Registration Code + registered mobile (MR from a mobile device)."""
+    body: dict = {"reg_code": reg_code, "mobile": mobile}
+    if device:
+        body["device"] = {"device_id": "smoke-test-device-01", "platform": "android"}
+    res = client.post("/api/v1/auth/login", json=body)
     if res.status_code != 200:
-        raise RuntimeError(f"Login failed for {email}: {res.text}")
+        raise RuntimeError(f"Login failed for {reg_code}: {res.text}")
     return res.json()["access_token"]
 
 
@@ -23,9 +28,10 @@ def main() -> int:
     print("STARTING W5 SMOKE TESTS")
     print("=" * 60)
 
-    admin_token = get_token("admin@mediatehealthcare.com", "Admin@123")
-    manager_token = get_token("manager@mediatehealthcare.com", "Manager@123")
-    mr_token = get_token("mr@mediatehealthcare.com", "Mr@123")
+    # dev seed accounts (app/modules/users/seed.py)
+    admin_token = get_token("MED01", "8238848764")
+    manager_token = get_token("MED02", "7100000001")
+    mr_token = get_token("MED06", "7100000101", device=True)
 
     admin_h = {"Authorization": f"Bearer {admin_token}"}
     manager_h = {"Authorization": f"Bearer {manager_token}"}

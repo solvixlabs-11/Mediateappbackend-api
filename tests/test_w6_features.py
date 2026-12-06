@@ -2,9 +2,11 @@
 
 from fastapi.testclient import TestClient
 
+from tests.auth_helpers import sign_in
+
 
 def _login(client: TestClient, email: str, password: str) -> str:
-    res = client.post("/api/v1/auth/login", json={"email": email, "password": password})
+    res = sign_in(client, email, password)
     assert res.status_code == 200, f"Login failed for {email}: {res.text}"
     return res.json()["access_token"]
 

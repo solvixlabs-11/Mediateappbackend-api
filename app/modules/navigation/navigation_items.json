@@ -440,6 +440,20 @@
     "purpose": "Immutable system audit trail and security mutation ledger."
   },
   {
+    "id": 592,
+    "key": "utility-admin-panel-device-sessions",
+    "label": "Device Sessions",
+    "path": "/utility/admin-panel/device-sessions",
+    "group": "utility",
+    "groupLabel": "Utility",
+    "subgroup": "Admin Panel",
+    "requiredPermission": "security:read",
+    "status": "HAVE",
+    "tier": "T3",
+    "ourApp": "Single active device sessions, revoke, security events",
+    "purpose": "See who is signed in on which phone, release a lost device, and review sign-in security events."
+  },
+  {
     "id": 62,
     "key": "utility-admin-panel-induction-master",
     "label": "Induction Master",

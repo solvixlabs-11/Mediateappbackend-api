@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from fastapi.testclient import TestClient
 
+from tests.auth_helpers import sign_in
+
 
 def get_auth_token(client: TestClient, role: str) -> str:
     """Helper to acquire JWT bearer token for role."""
@@ -13,7 +15,7 @@ def get_auth_token(client: TestClient, role: str) -> str:
         "mr": ("mr@mediatehealthcare.com", "Mr@123"),
     }
     email, password = creds[role]
-    resp = client.post("/api/v1/auth/login", json={"email": email, "password": password})
+    resp = sign_in(client, email, password)
     assert resp.status_code == 200, resp.text
     return resp.json()["access_token"]
 

@@ -3,8 +3,11 @@
 Final policy (three roles only):
 
 * ADMIN   - organisation-wide view / create / edit / delete / approval management.
-* MANAGER - assigned MRs only; view + approve/reject. No create, edit or delete of any record.
+* MANAGER - everything an MR can do for themselves (punch in/out, visits, customers, meetings, DCR, leave/tour
+            requests ...) PLUS their assigned team: view it and approve/reject its submissions. Team scope is enforced
+            in the services / ``core.visibility``. No edit or delete of any record, own or team.
 * MR      - own data only; view + submit (attendance, visits, reports, leave/tour requests). No edit/delete/approve.
+* Edit and delete are ADMIN only (every PUT/PATCH/DELETE is refused to MANAGER and MR by default-deny).
 
 This module is the *first* gate: any POST/PUT/PATCH/DELETE that is not explicitly listed for the caller's role
 is refused with HTTP 403 - so a newly added endpoint is admin-only until someone deliberately opens it up.
@@ -85,7 +88,7 @@ MANAGER_DECIDE: frozenset[tuple[str, str]] = frozenset(
 )
 
 ROLE_ALLOWED: dict[str, frozenset[tuple[str, str]]] = {
-    "MANAGER": COMMON | MANAGER_DECIDE,
+    "MANAGER": COMMON | MR_SUBMIT | MANAGER_DECIDE,
     "MR": COMMON | MR_SUBMIT,
 }
 
@@ -104,11 +107,13 @@ MR_SUBMIT_PERMISSIONS = frozenset(
 
 
 def effective_permissions(role_code: str, permissions: list[str] | set[str]) -> list[str]:
-    """Policy-filtered permission list: ADMIN keeps all; MANAGER = view + approve; MR = view + submit."""
+    """Policy-filtered permission list: ADMIN keeps all; MANAGER = MR submit set + view + approve; MR = view + submit."""
     if role_code in ADMIN_ROLES:
         return sorted(permissions)
     if role_code == "MANAGER":
         keep = [p for p in permissions if p.endswith(":read") or p.endswith(":approve") or p.startswith("auth:")]
+        # a Manager has every operational (submit) permission an MR has; this does not depend on stale role rows
+        keep = sorted({*keep, *MR_SUBMIT_PERMISSIONS})
     else:
         keep = [
             p

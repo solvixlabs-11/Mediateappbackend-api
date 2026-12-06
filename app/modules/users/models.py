@@ -3,7 +3,18 @@
 from datetime import datetime
 from typing import TYPE_CHECKING
 
-from sqlalchemy import BigInteger, Boolean, DateTime, Float, ForeignKey, Integer, String
+from sqlalchemy import (
+    BigInteger,
+    Boolean,
+    DateTime,
+    Float,
+    ForeignKey,
+    Index,
+    Integer,
+    String,
+    text,
+    true,
+)
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base
@@ -71,11 +82,23 @@ class User(Base, StandardAuditMixin):
     """User account entity."""
 
     __tablename__ = "users"
+    __table_args__ = (
+        Index(
+            "uq_users_registration_code",
+            "registration_code",
+            unique=True,
+            sqlite_where=text("registration_code IS NOT NULL"),
+            mssql_where=text("registration_code IS NOT NULL"),
+        ),
+    )
 
     email: Mapped[str] = mapped_column(String(255), unique=True, nullable=False, index=True)
     hashed_password: Mapped[str] = mapped_column(String(255), nullable=False)
     full_name: Mapped[str] = mapped_column(String(100), nullable=False)
     phone: Mapped[str | None] = mapped_column(String(20), nullable=True)
+    # Canonical Registration Code (e.g. MED01), the sign-in identifier together with the mobile number.
+    # Unique among users that have one (filtered unique index below); see normalize_reg_code.
+    registration_code: Mapped[str | None] = mapped_column(String(20), nullable=True)
     role_id: Mapped[int] = mapped_column(
         BigInteger,
         ForeignKey("roles.id"),
@@ -160,7 +183,12 @@ class EmployeeProfile(Base):
     user_id: Mapped[int] = mapped_column(
         BigInteger, ForeignKey("users.id", ondelete="CASCADE"), unique=True, nullable=False, index=True
     )
-    reg_code: Mapped[str | None] = mapped_column(String(50), nullable=True)
+    # NOTE: the Registration Code now lives in ``users.registration_code``. The old ``employee_profiles.reg_code``
+    # database column is legacy (kept, no longer read or written); ``reg_code`` below is a compatibility view.
+    # Admin switch for Registration Code + Mobile sign-in, independent of the account's active flag.
+    login_enabled: Mapped[bool] = mapped_column(
+        Boolean, default=True, server_default=true(), nullable=False
+    )
     dob: Mapped[str | None] = mapped_column(String(20), nullable=True)
     doj: Mapped[str | None] = mapped_column(String(20), nullable=True)
     delay_days: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
@@ -202,4 +230,21 @@ class EmployeeProfile(Base):
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now, nullable=False)
 
     user: Mapped["User"] = relationship("User", back_populates="employee_profile", lazy="joined")
+
+    @property
+    def reg_code(self) -> str | None:
+        """The employee's Registration Code (stored on the user record)."""
+        return self.user.registration_code if self.user is not None else None
+
+    @reg_code.setter
+    def reg_code(self, value: str | None) -> None:
+        user = self.user
+        if user is None and self.user_id is not None:
+            from sqlalchemy.orm import object_session
+
+            session = object_session(self)
+            user = session.get(User, self.user_id) if session is not None else None
+        if user is None:
+            raise ValueError("set the Registration Code on the User (users.registration_code), not on a detached profile")
+        user.registration_code = value
 
