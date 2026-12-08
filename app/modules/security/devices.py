@@ -124,16 +124,41 @@ class DeviceService:
         ip_address: str | None,
         request_id: str | None = None,
     ) -> None:
-        """Single active device: refuse a new mobile login while another session is live.
+        """Single active device: one live mobile session per account.
 
-        No exception is made for "the same device": an app reinstall or cleared app data produces a new
-        client-side id, and the server cannot tell a re-install from a second phone, so any live session
-        blocks the login until the user logs out or an Admin revokes it.
+        * Same account + same device id: the previous session is revoked and replaced by the new one (a
+          relaunch, cleared tokens or a stale session on the same phone must not lock the user out).
+        * Same account + a different device id: refused with 409 until the user logs out there or an Admin
+          revokes that session. Never two live sessions.
         """
         now = datetime.now(UTC)
         self.sweep_expired(user.id, now)
-        live = self.other_active_session(user.id, now)
+        live_sessions = (
+            self.db.query(RefreshToken)
+            .filter(
+                RefreshToken.user_id == user.id,
+                RefreshToken.is_revoked == False,  # noqa: E712
+                RefreshToken.device_id.isnot(None),
+                RefreshToken.expires_at > now,
+            )
+            .all()
+        )
+        live = next((t for t in live_sessions if t.device_id != info.device_id), None)
         if live is None:
+            if live_sessions:
+                for token in live_sessions:
+                    token.is_revoked = True
+                self.db.flush()
+                SecurityEventService.record(
+                    self.db,
+                    sec_events.SESSION_REVOKED,
+                    risk="LOW",
+                    user_id=user.id,
+                    device_id=info.device_id,
+                    ip_address=ip_address,
+                    request_id=request_id,
+                    description="Previous session on the same device replaced by a new login",
+                )
             return
         SecurityEventService.record(
             self.db,

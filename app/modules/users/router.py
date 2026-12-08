@@ -102,7 +102,7 @@ def get_users_summary(
 ) -> UserSummaryResponse:
     """Get total, active, and pending user subscription counts for Employee Master."""
     service = UserService(db)
-    return service.get_users_summary()
+    return service.get_users_summary(current_user)
 
 
 @router.get(
@@ -116,7 +116,7 @@ def list_managers(
 ) -> list[ManagerSummary]:
     """List eligible managers and administrators for MR assignment."""
     service = UserService(db)
-    return service.get_managers_list()
+    return service.get_managers_list(current_user)
 
 
 @router.get(

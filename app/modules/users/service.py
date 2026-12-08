@@ -623,11 +623,13 @@ class UserService:
                 team_mrs.append(self.to_user_response(mr, managers))
         return team_mrs
 
-    def get_managers_list(self) -> list[ManagerSummary]:
-        """Get list of active managers for dropdown selection."""
+    def get_managers_list(self, current_user: User | None = None) -> list[ManagerSummary]:
+        """Get list of active managers for dropdown selection (a Manager only ever sees themselves)."""
         managers = self.repo.get_users_by_role("MANAGER")
         admins = self.repo.get_users_by_role("ADMIN")
         all_eligible = managers + admins
+        if current_user is not None and not (current_user.role and current_user.role.code in ("ADMIN", "ERP ADMIN")):
+            all_eligible = [m for m in all_eligible if m.id == current_user.id]
         return [
             ManagerSummary(
                 id=m.id,
@@ -985,15 +987,21 @@ class UserService:
         )
         self.db.add(log)
 
-    def get_users_summary(self) -> dict[str, int]:
-        """Summary subscription metrics for Employee Master."""
-        total = self.db.query(User).count()
-        active = self.db.query(User).filter(User.is_active == True).count()
-        pending = max(0, total - active)
+    def get_users_summary(self, current_user: User | None = None) -> dict[str, int]:
+        """Summary metrics for Employee Master, limited to the accounts the caller may see."""
+        from app.core.visibility import visible_user_ids
+
+        query = self.db.query(User).filter(User.is_deleted == False)  # noqa: E712
+        if current_user is not None:
+            scope = visible_user_ids(self.db, current_user)  # None = whole organisation (Admin)
+            if scope is not None:
+                query = query.filter(User.id.in_(scope or [0]))
+        total = query.count()
+        active = query.filter(User.is_active == True).count()  # noqa: E712
         return {
             "total_subscriptions": total,
             "active_subscriptions": active,
-            "pending_subscriptions": pending,
+            "pending_subscriptions": max(0, total - active),
         }
 
     def force_logout(self, user_id: int, admin_id: int) -> dict[str, Any]:

@@ -269,8 +269,21 @@ class DcrRepository:
             query = query.filter(DcrVisit.customer_type == customer_type)
         if call_purpose:
             query = query.filter(DcrVisit.call_purpose == call_purpose)
-        return (
-            query.options(
+        # Page the narrow id column first, then load the full rows without an ORDER BY. Sorting the wide
+        # rows (they carry nvarchar(max) columns) made SQL Server wait ~25 s for a memory grant.
+        ids = [
+            row[0]
+            for row in query.with_entities(DcrVisit.id)
+            .order_by(DcrVisit.dcr_date.desc(), DcrVisit.call_time.desc(), DcrVisit.id.desc())
+            .offset(skip)
+            .limit(limit)
+            .all()
+        ]
+        if not ids:
+            return []
+        rows = (
+            self.db.query(DcrVisit)
+            .options(
                 joinedload(DcrVisit.doctor),
                 joinedload(DcrVisit.chemist),
                 joinedload(DcrVisit.hospital),
@@ -278,11 +291,11 @@ class DcrRepository:
                 joinedload(DcrVisit.user),
                 joinedload(DcrVisit.post_call_analysis),
             )
-            .order_by(DcrVisit.dcr_date.desc(), DcrVisit.call_time.desc())
-            .offset(skip)
-            .limit(limit)
+            .filter(DcrVisit.id.in_(ids))
             .all()
         )
+        position = {visit_id: i for i, visit_id in enumerate(ids)}
+        return sorted(rows, key=lambda v: position[v.id])
 
     # 3. FOLLOW-UPS
     def create_follow_up(
