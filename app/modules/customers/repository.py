@@ -3,7 +3,7 @@
 from collections.abc import Sequence
 from datetime import date
 
-from sqlalchemy import or_
+from sqlalchemy import ColumnElement, or_
 from sqlalchemy.orm import Session, selectinload
 
 from app.modules.customers.models import (
@@ -30,6 +30,7 @@ class CustomerRepository:
     def list_doctors(
         self,
         accessible_territory_ids: Sequence[int] | None = None,
+        scope_clause: ColumnElement[bool] | None = None,
         search: str | None = None,
         specialization: str | None = None,
         category: str | None = None,
@@ -45,6 +46,8 @@ class CustomerRepository:
         )
         if accessible_territory_ids is not None:
             query = query.filter(Doctor.territory_id.in_(accessible_territory_ids))
+        if scope_clause is not None:
+            query = query.filter(scope_clause)
         if active_only:
             query = query.filter(Doctor.is_active == True)  # noqa: E712
         if specialization:
@@ -121,6 +124,7 @@ class CustomerRepository:
     def list_hospitals(
         self,
         accessible_territory_ids: Sequence[int] | None = None,
+        scope_clause: ColumnElement[bool] | None = None,
         search: str | None = None,
         hospital_type: str | None = None,
         active_only: bool = True,
@@ -131,6 +135,8 @@ class CustomerRepository:
         query = self.db.query(Hospital).filter(Hospital.is_deleted == False)  # noqa: E712
         if accessible_territory_ids is not None:
             query = query.filter(Hospital.territory_id.in_(accessible_territory_ids))
+        if scope_clause is not None:
+            query = query.filter(scope_clause)
         if active_only:
             query = query.filter(Hospital.is_active == True)  # noqa: E712
         if hospital_type:
@@ -237,6 +243,7 @@ class CustomerRepository:
     def list_chemists(
         self,
         accessible_territory_ids: Sequence[int] | None = None,
+        scope_clause: ColumnElement[bool] | None = None,
         search: str | None = None,
         active_only: bool = True,
         skip: int = 0,
@@ -246,6 +253,8 @@ class CustomerRepository:
         query = self.db.query(Chemist).filter(Chemist.is_deleted == False)  # noqa: E712
         if accessible_territory_ids is not None:
             query = query.filter(Chemist.territory_id.in_(accessible_territory_ids))
+        if scope_clause is not None:
+            query = query.filter(scope_clause)
         if active_only:
             query = query.filter(Chemist.is_active == True)  # noqa: E712
         if search:
@@ -310,6 +319,7 @@ class CustomerRepository:
     def list_stockists(
         self,
         accessible_territory_ids: Sequence[int] | None = None,
+        scope_clause: ColumnElement[bool] | None = None,
         search: str | None = None,
         active_only: bool = True,
         skip: int = 0,
@@ -319,6 +329,8 @@ class CustomerRepository:
         query = self.db.query(Stockist).filter(Stockist.is_deleted == False)  # noqa: E712
         if accessible_territory_ids is not None:
             query = query.filter(Stockist.territory_id.in_(accessible_territory_ids))
+        if scope_clause is not None:
+            query = query.filter(scope_clause)
         if active_only:
             query = query.filter(Stockist.is_active == True)  # noqa: E712
         if search:

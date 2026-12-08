@@ -492,6 +492,8 @@ def test_effective_permissions_match_the_role_policy(client: TestClient, org: Or
     assert not [p for p in mgr if p.endswith((":delete", ":manage_roles", ":manage")) or p in ("users:write", "settings:write", "tasks:write")]
     assert any(p.endswith(":approve") for p in mgr) and "reports:read" in mgr
     assert "attendance:checkin" in mgr and "dcr:write" in mgr  # a manager carries every MR operational permission
+    assert "leaves:approve" in mgr and "tours:approve" in mgr  # a manager can decide their team's leave/tour requests
     assert not [p for p in mr if p.endswith((":approve", ":delete", ":manage_roles", ":manage")) or p in ("users:write", "settings:write", "tasks:write")]
     assert "attendance:checkin" in mr and "dcr:write" in mr
+    assert "customers:write" in mr  # an MR may register a new doctor/chemist/stockist/hospital in the field
     assert "users:write" in adm and "customers:write" in adm and "security:manage" in adm

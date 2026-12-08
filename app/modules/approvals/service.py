@@ -163,7 +163,13 @@ class ApprovalService:
             raise self._not_found(req.id)
         # ... and hold the permission for this specific approval type.
         needed = APPROVE_PERMISSION_BY_TYPE.get(req.entity_type)
-        held = {p.code for p in approver.role.permissions} if approver.role else set()
+        from app.core.rbac import effective_permissions  # local import, as in core.dependencies
+
+        held = (
+            set(effective_permissions(role, {p.code for p in approver.role.permissions}))
+            if approver.role
+            else set()
+        )
         if needed is None or needed not in held:
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,

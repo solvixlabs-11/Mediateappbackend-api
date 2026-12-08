@@ -106,6 +106,17 @@ MR_SUBMIT_PERMISSIONS = frozenset(
 )
 
 
+# Approvals a Manager decides for their own team (team scope is checked in the services). Like the submit set,
+# this is policy, so it does not depend on the MANAGER role's database rows listing each code.
+MANAGER_APPROVE_PERMISSIONS = frozenset(
+    {
+        "leaves:approve",
+        "tours:approve",
+        "dcr:approve",
+    }
+)
+
+
 def effective_permissions(role_code: str, permissions: list[str] | set[str]) -> list[str]:
     """Policy-filtered permission list: ADMIN keeps all; MANAGER = MR submit set + view + approve; MR = view + submit."""
     if role_code in ADMIN_ROLES:
@@ -113,6 +124,11 @@ def effective_permissions(role_code: str, permissions: list[str] | set[str]) -> 
     if role_code == "MANAGER":
         keep = [p for p in permissions if p.endswith(":read") or p.endswith(":approve") or p.startswith("auth:")]
         # a Manager has every operational (submit) permission an MR has; this does not depend on stale role rows
+        keep = sorted({*keep, *MR_SUBMIT_PERMISSIONS, *MANAGER_APPROVE_PERMISSIONS})
+    elif role_code == "MR":
+        keep = [p for p in permissions if p.endswith(":read") or p.startswith("auth:")]
+        # an MR always carries the submit set (check-in, visits, new customer ...), like a Manager does;
+        # it must not depend on whether the MR role's database rows happen to list each one
         keep = sorted({*keep, *MR_SUBMIT_PERMISSIONS})
     else:
         keep = [

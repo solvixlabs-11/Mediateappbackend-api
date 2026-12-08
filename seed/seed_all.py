@@ -4,6 +4,7 @@ Usage:
     python -m seed.seed_all
     python -m seed.seed_all --dev
     python -m seed.seed_all --only designations,divisions
+    python -m seed.seed_all --only real_locations
     python -m seed.seed_all --skip doctors,chemists
 """
 
@@ -34,6 +35,7 @@ from seed import (
     seed_cities,
     seed_areas,
     seed_territories,
+    seed_real_locations,
     seed_users,
     seed_hospitals,
     seed_doctors,
@@ -71,6 +73,7 @@ SEEDERS = [
     ("cities", seed_cities.run, False),
     ("areas", seed_areas.run, False),
     ("territories", seed_territories.run, False),
+    ("real_locations", seed_real_locations.run, False),
     ("users", seed_users.run, False),
     ("hospitals", seed_hospitals.run, False),
     ("doctors", seed_doctors.run, False),

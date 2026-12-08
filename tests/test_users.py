@@ -181,3 +181,16 @@ def test_profile_endpoints(client: TestClient) -> None:
     assert client.get(
         "/api/v1/users/me/profile", headers={"Authorization": f"Bearer {mr_token}"}
     ).json()["phone"] != "+919111122222"
+
+
+def test_admin_can_find_a_user_by_registration_code(client: TestClient) -> None:
+    """Everyone signs in with a Registration Code, so the admin must be able to search by it (any casing)."""
+    admin_token = get_token(client, "admin@mediatehealthcare.com", "Admin@123")
+    headers = {"Authorization": f"Bearer {admin_token}"}
+    items = client.get("/api/v1/users", params={"page_size": 100}, headers=headers).json()["items"]
+    coded = next(u for u in items if u.get("reg_code"))
+    code = coded["reg_code"]
+    short = "med" + str(int(code[3:]))  # MED06 -> med6
+    for term in (code, code.lower(), short):
+        found = client.get("/api/v1/users", params={"search": term}, headers=headers).json()["items"]
+        assert coded["id"] in {u["id"] for u in found}, term

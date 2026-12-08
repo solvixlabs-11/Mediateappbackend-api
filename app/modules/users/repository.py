@@ -5,10 +5,30 @@ from collections.abc import Sequence
 from sqlalchemy import or_
 from sqlalchemy.orm import Session, joinedload, selectinload
 
+from app.common.validators import normalize_reg_code
 from app.db.mixins import utc_now
 from app.modules.auth.models import RefreshToken
 from app.modules.territories.models import UserTerritoryAssignment
 from app.modules.users.models import ManagerMRAssignment, Role, User
+
+
+def _user_search_filter(search: str):
+    """Match name, email, phone or Registration Code (``MED06``; ``med6`` / ``MED-006`` also find MED06)."""
+    term = search.strip()
+    pattern = f"%{term}%"
+    clauses = [
+        User.full_name.ilike(pattern),
+        User.email.ilike(pattern),
+        User.phone.ilike(pattern),
+        User.registration_code.ilike(pattern),
+    ]
+    try:
+        canonical = normalize_reg_code(term)
+    except ValueError:
+        canonical = None
+    if canonical:
+        clauses.append(User.registration_code == canonical)
+    return or_(*clauses)
 
 
 class UserRepository:
@@ -83,14 +103,7 @@ class UserRepository:
             query = query.filter(User.is_active == is_active)
 
         if search:
-            pattern = f"%{search.strip()}%"
-            query = query.filter(
-                or_(
-                    User.full_name.ilike(pattern),
-                    User.email.ilike(pattern),
-                    User.phone.ilike(pattern),
-                )
-            )
+            query = query.filter(_user_search_filter(search))
 
         return query.order_by(User.id.desc()).offset(skip).limit(limit).all()
 
@@ -116,14 +129,7 @@ class UserRepository:
             query = query.filter(User.is_active == is_active)
 
         if search:
-            pattern = f"%{search.strip()}%"
-            query = query.filter(
-                or_(
-                    User.full_name.ilike(pattern),
-                    User.email.ilike(pattern),
-                    User.phone.ilike(pattern),
-                )
-            )
+            query = query.filter(_user_search_filter(search))
 
         return query.count()
 

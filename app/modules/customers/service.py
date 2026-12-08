@@ -3,7 +3,6 @@
 import csv
 import io
 import math
-from collections.abc import Sequence
 
 from fastapi import HTTPException, status
 from sqlalchemy.orm import Session
@@ -35,6 +34,7 @@ from app.modules.customers.schemas import (
     StockistResponse,
     StockistUpdate,
 )
+from app.modules.customers.scope import CustomerScope, in_scope, scope_filter, scope_for_user
 from app.modules.settings.service import SettingsService
 from app.modules.territories.repository import TerritoryRepository
 from app.modules.users.models import User
@@ -56,6 +56,12 @@ def haversine_distance_meters(lat1: float, lon1: float, lat2: float, lon2: float
     return radius_earth_m * c
 
 
+def _scope_conditions(model: type, scope: CustomerScope | None) -> list:
+    """``scope_filter`` as a list, for splatting into ``.filter(...)`` (empty = no limit)."""
+    clause = scope_filter(model, scope)
+    return [] if clause is None else [clause]
+
+
 class CustomerService:
     """Business service for Doctors, Hospitals, Chemists, Stockists, and Nearby queries."""
 
@@ -64,17 +70,6 @@ class CustomerService:
         self.repo = CustomerRepository(db)
         self.territory_repo = TerritoryRepository(db)
         self.settings = get_settings()
-
-    def get_user_accessible_territories(self, current_user: User) -> Sequence[int] | None:
-        """Resolve accessible territory IDs based on user role."""
-        if current_user.role and current_user.role.code in ("ADMIN", "MANAGER"):
-            return None  # Unrestricted access for admin and manager
-
-        territories = self.territory_repo.get_user_territories(current_user.id)
-        if not territories:
-            # Fallback: if user has no assigned territory yet, allow access to all territories
-            return None
-        return [t.id for t in territories]
 
     # DOCTORS
     def list_doctors(
@@ -88,9 +83,8 @@ class CustomerService:
         limit: int = 50,
     ) -> list[DoctorResponse]:
         """List doctors respecting territory scoping."""
-        t_ids = self.get_user_accessible_territories(current_user)
         doctors = self.repo.list_doctors(
-            accessible_territory_ids=t_ids,
+            scope_clause=scope_filter(Doctor, scope_for_user(self.db, current_user)),
             search=search,
             specialization=specialization,
             category=category,
@@ -108,8 +102,7 @@ class CustomerService:
                 status_code=status.HTTP_404_NOT_FOUND,
                 detail=f"Doctor with ID {doctor_id} not found",
             )
-        t_ids = self.get_user_accessible_territories(current_user)
-        if t_ids is not None and doc.territory_id not in t_ids:
+        if not in_scope(doc, scope_for_user(self.db, current_user)):
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
                 detail="Doctor is outside your assigned territory scope",
@@ -320,9 +313,8 @@ class CustomerService:
         limit: int = 50,
     ) -> list[HospitalResponse]:
         """List hospitals."""
-        t_ids = self.get_user_accessible_territories(current_user)
         hospitals = self.repo.list_hospitals(
-            accessible_territory_ids=t_ids,
+            scope_clause=scope_filter(Hospital, scope_for_user(self.db, current_user)),
             search=search,
             hospital_type=hospital_type,
             active_only=active_only,
@@ -374,8 +366,7 @@ class CustomerService:
                 status_code=status.HTTP_404_NOT_FOUND,
                 detail=f"Hospital with ID {hospital_id} not found",
             )
-        t_ids = self.get_user_accessible_territories(current_user)
-        if t_ids is not None and hsp.territory_id is not None and hsp.territory_id not in t_ids:
+        if not in_scope(hsp, scope_for_user(self.db, current_user)):
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
                 detail="Hospital is outside your assigned territory scope",
@@ -409,9 +400,8 @@ class CustomerService:
         limit: int = 50,
     ) -> list[ChemistResponse]:
         """List chemists."""
-        t_ids = self.get_user_accessible_territories(current_user)
         chemists = self.repo.list_chemists(
-            accessible_territory_ids=t_ids,
+            scope_clause=scope_filter(Chemist, scope_for_user(self.db, current_user)),
             search=search,
             active_only=active_only,
             skip=skip,
@@ -448,8 +438,7 @@ class CustomerService:
                 status_code=status.HTTP_404_NOT_FOUND,
                 detail=f"Chemist with ID {chemist_id} not found",
             )
-        t_ids = self.get_user_accessible_territories(current_user)
-        if t_ids is not None and chm.territory_id is not None and chm.territory_id not in t_ids:
+        if not in_scope(chm, scope_for_user(self.db, current_user)):
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
                 detail="Chemist is outside your assigned territory scope",
@@ -483,9 +472,8 @@ class CustomerService:
         limit: int = 50,
     ) -> list[StockistResponse]:
         """List stockists."""
-        t_ids = self.get_user_accessible_territories(current_user)
         stockists = self.repo.list_stockists(
-            accessible_territory_ids=t_ids,
+            scope_clause=scope_filter(Stockist, scope_for_user(self.db, current_user)),
             search=search,
             active_only=active_only,
             skip=skip,
@@ -523,8 +511,7 @@ class CustomerService:
                 status_code=status.HTTP_404_NOT_FOUND,
                 detail=f"Stockist with ID {stockist_id} not found",
             )
-        t_ids = self.get_user_accessible_territories(current_user)
-        if t_ids is not None and stk.territory_id is not None and stk.territory_id not in t_ids:
+        if not in_scope(stk, scope_for_user(self.db, current_user)):
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
                 detail="Stockist is outside your assigned territory scope",
@@ -558,6 +545,8 @@ class CustomerService:
     ) -> list[NearbyCustomerItem]:
         """Find doctors, chemists, stockists, and hospitals within radius_meters."""
         results: list[NearbyCustomerItem] = []
+        # Same visibility as the customer lists: nearby must not reveal customers outside the caller's scope.
+        scope = scope_for_user(self.db, current_user) if current_user is not None else None
         settings_svc = SettingsService(self.db)
         doc_radius = settings_svc.get_geofence_radius("DOCTOR")
         chm_radius = settings_svc.get_geofence_radius("CHEMIST")
@@ -570,6 +559,7 @@ class CustomerService:
                 Doctor.is_deleted == False,  # noqa: E712
                 Doctor.latitude.isnot(None),
                 Doctor.longitude.isnot(None),
+                *_scope_conditions(Doctor, scope),
             )
             .all()
         )
@@ -600,6 +590,7 @@ class CustomerService:
                 Chemist.is_deleted == False,  # noqa: E712
                 Chemist.latitude.isnot(None),
                 Chemist.longitude.isnot(None),
+                *_scope_conditions(Chemist, scope),
             )
             .all()
         )
@@ -630,6 +621,7 @@ class CustomerService:
                 Hospital.is_deleted == False,  # noqa: E712
                 Hospital.latitude.isnot(None),
                 Hospital.longitude.isnot(None),
+                *_scope_conditions(Hospital, scope),
             )
             .all()
         )
@@ -660,6 +652,7 @@ class CustomerService:
                 Stockist.is_deleted == False,  # noqa: E712
                 Stockist.latitude.isnot(None),
                 Stockist.longitude.isnot(None),
+                *_scope_conditions(Stockist, scope),
             )
             .all()
         )

@@ -462,15 +462,14 @@ class DcrService:
         """Most recent valid visit to a customer that the caller is allowed to see (MR own, Manager team, Admin all)."""
         ctype = customer_type.upper()
         self._require_customer_exists(ctype, customer_id)
-        # Same territory rule the customer APIs use: an MR restricted to territories may not look up a customer
-        # that belongs to a different territory.
-        from app.modules.customers.service import CustomerService
+        # Same visibility rule the customer APIs use (own territories + own additions; team for a manager):
+        # a customer that belongs to someone else's territory may not be looked up.
+        from app.modules.customers.scope import in_scope, scope_for_user
 
-        t_ids = CustomerService(self.db).get_user_accessible_territories(current_user)
         model = {"DOCTOR": Doctor, "CHEMIST": Chemist, "HOSPITAL": Hospital, "STOCKIST": Stockist}[ctype]
         customer = self.db.get(model, customer_id)
         terr = getattr(customer, "territory_id", None)
-        if t_ids is not None and terr is not None and terr not in t_ids:
+        if terr is not None and not in_scope(customer, scope_for_user(self.db, current_user)):
             raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="This customer is outside your territory.")
 
         effective_user_id, allowed_ids = resolve_record_scope(self.db, current_user, None)

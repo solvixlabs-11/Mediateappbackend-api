@@ -7,6 +7,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.modules.customers.models import Chemist
+from app.modules.customers.scope import scope_filter, scope_for_user_ids
 from app.modules.reports.base import BaseReport
 from app.modules.reports.engine.registry import ReportEngineRegistry
 from app.modules.reports.schemas import ReportColumn
@@ -33,7 +34,11 @@ class ChemistListReport(BaseReport):
         ]
 
     def run_query(self, db: Session, filters: Any, user_ids: list[int] | None, start_utc: datetime | None, end_utc: datetime | None) -> list[dict[str, Any]]:
-        chemists = db.execute(select(Chemist)).scalars().all()
+        stmt = select(Chemist).where(Chemist.is_deleted == False)  # noqa: E712
+        clause = scope_filter(Chemist, scope_for_user_ids(db, user_ids))
+        if clause is not None:
+            stmt = stmt.where(clause)
+        chemists = db.execute(stmt).scalars().all()
         t_cache = {t.id: t.name for t in db.execute(select(Territory)).scalars().all()}
         rows = []
         for c in chemists:

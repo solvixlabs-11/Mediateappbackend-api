@@ -1,0 +1,277 @@
+{
+  "_note": "Real HQ territories from the employee export (ExportXLS_users.xlsx). One territory per HQ city. Seeded by seed/seed_real_locations.py; never deletes or changes the demo territories.",
+  "states": [
+    {
+      "code": "GJ",
+      "name": "Gujarat"
+    },
+    {
+      "code": "MH",
+      "name": "Maharashtra"
+    },
+    {
+      "code": "OD",
+      "name": "Odisha"
+    },
+    {
+      "code": "CG",
+      "name": "Chhattisgarh"
+    },
+    {
+      "code": "JH",
+      "name": "Jharkhand"
+    },
+    {
+      "code": "UP",
+      "name": "Uttar Pradesh"
+    }
+  ],
+  "territories": [
+    {
+      "code": "CG-BILASPUR",
+      "name": "Bilaspur",
+      "headquarters": "Bilaspur",
+      "state_code": "CG"
+    },
+    {
+      "code": "CG-DURG",
+      "name": "Durg",
+      "headquarters": "Durg",
+      "state_code": "CG"
+    },
+    {
+      "code": "CG-RAIPUR",
+      "name": "Raipur",
+      "headquarters": "Raipur",
+      "state_code": "CG"
+    },
+    {
+      "code": "GJ-AHMEDABAD",
+      "name": "Ahmedabad",
+      "headquarters": "Ahmedabad",
+      "state_code": "GJ"
+    },
+    {
+      "code": "GJ-BHAVNAGAR",
+      "name": "Bhavnagar",
+      "headquarters": "Bhavnagar",
+      "state_code": "GJ"
+    },
+    {
+      "code": "GJ-GODHRA",
+      "name": "Godhra",
+      "headquarters": "Godhra",
+      "state_code": "GJ"
+    },
+    {
+      "code": "GJ-JAMNAGAR",
+      "name": "Jamnagar",
+      "headquarters": "Jamnagar",
+      "state_code": "GJ"
+    },
+    {
+      "code": "GJ-PALANPUR",
+      "name": "Palanpur",
+      "headquarters": "Palanpur",
+      "state_code": "GJ"
+    },
+    {
+      "code": "GJ-SURAT",
+      "name": "Surat",
+      "headquarters": "Surat",
+      "state_code": "GJ"
+    },
+    {
+      "code": "GJ-VADODARA",
+      "name": "Vadodara",
+      "headquarters": "Vadodara",
+      "state_code": "GJ"
+    },
+    {
+      "code": "JH-JAMSHEDPUR",
+      "name": "Jamshedpur",
+      "headquarters": "Jamshedpur",
+      "state_code": "JH"
+    },
+    {
+      "code": "JH-RANCHI",
+      "name": "Ranchi",
+      "headquarters": "Ranchi",
+      "state_code": "JH"
+    },
+    {
+      "code": "MH-KOLHAPUR",
+      "name": "Kolhapur",
+      "headquarters": "Kolhapur",
+      "state_code": "MH"
+    },
+    {
+      "code": "MH-LATUR",
+      "name": "Latur",
+      "headquarters": "Latur",
+      "state_code": "MH"
+    },
+    {
+      "code": "MH-PUNE",
+      "name": "Pune",
+      "headquarters": "Pune",
+      "state_code": "MH"
+    },
+    {
+      "code": "MH-SANGLI",
+      "name": "Sangli",
+      "headquarters": "Sangli",
+      "state_code": "MH"
+    },
+    {
+      "code": "MH-SOLAPUR",
+      "name": "Solapur",
+      "headquarters": "Solapur",
+      "state_code": "MH"
+    },
+    {
+      "code": "OD-BALASORE",
+      "name": "Balasore",
+      "headquarters": "Balasore",
+      "state_code": "OD"
+    },
+    {
+      "code": "OD-BARGARH",
+      "name": "Bargarh",
+      "headquarters": "Bargarh",
+      "state_code": "OD"
+    },
+    {
+      "code": "OD-BERHAMPUR",
+      "name": "Berhampur",
+      "headquarters": "Berhampur",
+      "state_code": "OD"
+    },
+    {
+      "code": "OD-BHUBANESWAR",
+      "name": "Bhubaneswar",
+      "headquarters": "Bhubaneswar",
+      "state_code": "OD"
+    },
+    {
+      "code": "OD-CUTTACK",
+      "name": "Cuttack",
+      "headquarters": "Cuttack",
+      "state_code": "OD"
+    },
+    {
+      "code": "OD-JEYPORE",
+      "name": "Jeypore",
+      "headquarters": "Jeypore",
+      "state_code": "OD"
+    },
+    {
+      "code": "OD-ROURKELA",
+      "name": "Rourkela",
+      "headquarters": "Rourkela",
+      "state_code": "OD"
+    },
+    {
+      "code": "OD-SAMBALPUR",
+      "name": "Sambalpur",
+      "headquarters": "Sambalpur",
+      "state_code": "OD"
+    },
+    {
+      "code": "UP-AYODHYA",
+      "name": "Ayodhya",
+      "headquarters": "Ayodhya",
+      "state_code": "UP"
+    },
+    {
+      "code": "UP-AZAMGARH",
+      "name": "Azamgarh",
+      "headquarters": "Azamgarh",
+      "state_code": "UP"
+    },
+    {
+      "code": "UP-BAHRAICH",
+      "name": "Bahraich",
+      "headquarters": "Bahraich",
+      "state_code": "UP"
+    },
+    {
+      "code": "UP-BAREILLY",
+      "name": "Bareilly",
+      "headquarters": "Bareilly",
+      "state_code": "UP"
+    },
+    {
+      "code": "UP-GHAZIABAD",
+      "name": "Ghaziabad",
+      "headquarters": "Ghaziabad",
+      "state_code": "UP"
+    },
+    {
+      "code": "UP-GORAKHPUR",
+      "name": "Gorakhpur",
+      "headquarters": "Gorakhpur",
+      "state_code": "UP"
+    },
+    {
+      "code": "UP-JAUNPUR",
+      "name": "Jaunpur",
+      "headquarters": "Jaunpur",
+      "state_code": "UP"
+    },
+    {
+      "code": "UP-LUCKNOW",
+      "name": "Lucknow",
+      "headquarters": "Lucknow",
+      "state_code": "UP"
+    },
+    {
+      "code": "UP-MORADABAD",
+      "name": "Moradabad",
+      "headquarters": "Moradabad",
+      "state_code": "UP"
+    },
+    {
+      "code": "UP-PRAYAGRAJ",
+      "name": "Prayagraj",
+      "headquarters": "Prayagraj",
+      "state_code": "UP"
+    },
+    {
+      "code": "UP-VARANASI",
+      "name": "Varanasi",
+      "headquarters": "Varanasi",
+      "state_code": "UP"
+    }
+  ],
+  "areas": [
+    {
+      "name": "Navrangpura",
+      "city": "Ahmedabad",
+      "state_code": "GJ",
+      "pincode": "380009",
+      "territory_code": "GJ-AHMEDABAD"
+    },
+    {
+      "name": "Satellite",
+      "city": "Ahmedabad",
+      "state_code": "GJ",
+      "pincode": "380015",
+      "territory_code": "GJ-AHMEDABAD"
+    },
+    {
+      "name": "Maninagar",
+      "city": "Ahmedabad",
+      "state_code": "GJ",
+      "pincode": "380008",
+      "territory_code": "GJ-AHMEDABAD"
+    },
+    {
+      "name": "Vadodara Road",
+      "city": "Godhra",
+      "state_code": "GJ",
+      "pincode": "389001",
+      "territory_code": "GJ-GODHRA"
+    }
+  ]
+}

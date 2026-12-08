@@ -14,6 +14,7 @@ import app.modules.reports.definitions  # noqa: F401
 from app.core.scope import ScopeContext, UserRole, get_accessible_user_ids
 from app.modules.common.models import AuditLog
 from app.modules.customers.models import Chemist, Doctor, Stockist
+from app.modules.customers.scope import scope_filter, scope_for_user_ids
 from app.modules.masters.models import Area, City, MasterItem, State
 from app.modules.reports.base import BaseReport, ReportRegistry
 from app.modules.reports.engine.registry import ReportEngineRegistry
@@ -595,6 +596,9 @@ class ReportService:
 
         elif s == "stockists":
             sq = self.db.query(Stockist).filter(Stockist.is_active == True)
+            clause = scope_filter(Stockist, scope_for_user_ids(self.db, get_accessible_user_ids(context)))
+            if clause is not None:
+                sq = sq.filter(clause)
             if q:
                 sq = sq.filter(Stockist.agency_name.ilike(f"%{q}%") | Stockist.code.ilike(f"%{q}%"))
             for st in sq.order_by(Stockist.agency_name.asc()).limit(page_size).all():
@@ -602,6 +606,9 @@ class ReportService:
 
         elif s == "chemists":
             cq = self.db.query(Chemist).filter(Chemist.is_active == True)
+            clause = scope_filter(Chemist, scope_for_user_ids(self.db, get_accessible_user_ids(context)))
+            if clause is not None:
+                cq = cq.filter(clause)
             if q:
                 cq = cq.filter(Chemist.shop_name.ilike(f"%{q}%") | Chemist.code.ilike(f"%{q}%"))
             for ch in cq.order_by(Chemist.shop_name.asc()).limit(page_size).all():
