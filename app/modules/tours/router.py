@@ -6,6 +6,7 @@ from fastapi import APIRouter, Depends, Query, status
 from sqlalchemy.orm import Session
 
 from app.core.dependencies import get_current_user, get_db, require_permission
+from app.modules.hierarchy.service import require_territory_assignment
 from app.modules.tours.schemas import (
     StandardRouteChartCreateRequest,
     StandardRouteChartResponse,
@@ -23,6 +24,7 @@ router = APIRouter(tags=["Tour Programs"])
 
 @router.post(
     "/tours",
+    dependencies=[Depends(require_territory_assignment)],
     response_model=TourProgramResponse,
     status_code=status.HTTP_201_CREATED,
     summary="Create and submit a Tour Program (BR-09)",

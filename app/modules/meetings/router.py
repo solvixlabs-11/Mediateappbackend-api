@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session
 
 from app.core.dependencies import get_current_user
 from app.db.session import get_db
+from app.modules.hierarchy.service import require_territory_assignment
 from app.modules.meetings.schemas import (
     MeetingCreateRequest,
     MeetingResponse,
@@ -74,6 +75,7 @@ def list_meetings(
 
 @router.post(
     "",
+    dependencies=[Depends(require_territory_assignment)],
     response_model=MeetingResponse,
     status_code=status.HTTP_201_CREATED,
     summary="Create meeting draft or application",
@@ -90,6 +92,7 @@ def create_meeting(
 
 @router.post(
     "/{meeting_id}/submit",
+    dependencies=[Depends(require_territory_assignment)],
     response_model=MeetingResponse,
     summary="Submit draft meeting",
 )

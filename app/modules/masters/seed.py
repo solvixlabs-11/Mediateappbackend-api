@@ -1,37 +1,54 @@
 """Seed initial master items, states, cities, and areas."""
 
+import json
 import logging
+from pathlib import Path
 from typing import Any
 
 from sqlalchemy.orm import Session
 
-from app.modules.masters.models import Area, City, MasterItem, State
+from app.modules.masters.models import (
+    Area,
+    City,
+    Designation,
+    MasterItem,
+    Qualification,
+    Specialization,
+    State,
+)
 
 logger = logging.getLogger(__name__)
 
-INITIAL_SPECIALIZATIONS = [
-    ("B_PHARM", "B-PHARM", "Bachelor of Pharmacy", 1),
-    ("BAMS", "BAMS", "Ayurvedic Medicine", 2),
-    ("BDS", "BDS", "Dental Surgery", 3),
-    ("BHMS", "BHMS", "Homeopathic Medicine", 4),
-    ("CONSULTANT_PHY", "CONSULTANT PHYSICIAN", "Consultant Physician", 5),
-    ("CP", "CP", "Clinical Practitioner", 6),
-    ("DENTIST", "DENTIST", "Dentist", 7),
-    ("DGO", "DGO", "Gynecology & Obstetrics", 8),
-    ("DNB", "DNB", "National Board Diplomate", 9),
-    ("ENT", "ENT", "Ear Nose Throat", 10),
-    ("CARDIO", "Cardiology", "Heart and cardiovascular specialists", 11),
-    ("PEDIATRIC", "Pediatrics", "Child medical specialists", 12),
-    ("DERMA", "Dermatology", "Skin, hair, and nail specialists", 13),
-    ("GEN_MED", "General Medicine", "Consultant physician / internal medicine", 14),
-    ("ORTHO", "Orthopedics", "Bone and joint specialists", 15),
-    ("GYNEC", "Gynecology & Obstetrics", "Women's health specialists", 16),
-    ("NEURO", "Neurology", "Brain and nervous system specialists", 17),
-    ("OPHTHAL", "Ophthalmology", "Eye care specialists", 18),
-    ("GASTRO", "Gastroenterology", "Digestive system specialists", 19),
-    ("PULMO", "Pulmonology", "Chest and respiratory specialists", 20),
-    ("DIABETO", "Diabetology & Endocrinology", "Diabetes and metabolic specialists", 21),
+# Designations, qualifications and specializations have their own tables; their rows live in
+# seed/data/*.json (single source of truth, nothing hardcoded here).
+SEED_DATA_DIR = Path(__file__).resolve().parents[3] / "seed" / "data"
+DEDICATED_SEED_FILES = [
+    (Specialization, "specialities.json"),
+    (Qualification, "qualifications.json"),
+    (Designation, "designations.json"),
 ]
+
+
+def _seed_dedicated(db: Session, model: type, filename: str) -> None:
+    """Insert missing rows of a dedicated master table from its JSON file (never overwrites)."""
+    path = SEED_DATA_DIR / filename
+    if not path.exists():
+        logger.warning("Master seed file not found: %s", path)
+        return
+    with open(path, encoding="utf-8") as f:
+        rows = json.load(f)
+    for row in rows:
+        code = row["code"].upper()
+        if not db.query(model).filter(model.code == code).first():
+            db.add(
+                model(
+                    code=code,
+                    name=row["name"],
+                    description=row.get("description"),
+                    sort_order=row.get("sort_order", 0),
+                )
+            )
+
 
 INITIAL_CATEGORIES = [
     ("EVENING", "EVENING", "Evening visiting slot category", 1),
@@ -68,37 +85,6 @@ INITIAL_DIVISIONS = [
     ("GENERAL", "General Medicine", "Primary healthcare and general formulations", 5),
 ]
 
-INITIAL_DESIGNATIONS = [
-    ("ADMIN", "ADMIN", "System Administrator", 1),
-    ("ARBH", "ARBH - Assi. Regional Business Head", "Assistant Regional Business Head", 2),
-    ("BH", "BH - Business Head", "Business Head", 3),
-    ("DBH", "DBH - Divisional Business Head", "Divisional Business Head", 4),
-    ("DIRECTOR", "DIRECTOR", "Director", 5),
-    ("MD", "MD", "Managing Director", 6),
-    ("MR", "MR", "Medical Representative", 7),
-    ("RBH", "RBH", "Regional Business Head", 8),
-    ("ZBM", "ZBM", "Zonal Business Manager", 9),
-    ("ASM", "Area Sales Manager", "First line sales manager", 10),
-    ("RSM", "Regional Sales Manager", "Regional territory head", 11),
-    ("ZSM", "Zonal Sales Manager", "Zonal territory leader", 12),
-    ("NSM", "National Sales Manager", "Pan-India sales head", 13),
-]
-
-INITIAL_QUALIFICATIONS = [
-    ("DGO", "DGO", "Diploma in Gynecology and Obstetrics", 1),
-    ("MBBS_MS", "MBBS MS", "MBBS with Master of Surgery", 2),
-    ("MBBS_DGO", "MBBS, DGO", "MBBS with DGO", 3),
-    ("MD", "MD", "Doctor of Medicine", 4),
-    ("MS", "MS", "Master of Surgery", 5),
-    ("MBBS_MD", "MBBA-MD", "MBBS MD combined", 6),
-    ("MS_DCO", "MS DCO", "MS DCO", 7),
-    ("BAMS", "BAMS", "Ayurvedic Medicine & Surgery", 8),
-    ("BAMS_GYN", "BAMS GYN", "BAMS Gynecology", 9),
-    ("BDS", "BDS", "Dental Surgery", 10),
-    ("BHMS", "BHMS", "Homeopathic Medicine & Surgery", 11),
-    ("DNB", "DNB", "Diplomate of National Board", 12),
-]
-
 INITIAL_PRIORITIES = [
     ("HIGH", "High Priority", "Weekly / Bi-weekly visit cycle", 1),
     ("MEDIUM", "Medium Priority", "Monthly visit cycle", 2),
@@ -132,27 +118,6 @@ INITIAL_DIVISIONS = [
     ("NEURO", "Neuro Science", "Neurological and CNS therapeutics", 2),
     ("DIABETES", "Diabetes & Metabolism", "Endocrinology and metabolic solutions", 3),
     ("GENERAL", "General Medicine", "Primary healthcare and general formulations", 4),
-]
-
-INITIAL_DESIGNATIONS = [
-    ("MR", "Medical Representative", "Frontline field sales executive", 1),
-    ("ASM", "Area Sales Manager", "First line sales manager", 2),
-    ("RSM", "Regional Sales Manager", "Regional territory head", 3),
-    ("ZSM", "Zonal Sales Manager", "Zonal territory leader", 4),
-    ("NSM", "National Sales Manager", "Pan-India sales head", 5),
-]
-
-INITIAL_QUALIFICATIONS = [
-    ("MD", "MD (Doctor of Medicine)", "Postgraduate medical degree", 1),
-    ("MBBS", "MBBS", "Bachelor of Medicine & Surgery", 2),
-    ("MS", "MS (Master of Surgery)", "Postgraduate surgical specialization", 3),
-    ("DNB", "DNB", "Diplomate of National Board", 4),
-    ("BAMS", "BAMS", "Ayurvedic Medicine & Surgery", 5),
-    ("BHMS", "BHMS", "Homeopathic Medicine & Surgery", 6),
-    ("BDS", "BDS", "Dental Surgery", 7),
-    ("MCH", "MCh (Magister Chirurgiae)", "Super-speciality surgical degree", 8),
-    ("DM", "DM (Doctorate of Medicine)", "Super-speciality medical degree", 9),
-    ("DGO", "DGO", "Diploma in Gynecology and Obstetrics", 10),
 ]
 
 INITIAL_DOCTOR_TYPES = [
@@ -267,23 +232,9 @@ INITIAL_GEOGRAPHY: list[dict[str, Any]] = [
 
 def seed_masters(db: Session) -> None:
     """Seed business master items and geography."""
-    # 1. Master Items: Specializations
-    for code, name, desc, order in INITIAL_SPECIALIZATIONS:
-        item = (
-            db.query(MasterItem)
-            .filter(MasterItem.type == "SPECIALIZATION", MasterItem.code == code)
-            .first()
-        )
-        if not item:
-            db.add(
-                MasterItem(
-                    type="SPECIALIZATION",
-                    code=code,
-                    name=name,
-                    description=desc,
-                    sort_order=order,
-                )
-            )
+    # 1. Specializations, Qualifications, Designations: dedicated tables, rows from seed/data/*.json
+    for model, filename in DEDICATED_SEED_FILES:
+        _seed_dedicated(db, model, filename)
 
     # 2. Master Items: Categories
     for code, name, desc, order in INITIAL_CATEGORIES:
@@ -344,18 +295,6 @@ def seed_masters(db: Session) -> None:
         item = db.query(MasterItem).filter(MasterItem.type == "DIVISION", MasterItem.code == code).first()
         if not item:
             db.add(MasterItem(type="DIVISION", code=code, name=name, description=desc, sort_order=order))
-
-    # 8. Master Items: Designations
-    for code, name, desc, order in INITIAL_DESIGNATIONS:
-        item = db.query(MasterItem).filter(MasterItem.type == "DESIGNATION", MasterItem.code == code).first()
-        if not item:
-            db.add(MasterItem(type="DESIGNATION", code=code, name=name, description=desc, sort_order=order))
-
-    # 9. Master Items: Qualifications
-    for code, name, desc, order in INITIAL_QUALIFICATIONS:
-        item = db.query(MasterItem).filter(MasterItem.type == "QUALIFICATION", MasterItem.code == code).first()
-        if not item:
-            db.add(MasterItem(type="QUALIFICATION", code=code, name=name, description=desc, sort_order=order))
 
     # 10. Master Items: Doctor Types
     for code, name, desc, order in INITIAL_DOCTOR_TYPES:

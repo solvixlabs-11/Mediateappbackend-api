@@ -1,5 +1,7 @@
 """Master data SQLAlchemy ORM models."""
 
+from typing import ClassVar
+
 from sqlalchemy import BigInteger, Boolean, ForeignKey, Integer, String, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -20,6 +22,61 @@ class MasterItem(Base, StandardAuditMixin):
     is_provisional: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
 
     __table_args__ = (UniqueConstraint("type", "code", name="uq_master_items_type_code"),)
+
+
+class _NamedMasterMixin:
+    """Columns shared by the dedicated simple masters (code, name, description, sort order)."""
+
+    code: Mapped[str] = mapped_column(String(50), nullable=False, unique=True, index=True)
+    name: Mapped[str] = mapped_column(String(100), nullable=False)
+    description: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    sort_order: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+
+    # Lets these rows serialise through the same response schema as MasterItem.
+    type: ClassVar[str]
+    is_provisional: ClassVar[bool] = False
+
+
+class Designation(Base, StandardAuditMixin, _NamedMasterMixin):
+    """Designation master (ADMIN, MR, ZBM ...). Own table: ``designations``."""
+
+    __tablename__ = "designations"
+    type: ClassVar[str] = "DESIGNATION"
+
+
+class Qualification(Base, StandardAuditMixin, _NamedMasterMixin):
+    """Doctor qualification master. Own table: ``qualifications``."""
+
+    __tablename__ = "qualifications"
+    type: ClassVar[str] = "QUALIFICATION"
+
+
+class Specialization(Base, StandardAuditMixin, _NamedMasterMixin):
+    """Doctor specialization master. Own table: ``specializations``."""
+
+    __tablename__ = "specializations"
+    type: ClassVar[str] = "SPECIALIZATION"
+
+
+# master type -> dedicated table model. Every other type stays in the generic ``master_items`` table.
+DEDICATED_MASTERS: dict[str, type] = {
+    "DESIGNATION": Designation,
+    "QUALIFICATION": Qualification,
+    "SPECIALIZATION": Specialization,
+}
+
+
+class TerritoryMaster(Base, StandardAuditMixin):
+    """Territory Master list (Code, Name, Remarks, Is Pool, Ref. Unique Code). Own table."""
+
+    __tablename__ = "territory_masters"
+
+    code: Mapped[str] = mapped_column(String(50), nullable=False, unique=True, index=True)
+    name: Mapped[str] = mapped_column(String(150), nullable=False, index=True)
+    remarks: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    is_pool: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    ref_unique_code: Mapped[str | None] = mapped_column(String(50), nullable=True)
+    sort_order: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
 
 
 class State(Base, StandardAuditMixin):

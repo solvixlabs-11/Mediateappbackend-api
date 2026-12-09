@@ -64,6 +64,9 @@ def setup_test_db() -> Generator[None, None, None]:
             seed_database(session, with_accounts=False)
             seed_test_accounts(session)
             seed_masters(session)
+            from seed import seed_territory_master
+
+            seed_territory_master.run(session)
             if bind is app_engine:
                 # Extra reference data some SessionLocal-based tests expect (release notes)
                 from seed import seed_app_releases

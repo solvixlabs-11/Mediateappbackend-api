@@ -1,8 +1,9 @@
 """Master data database repository."""
 
+from sqlalchemy import or_
 from sqlalchemy.orm import Session
 
-from app.modules.masters.models import Area, City, MasterItem, State
+from app.modules.masters.models import DEDICATED_MASTERS, Area, City, MasterItem, State
 
 
 class MasterRepository:
@@ -16,12 +17,66 @@ class MasterRepository:
         self, item_type: str | None = None, active_only: bool = True
     ) -> list[MasterItem]:
         """List master items with optional type and active status filters."""
-        query = self.db.query(MasterItem).filter(MasterItem.is_deleted == False)  # noqa: E712
-        if item_type:
+        dedicated = DEDICATED_MASTERS.get((item_type or "").upper())
+        model = dedicated or MasterItem
+        query = self.db.query(model).filter(model.is_deleted == False)  # noqa: E712
+        if item_type and not dedicated:
             query = query.filter(MasterItem.type == item_type.upper())
         if active_only:
-            query = query.filter(MasterItem.is_active == True)  # noqa: E712
-        return query.order_by(MasterItem.sort_order.asc(), MasterItem.name.asc()).all()
+            query = query.filter(model.is_active == True)  # noqa: E712
+        return query.order_by(model.sort_order.asc(), model.name.asc()).all()
+
+    def search_items(
+        self,
+        item_type: str,
+        search: str | None,
+        field: str | None,
+        active_only: bool,
+        offset: int,
+        limit: int,
+    ) -> tuple[list, int]:
+        """Search/paginate master items of one type. Returns (rows, total matches)."""
+        model = DEDICATED_MASTERS.get(item_type.upper(), MasterItem)
+        query = self.db.query(model).filter(model.is_deleted == False)  # noqa: E712
+        if model is MasterItem:
+            query = query.filter(MasterItem.type == item_type.upper())
+        if active_only:
+            query = query.filter(model.is_active == True)  # noqa: E712
+        if search and search.strip():
+            like = f"%{search.strip()}%"
+            columns = {
+                "name": model.name,
+                "code": model.code,
+                "description": model.description,
+            }
+            if field in columns:
+                query = query.filter(columns[field].ilike(like))
+            else:
+                query = query.filter(or_(*(c.ilike(like) for c in columns.values())))
+        total = query.count()
+        rows = (
+            query.order_by(model.sort_order.asc(), model.name.asc())
+            .offset(offset)
+            .limit(limit)
+            .all()
+        )
+        return rows, total
+
+    def get_typed_item(self, item_type: str, item_id: int):
+        """Get one row of ``item_type`` (dedicated table or master_items) by id."""
+        model = DEDICATED_MASTERS.get(item_type.upper(), MasterItem)
+        query = self.db.query(model).filter(model.id == item_id, model.is_deleted == False)  # noqa: E712
+        if model is MasterItem:
+            query = query.filter(MasterItem.type == item_type.upper())
+        return query.first()
+
+    def find_by_code(self, item_type: str, code: str):
+        """Find a row by type+code including soft-deleted ones (so it can be revived)."""
+        model = DEDICATED_MASTERS.get(item_type.upper(), MasterItem)
+        query = self.db.query(model).filter(model.code == code)
+        if model is MasterItem:
+            query = query.filter(MasterItem.type == item_type.upper())
+        return query.first()
 
     def get_item_by_id(self, item_id: int) -> MasterItem | None:
         """Get MasterItem by ID."""
@@ -51,10 +106,12 @@ class MasterRepository:
         description: str | None = None,
         sort_order: int = 0,
         created_by_user_id: int | None = None,
-    ) -> MasterItem:
-        """Create a new MasterItem."""
-        item = MasterItem(
-            type=item_type.upper(),
+    ):
+        """Create a new master row (dedicated table for designation/qualification/specialization)."""
+        dedicated = DEDICATED_MASTERS.get(item_type.upper())
+        extra = {} if dedicated else {"type": item_type.upper()}
+        item = (dedicated or MasterItem)(
+            **extra,
             code=code.upper(),
             name=name.strip(),
             description=description.strip() if description else None,
@@ -176,9 +233,13 @@ class MasterRepository:
         self.db.flush()
         return area
 
-    def delete_item(self, item_id: int, user_id: int | None = None) -> bool:
-        """Soft-delete a MasterItem."""
-        item = self.get_item_by_id(item_id)
+    def delete_item(
+        self, item_id: int, user_id: int | None = None, item_type: str | None = None
+    ) -> bool:
+        """Soft-delete a master row."""
+        item = (
+            self.get_typed_item(item_type, item_id) if item_type else self.get_item_by_id(item_id)
+        )
         if not item:
             return False
         item.is_deleted = True

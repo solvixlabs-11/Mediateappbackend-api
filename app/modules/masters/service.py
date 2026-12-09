@@ -15,6 +15,8 @@ from app.modules.masters.schemas import (
     CityResponse,
     CityUpdate,
     MasterBulkDropdownsResponse,
+    MasterGridPage,
+    MasterGridRow,
     MasterItemCreate,
     MasterItemResponse,
     MasterItemUpdate,
@@ -46,6 +48,56 @@ class MasterService:
                 pass
         return [MasterItemResponse.model_validate(i) for i in items]
 
+    GRID_SEARCH_FIELDS = ("name", "code", "description")
+    # Columns each master's grid shows. Qualification / specialization carry only Sr. + Name.
+    GRID_COLUMNS = {
+        "DESIGNATION": ["sr_no", "name", "description"],
+        "QUALIFICATION": ["sr_no", "name"],
+        "SPECIALIZATION": ["sr_no", "name"],
+    }
+
+    def list_grid(
+        self,
+        item_type: str,
+        search: str | None = None,
+        search_by: str | None = None,
+        page: int = 1,
+        page_size: int = 10,
+        active_only: bool = True,
+    ) -> MasterGridPage:
+        """Paginated, searchable list of one master type, read entirely from the database."""
+        if search_by and search_by not in self.GRID_SEARCH_FIELDS:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                detail=f"search_by must be one of {list(self.GRID_SEARCH_FIELDS)}",
+            )
+        offset = (page - 1) * page_size
+        rows, total = self.repo.search_items(
+            item_type, search, search_by, active_only, offset, page_size
+        )
+        items = [
+            MasterGridRow(
+                sr_no=offset + i,
+                id=r.id,
+                code=r.code,
+                name=r.name,
+                description=r.description,
+                is_active=r.is_active,
+            )
+            for i, r in enumerate(rows, start=1)
+        ]
+        return MasterGridPage(
+            items=items,
+            total=total,
+            page=page,
+            page_size=page_size,
+            pages=(total + page_size - 1) // page_size,
+            showing_from=offset + 1 if items else 0,
+            showing_to=offset + len(items),
+            search_fields=list(self.GRID_SEARCH_FIELDS),
+            columns=self.GRID_COLUMNS.get(item_type.upper(), ['sr_no', 'name']),
+        )
+
     def create_item(
         self,
         payload: MasterItemCreate,
@@ -59,11 +111,14 @@ class MasterService:
             or re.sub(r"[^A-Za-z0-9]+", "_", payload.name.strip()).upper()
         )[:50]
 
-        existing = (
-            self.db.query(MasterItem)
-            .filter(MasterItem.type == item_type, MasterItem.code == code)
-            .first()
-        )
+        if not payload.code:
+            # Name-only create: pick a unique code (NAME, NAME_2, NAME_3 ...) instead of failing.
+            code = code or "ITEM"
+            base, n = code[:44], 2
+            while (taken := self.repo.find_by_code(item_type, code)) and not taken.is_deleted:
+                code = f"{base}_{n}"
+                n += 1
+        existing = self.repo.find_by_code(item_type, code)
         if existing:
             if existing.is_deleted:
                 existing.is_deleted = False
@@ -93,10 +148,18 @@ class MasterService:
         return MasterItemResponse.model_validate(item)
 
     def update_item(
-        self, item_id: int, payload: MasterItemUpdate, user_id: int | None = None
+        self,
+        item_id: int,
+        payload: MasterItemUpdate,
+        user_id: int | None = None,
+        item_type: str | None = None,
     ) -> MasterItemResponse:
-        """Update existing master item."""
-        item = self.repo.get_item_by_id(item_id)
+        """Update existing master item (``item_type`` selects a dedicated table)."""
+        item = (
+            self.repo.get_typed_item(item_type, item_id)
+            if item_type
+            else self.repo.get_item_by_id(item_id)
+        )
         if not item:
             raise HTTPException(
                 status_code=status.HTTP_404_NOT_FOUND,
@@ -116,15 +179,21 @@ class MasterService:
         self.db.refresh(item)
         return MasterItemResponse.model_validate(item)
 
-    def delete_item(self, item_id: int, user_id: int | None = None) -> dict[str, str]:
-        """Soft-delete a master item."""
-        item = self.repo.get_item_by_id(item_id)
+    def delete_item(
+        self, item_id: int, user_id: int | None = None, item_type: str | None = None
+    ) -> dict[str, str]:
+        """Soft-delete a master item (``item_type`` selects a dedicated table)."""
+        item = (
+            self.repo.get_typed_item(item_type, item_id)
+            if item_type
+            else self.repo.get_item_by_id(item_id)
+        )
         if not item:
             raise HTTPException(
                 status_code=status.HTTP_404_NOT_FOUND,
                 detail=f"Master item with ID {item_id} not found",
             )
-        self.repo.delete_item(item_id, user_id=user_id)
+        self.repo.delete_item(item_id, user_id=user_id, item_type=item_type)
         self.db.commit()
         return {"status": "success", "message": f"Item {item_id} deleted successfully"}
 

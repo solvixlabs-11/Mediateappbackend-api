@@ -20,6 +20,7 @@ from app.modules.dcr.schemas import (
     PlannedVisitResponse,
 )
 from app.modules.dcr.service import DcrService
+from app.modules.hierarchy.service import require_territory_assignment
 from app.modules.users.models import User
 
 router = APIRouter(prefix="/dcr", tags=["Daily Call Report (DCR)"])
@@ -28,6 +29,7 @@ router = APIRouter(prefix="/dcr", tags=["Daily Call Report (DCR)"])
 # 1. VISITS (Feature 7)
 @router.post(
     "/visits",
+    dependencies=[Depends(require_territory_assignment)],
     response_model=DcrVisitResponse,
     status_code=status.HTTP_201_CREATED,
     summary="Submit DCR call with geofence verification",
@@ -128,6 +130,7 @@ def get_daily_summary(
 # 2. PRE-CALL PLANNING (Feature 8)
 @router.post(
     "/plans",
+    dependencies=[Depends(require_territory_assignment)],
     response_model=PlannedVisitResponse,
     status_code=status.HTTP_201_CREATED,
     summary="Create planned customer visit",
@@ -169,6 +172,7 @@ def list_planned_visits(
 # 3. FOLLOW-UPS (Feature 23)
 @router.post(
     "/follow-ups",
+    dependencies=[Depends(require_territory_assignment)],
     response_model=FollowUpResponse,
     status_code=status.HTTP_201_CREATED,
     summary="Create customer follow-up",
@@ -209,6 +213,7 @@ def list_follow_ups(
 
 @router.post(
     "/follow-ups/{follow_up_id}/complete",
+    dependencies=[Depends(require_territory_assignment)],
     response_model=FollowUpResponse,
     summary="Mark follow-up as completed",
 )

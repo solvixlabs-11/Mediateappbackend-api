@@ -13,6 +13,7 @@ from app.modules.attendance.schemas import (
     AttendanceResponse,
 )
 from app.modules.attendance.service import AttendanceService
+from app.modules.hierarchy.service import require_territory_assignment
 from app.modules.users.models import User
 
 router = APIRouter(prefix="/attendance", tags=["Attendance"])
@@ -34,6 +35,7 @@ def get_today_attendance(
 
 @router.post(
     "/check-in",
+    dependencies=[Depends(require_territory_assignment)],
     response_model=AttendanceResponse,
     status_code=status.HTTP_201_CREATED,
     summary="Record daily morning check-in",
@@ -50,6 +52,7 @@ def check_in(
 
 @router.post(
     "/check-out",
+    dependencies=[Depends(require_territory_assignment)],
     response_model=AttendanceResponse,
     summary="Record daily evening check-out",
 )

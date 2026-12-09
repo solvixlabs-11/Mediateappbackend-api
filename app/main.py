@@ -33,9 +33,11 @@ from app.modules.dcr.router import router as dcr_router
 from app.modules.deviations.router import router as deviations_router
 from app.modules.files.router import router as files_router
 from app.modules.health.router import router as health_router
+from app.modules.hierarchy.router import router as hierarchy_router
 from app.modules.leaves.router import router as leaves_router
 from app.modules.mappings.router import router as mappings_router
 from app.modules.masters.router import router as masters_router
+from app.modules.masters.territory_master import router as territory_master_router
 from app.modules.meetings.router import router as meetings_router
 from app.modules.navigation.router import router as navigation_router
 from app.modules.notifications.router import router as notifications_router
@@ -147,7 +149,10 @@ app.include_router(health_router, prefix=settings.API_V1_PREFIX)
 app.include_router(auth_router, prefix=settings.API_V1_PREFIX)
 app.include_router(users_router, prefix=settings.API_V1_PREFIX, dependencies=_RBAC)
 app.include_router(files_router, prefix=settings.API_V1_PREFIX, dependencies=_RBAC)
+# Territory Master first so /masters/territory-master/{id} wins over the generic /masters/{type}/{id}
+app.include_router(territory_master_router, prefix=settings.API_V1_PREFIX, dependencies=_RBAC)
 app.include_router(masters_router, prefix=settings.API_V1_PREFIX, dependencies=_RBAC)
+app.include_router(hierarchy_router, prefix=settings.API_V1_PREFIX, dependencies=_RBAC)
 app.include_router(territories_router, prefix=settings.API_V1_PREFIX, dependencies=_RBAC)
 app.include_router(customers_router, prefix=settings.API_V1_PREFIX, dependencies=_RBAC)
 app.include_router(attendance_router, prefix=settings.API_V1_PREFIX, dependencies=_RBAC)

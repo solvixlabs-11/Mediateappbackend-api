@@ -23,6 +23,7 @@ from app.modules.customers.schemas import (
     StockistUpdate,
 )
 from app.modules.customers.service import CustomerService
+from app.modules.hierarchy.service import require_territory_assignment
 from app.modules.users.models import User
 
 router = APIRouter(prefix="/customers", tags=["Customers"])
@@ -107,6 +108,7 @@ def list_doctors(
 
 @router.post(
     "/doctors",
+    dependencies=[Depends(require_territory_assignment)],
     response_model=DoctorResponse,
     status_code=status.HTTP_201_CREATED,
     summary="Create a new doctor",
@@ -195,6 +197,7 @@ def list_hospitals(
 
 @router.post(
     "/hospitals",
+    dependencies=[Depends(require_territory_assignment)],
     response_model=HospitalResponse,
     status_code=status.HTTP_201_CREATED,
     summary="Create a new hospital",
@@ -295,6 +298,7 @@ def list_chemists(
 
 @router.post(
     "/chemists",
+    dependencies=[Depends(require_territory_assignment)],
     response_model=ChemistResponse,
     status_code=status.HTTP_201_CREATED,
     summary="Create a new chemist",
@@ -381,6 +385,7 @@ def list_stockists(
 
 @router.post(
     "/stockists",
+    dependencies=[Depends(require_territory_assignment)],
     response_model=StockistResponse,
     status_code=status.HTTP_201_CREATED,
     summary="Create a new stockist",

@@ -1,0 +1,572 @@
+"""Territory Hierarchy business rules: status, validation, mapping history, tree and field-work guard."""
+
+from __future__ import annotations
+
+from datetime import UTC, datetime
+
+from fastapi import Depends
+from sqlalchemy import or_
+from sqlalchemy.orm import Session
+
+from app.core.dependencies import get_current_user
+from app.core.errors import AppException
+from app.core.visibility import ADMIN_CODES
+from app.db.session import get_db
+from app.modules.hierarchy.models import EmployeeTerritoryMapping as Mapping
+from app.modules.hierarchy.schemas import (
+    AssignmentStatus,
+    MappingInput,
+    MappingPage,
+    MappingResponse,
+    PendingEmployee,
+    PersonRef,
+    TerritoryRef,
+    TreeNode,
+    TreeResponse,
+)
+from app.modules.masters.models import Designation, TerritoryMaster
+from app.modules.settings.service import SettingsService
+from app.modules.users.models import ManagerMRAssignment, User
+
+ENFORCEMENT_KEY = "territory.assignment_enforcement"
+PENDING_MESSAGE = "Your territory has not been assigned yet. Please contact your Admin or Manager."
+FIELD_ROLES = ("MANAGER", "MR")
+
+
+def _now() -> datetime:
+    return datetime.now(UTC)
+
+
+def _aware(value: datetime | None) -> datetime | None:
+    if value is not None and value.tzinfo is None:
+        return value.replace(tzinfo=UTC)
+    return value
+
+
+def _role(user: User) -> str:
+    return user.role.code if user.role else ""
+
+
+def _bad(detail: str, code: str = "INVALID_MAPPING", status_code: int = 422) -> AppException:
+    return AppException(detail, code=code, status_code=status_code)
+
+
+def _terr_ref(t: TerritoryMaster | None) -> TerritoryRef | None:
+    return TerritoryRef(id=t.id, code=t.code, name=t.name.strip()) if t else None
+
+
+def _person(u: User | None) -> PersonRef | None:
+    if not u:
+        return None
+    return PersonRef(id=u.id, name=u.full_name, reg_code=u.registration_code, role=_role(u))
+
+
+def enforcement_enabled(db: Session) -> bool:
+    """Field-work blocking is switched by the system setting ``territory.assignment_enforcement`` (default OFF)."""
+    return SettingsService(db).get_setting_value(ENFORCEMENT_KEY, "OFF").strip().upper() in ("ON", "TRUE", "1", "YES")
+
+
+class HierarchyService:
+    def __init__(self, db: Session) -> None:
+        self.db = db
+
+    # ------------------------------------------------------------------ lookups
+    def _active_mapping(self, user_id: int) -> Mapping | None:
+        return (
+            self.db.query(Mapping)
+            .filter(Mapping.employee_id == user_id, Mapping.is_active == True)  # noqa: E712
+            .first()
+        )
+
+    def _active_link(self, mr_id: int) -> ManagerMRAssignment | None:
+        return (
+            self.db.query(ManagerMRAssignment)
+            .filter(
+                ManagerMRAssignment.mr_id == mr_id,
+                ManagerMRAssignment.is_active == True,  # noqa: E712
+                ManagerMRAssignment.unassigned_at.is_(None),
+            )
+            .first()
+        )
+
+    def _territory(self, territory_id: int | None) -> TerritoryMaster | None:
+        return self.db.get(TerritoryMaster, territory_id) if territory_id else None
+
+    def _usable_user(self, user_id: int) -> User | None:
+        u = self.db.get(User, user_id)
+        return u if u and u.is_active and not u.is_deleted else None
+
+    # ------------------------------------------------------------------ status
+    def status_for(self, user: User) -> AssignmentStatus:
+        """Single source of truth for whether ``user`` may do field work."""
+        enforced = enforcement_enabled(self.db)
+        role = _role(user)
+        if role in ADMIN_CODES:
+            return AssignmentStatus(status="NOT_REQUIRED", enforced=enforced)
+
+        reasons: list[str] = []
+        mapping = self._active_mapping(user.id)
+        territory = parent = None
+        manager: User | None = None
+        if mapping is None:
+            reasons.append("NO_TERRITORY")
+        else:
+            territory = self._territory(mapping.territory_id)
+            parent = self._territory(mapping.parent_territory_id)
+            if territory is None or territory.is_deleted or not territory.is_active:
+                reasons.append("TERRITORY_INACTIVE")
+            start = _aware(mapping.effective_from)
+            if start is not None and start > _now():
+                reasons.append("NOT_EFFECTIVE_YET")
+        if role == "MR":
+            link = self._active_link(user.id)
+            if link is None:
+                reasons.append("NO_MANAGER")
+            else:
+                manager = self.db.get(User, link.manager_id)
+                if manager is None or not manager.is_active or manager.is_deleted or _role(manager) != "MANAGER":
+                    reasons.append("MANAGER_INACTIVE")
+        ok = not reasons
+        return AssignmentStatus(
+            status="ACTIVE" if ok else "PENDING",
+            reasons=reasons,
+            message=None if ok else PENDING_MESSAGE,
+            enforced=enforced,
+            mapping_id=mapping.id if mapping else None,
+            manager=_person(manager),
+            territory=_terr_ref(territory),
+            parent_territory=_terr_ref(parent),
+            is_live_trackable=bool(mapping and mapping.is_live_trackable),
+            geofence_enabled=bool(mapping and mapping.geofence_enabled),
+        )
+
+    # ------------------------------------------------------------------ validation helpers
+    def _edges(self, exclude_employee: int | None = None) -> dict[int, int]:
+        """territory -> parent, from every active mapping that declares a parent."""
+        query = self.db.query(Mapping.territory_id, Mapping.parent_territory_id).filter(
+            Mapping.is_active == True,  # noqa: E712
+            Mapping.parent_territory_id.isnot(None),
+        )
+        if exclude_employee is not None:
+            query = query.filter(Mapping.employee_id != exclude_employee)
+        return dict(query.all())
+
+    @staticmethod
+    def _within(node: int, ancestor: int, edges: dict[int, int]) -> bool:
+        seen: set[int] = set()
+        while node is not None and node not in seen:
+            if node == ancestor:
+                return True
+            seen.add(node)
+            node = edges.get(node)  # type: ignore[assignment]
+        return False
+
+    def _validate(self, data: MappingInput, employee: User) -> tuple[User | None, int | None]:
+        """Run every business rule. Returns (manager, effective parent territory id)."""
+        role = _role(employee)
+        if role not in FIELD_ROLES:
+            raise _bad("Only MR and Manager employees can be mapped to a territory.")
+        if not employee.is_active or employee.is_deleted:
+            raise _bad("This employee account is inactive.")
+
+        territory = self._territory(data.territory_id)
+        if territory is None or territory.is_deleted or not territory.is_active:
+            raise _bad("The selected territory does not exist or is inactive.")
+        for label, tid in (("parent", data.parent_territory_id), ("reference", data.ref_territory_id)):
+            if tid is not None:
+                other = self._territory(tid)
+                if other is None or other.is_deleted or not other.is_active:
+                    raise _bad(f"The selected {label} territory does not exist or is inactive.")
+        if data.designation_id is not None:
+            des = self.db.get(Designation, data.designation_id)
+            if des is None or des.is_deleted or not des.is_active:
+                raise _bad("The selected designation does not exist or is inactive.")
+
+        manager: User | None = None
+        manager_territory: int | None = None
+        if role == "MR":
+            if data.manager_id is None:
+                raise _bad("An MR must be assigned to a Manager.")
+            manager = self._usable_user(data.manager_id)
+            if manager is None or _role(manager) != "MANAGER":
+                raise _bad("The selected manager does not exist, is inactive, or is not a Manager.")
+            m_map = self._active_mapping(manager.id)
+            if m_map is None:
+                raise _bad("The selected manager has no active territory yet; assign the manager first.")
+            manager_territory = m_map.territory_id
+        elif data.manager_id is not None:
+            raise _bad("Managers are not assigned under another manager.")
+
+        parent_id = data.parent_territory_id
+        if parent_id == data.territory_id:
+            raise _bad("A territory cannot be its own parent.", "CIRCULAR_HIERARCHY")
+
+        edges = self._edges(exclude_employee=employee.id)
+        existing_parent = edges.get(data.territory_id)
+        if manager_territory is not None and parent_id is None and data.territory_id != manager_territory:
+            parent_id = manager_territory  # an MR territory sits under the manager's territory by default
+        if parent_id is not None:
+            if existing_parent is not None and existing_parent != parent_id:
+                raise _bad(
+                    "This territory already sits under a different parent territory.", "PARENT_CONFLICT", 409
+                )
+            if self._within(parent_id, data.territory_id, edges):
+                raise _bad("This parent would create a circular territory hierarchy.", "CIRCULAR_HIERARCHY")
+            edges = {**edges, data.territory_id: parent_id}
+        if manager_territory is not None and not self._within(data.territory_id, manager_territory, edges):
+            raise _bad(
+                "The territory is outside the selected manager's territory scope.", "OUTSIDE_MANAGER_SCOPE"
+            )
+        return manager, parent_id
+
+    # ------------------------------------------------------------------ writes
+    def _open(self, data: MappingInput, employee: User, manager: User | None, parent_id: int | None, actor: User) -> Mapping:
+        now = _now()
+        row = Mapping(
+            employee_id=employee.id,
+            territory_id=data.territory_id,
+            parent_territory_id=parent_id,
+            ref_territory_id=data.ref_territory_id,
+            manager_id=manager.id if manager else None,
+            designation_id=data.designation_id,
+            ref_code=(data.ref_code or "").strip() or None,
+            location_enabled=data.location_enabled,
+            is_live_trackable=data.is_live_trackable,
+            geofence_enabled=data.geofence_enabled,
+            effective_from=data.effective_from,
+            assigned_at=now,
+            is_active=True,
+            created_by=actor.id,
+            updated_by=actor.id,
+        )
+        self.db.add(row)
+        self._sync_manager_link(employee, manager, actor, now)
+        return row
+
+    def _sync_manager_link(self, employee: User, manager: User | None, actor: User, now: datetime) -> None:
+        """Keep ``manager_mr_assignments`` (read by team scoping) in step with the mapping."""
+        if _role(employee) != "MR":
+            return
+        link = self._active_link(employee.id)
+        if link is not None and manager is not None and link.manager_id == manager.id:
+            return
+        if link is not None:
+            link.is_active = False
+            link.unassigned_at = now
+            link.updated_by = actor.id
+        if manager is not None:
+            self.db.add(
+                ManagerMRAssignment(
+                    manager_id=manager.id, mr_id=employee.id, assigned_at=now, created_by=actor.id, updated_by=actor.id
+                )
+            )
+
+    def _close(self, row: Mapping, actor: User, now: datetime) -> None:
+        row.is_active = False
+        row.unassigned_at = now
+        row.updated_by = actor.id
+
+    def create(self, data: MappingInput, actor: User) -> MappingResponse:
+        employee = self.db.get(User, data.employee_id)
+        if employee is None or employee.is_deleted:
+            raise AppException("Employee not found.", code="NOT_FOUND", status_code=404)
+        if self._active_mapping(employee.id) is not None:
+            raise AppException(
+                "This employee already has an active mapping. Change it instead of adding another.",
+                code="DUPLICATE_ACTIVE_MAPPING",
+                status_code=409,
+            )
+        manager, parent_id = self._validate(data, employee)
+        row = self._open(data, employee, manager, parent_id, actor)
+        self.db.commit()
+        self.db.refresh(row)
+        return self._to_response(row)
+
+    def change(self, mapping_id: int, data: MappingInput, actor: User) -> MappingResponse:
+        """Reassign: closes the old row (history) and opens a new one for the same employee."""
+        old = self._get(mapping_id)
+        if not old.is_active:
+            raise _bad("Only an active mapping can be changed; reactivate it first.", "MAPPING_NOT_ACTIVE", 409)
+        if data.employee_id != old.employee_id:
+            raise _bad("The employee of a mapping cannot be changed.")
+        employee = self.db.get(User, old.employee_id)
+        manager, parent_id = self._validate(data, employee)  # type: ignore[arg-type]
+        self._close(old, actor, _now())
+        self.db.flush()
+        row = self._open(data, employee, manager, parent_id, actor)  # type: ignore[arg-type]
+        self.db.commit()
+        self.db.refresh(row)
+        return self._to_response(row)
+
+    def deactivate(self, mapping_id: int, actor: User) -> MappingResponse:
+        row = self._get(mapping_id)
+        if not row.is_active:
+            raise _bad("This mapping is already inactive.", "MAPPING_NOT_ACTIVE", 409)
+        now = _now()
+        self._close(row, actor, now)
+        employee = self.db.get(User, row.employee_id)
+        if employee is not None:
+            self._sync_manager_link(employee, None, actor, now)  # an MR with no mapping is off the team
+        self.db.commit()
+        self.db.refresh(row)
+        return self._to_response(row)
+
+    def reactivate(self, mapping_id: int, actor: User) -> MappingResponse:
+        """Open a fresh row from a closed one (re-validated); the closed row stays as history."""
+        old = self._get(mapping_id)
+        if old.is_active:
+            raise _bad("This mapping is already active.", "MAPPING_ACTIVE", 409)
+        if self._active_mapping(old.employee_id) is not None:
+            raise AppException(
+                "This employee already has an active mapping.", code="DUPLICATE_ACTIVE_MAPPING", status_code=409
+            )
+        employee = self.db.get(User, old.employee_id)
+        data = MappingInput(
+            employee_id=old.employee_id,
+            territory_id=old.territory_id,
+            manager_id=old.manager_id,
+            parent_territory_id=old.parent_territory_id,
+            ref_territory_id=old.ref_territory_id,
+            designation_id=old.designation_id,
+            ref_code=old.ref_code,
+            location_enabled=old.location_enabled,
+            is_live_trackable=old.is_live_trackable,
+            geofence_enabled=old.geofence_enabled,
+            effective_from=None,
+        )
+        manager, parent_id = self._validate(data, employee)  # type: ignore[arg-type]
+        row = self._open(data, employee, manager, parent_id, actor)  # type: ignore[arg-type]
+        self.db.commit()
+        self.db.refresh(row)
+        return self._to_response(row)
+
+    # ------------------------------------------------------------------ reads
+    def _get(self, mapping_id: int) -> Mapping:
+        row = self.db.get(Mapping, mapping_id)
+        if row is None:
+            raise AppException("Mapping not found.", code="NOT_FOUND", status_code=404)
+        return row
+
+    def get(self, mapping_id: int, viewer: User) -> MappingResponse:
+        row = self._get(mapping_id)
+        self._assert_can_view(viewer, row.employee_id)
+        return self._to_response(row)
+
+    def _team_ids(self, viewer: User) -> set[int] | None:
+        """``None`` = everyone (admin); managers get themselves plus their active team."""
+        role = _role(viewer)
+        if role in ADMIN_CODES:
+            return None
+        if role == "MANAGER":
+            team = {
+                r[0]
+                for r in self.db.query(ManagerMRAssignment.mr_id).filter(
+                    ManagerMRAssignment.manager_id == viewer.id,
+                    ManagerMRAssignment.is_active == True,  # noqa: E712
+                    ManagerMRAssignment.unassigned_at.is_(None),
+                )
+            }
+            return {viewer.id, *team}
+        raise AppException("You do not have access to the territory hierarchy.", code="FORBIDDEN", status_code=403)
+
+    def _assert_can_view(self, viewer: User, employee_id: int) -> None:
+        allowed = self._team_ids(viewer)
+        if allowed is not None and employee_id not in allowed:
+            raise AppException("That employee is outside your team.", code="FORBIDDEN", status_code=403)
+
+    def _to_response(self, row: Mapping) -> MappingResponse:
+        employee = self.db.get(User, row.employee_id)
+        des = self.db.get(Designation, row.designation_id) if row.designation_id else None
+        if row.is_active:
+            status = self.status_for(employee).status if employee else "PENDING"  # type: ignore[arg-type]
+        else:
+            status = "CLOSED"
+        return MappingResponse(
+            id=row.id,
+            employee=_person(employee),  # type: ignore[arg-type]
+            territory=_terr_ref(self._territory(row.territory_id)),  # type: ignore[arg-type]
+            parent_territory=_terr_ref(self._territory(row.parent_territory_id)),
+            ref_territory=_terr_ref(self._territory(row.ref_territory_id)),
+            manager=_person(self.db.get(User, row.manager_id)) if row.manager_id else None,
+            designation_id=row.designation_id,
+            designation=des.name if des else None,
+            ref_code=row.ref_code,
+            location_enabled=row.location_enabled,
+            is_live_trackable=row.is_live_trackable,
+            geofence_enabled=row.geofence_enabled,
+            effective_from=row.effective_from,
+            assigned_at=row.assigned_at,
+            unassigned_at=row.unassigned_at,
+            is_active=row.is_active,
+            status=status,
+        )
+
+    def list_mappings(
+        self,
+        viewer: User,
+        search: str | None = None,
+        status: str = "active",
+        employee_id: int | None = None,
+        page: int = 1,
+        page_size: int = 20,
+    ) -> MappingPage:
+        allowed = self._team_ids(viewer)
+        query = self.db.query(Mapping).join(User, User.id == Mapping.employee_id).join(
+            TerritoryMaster, TerritoryMaster.id == Mapping.territory_id
+        )
+        if allowed is not None:
+            query = query.filter(Mapping.employee_id.in_(allowed))
+        if employee_id is not None:
+            query = query.filter(Mapping.employee_id == employee_id)
+        if status == "active":
+            query = query.filter(Mapping.is_active == True)  # noqa: E712
+        elif status == "inactive":
+            query = query.filter(Mapping.is_active == False)  # noqa: E712
+        if search and search.strip():
+            like = f"%{search.strip()}%"
+            query = query.filter(
+                or_(
+                    User.full_name.ilike(like),
+                    User.registration_code.ilike(like),
+                    TerritoryMaster.name.ilike(like),
+                    TerritoryMaster.code.ilike(like),
+                )
+            )
+        total = query.count()
+        rows = (
+            query.order_by(Mapping.is_active.desc(), Mapping.assigned_at.desc(), Mapping.id.desc())
+            .offset((page - 1) * page_size)
+            .limit(page_size)
+            .all()
+        )
+        return MappingPage(
+            items=[self._to_response(r) for r in rows],
+            total=total,
+            page=page,
+            page_size=page_size,
+            pages=(total + page_size - 1) // page_size,
+        )
+
+    def pending(self, viewer: User) -> list[PendingEmployee]:
+        allowed = self._team_ids(viewer)
+        query = self.db.query(User).filter(User.is_active == True, User.is_deleted == False)  # noqa: E712
+        out: list[PendingEmployee] = []
+        for user in query.order_by(User.full_name).all():
+            if _role(user) not in FIELD_ROLES or (allowed is not None and user.id not in allowed):
+                continue
+            st = self.status_for(user)
+            if st.status == "PENDING":
+                out.append(
+                    PendingEmployee(
+                        user_id=user.id,
+                        name=user.full_name,
+                        reg_code=user.registration_code,
+                        role=_role(user),
+                        reasons=st.reasons,
+                        manager=st.manager,
+                        territory=st.territory,
+                    )
+                )
+        return out
+
+    def tree(
+        self, viewer: User, status: str = "all", search: str | None = None, territory_id: int | None = None
+    ) -> TreeResponse:
+        """Company -> Managers -> MRs, built only from stored assignments."""
+        from app.modules.company_profile.models import CompanyProfile
+
+        allowed = self._team_ids(viewer)
+        users = [
+            u
+            for u in self.db.query(User).filter(User.is_active == True, User.is_deleted == False).all()  # noqa: E712
+            if _role(u) in FIELD_ROLES and (allowed is None or u.id in allowed)
+        ]
+        by_id = {u.id: u for u in users}
+        links = dict(self.db.query(ManagerMRAssignment.mr_id, ManagerMRAssignment.manager_id).filter(
+                ManagerMRAssignment.is_active == True,  # noqa: E712
+                ManagerMRAssignment.unassigned_at.is_(None),
+            ))
+        maps = {m.employee_id: m for m in self.db.query(Mapping).filter(Mapping.is_active == True)}  # noqa: E712
+        terr = {t.id: t for t in self.db.query(TerritoryMaster).all()}
+        des = {d.id: d.name for d in self.db.query(Designation).all()}
+        edges = self._edges()
+        needle = (search or "").strip().lower()
+
+        def node(u: User) -> TreeNode:
+            st = self.status_for(u)
+            m = maps.get(u.id)
+            t = terr.get(m.territory_id) if m else None
+            p = terr.get(m.parent_territory_id) if m and m.parent_territory_id else None
+            hay = " ".join(
+                x.lower() for x in (u.full_name, u.registration_code or "", t.name if t else "", t.code if t else "")
+            )
+            return TreeNode(
+                key=f"u{u.id}",
+                kind="EMPLOYEE",
+                user_id=u.id,
+                name=u.full_name,
+                reg_code=u.registration_code,
+                role=_role(u),
+                designation=des.get(m.designation_id) if m and m.designation_id else None,
+                territory=_terr_ref(t),
+                parent_territory=_terr_ref(p),
+                status=st.status,
+                reasons=st.reasons,
+                is_match=bool(needle) and needle in hay,
+            )
+
+        def wanted(n: TreeNode) -> bool:
+            if status == "active" and n.status != "ACTIVE":
+                return False
+            if status == "inactive" and n.status == "ACTIVE":
+                return False
+            if territory_id is not None:
+                m = maps.get(n.user_id or 0)
+                if not m or not self._within(m.territory_id, territory_id, edges):
+                    return False
+            return True
+
+        managers = [u for u in users if _role(u) == "MANAGER"]
+        kids: dict[int, list[User]] = {}
+        for u in users:
+            if _role(u) == "MR" and links.get(u.id) in by_id:
+                kids.setdefault(links[u.id], []).append(u)
+
+        company = self.db.query(CompanyProfile).first()
+        root = TreeNode(key="company", kind="COMPANY", name=(company.company_name if company else "Company"))
+        shown = active = pending = matched = 0
+        for mgr in sorted(managers, key=lambda x: x.full_name):
+            mnode = node(mgr)
+            for child in sorted(kids.get(mgr.id, []), key=lambda x: x.full_name):
+                cnode = node(child)
+                if wanted(cnode):
+                    mnode.children.append(cnode)
+            keep_children = [c for c in mnode.children if not needle or c.is_match]
+            if needle and not mnode.is_match and not keep_children:
+                continue
+            if needle:
+                mnode.children = keep_children if not mnode.is_match else mnode.children
+            if not wanted(mnode) and not mnode.children:
+                continue
+            root.children.append(mnode)
+        for n in root.children:
+            for x in (n, *n.children):
+                shown += 1
+                active += x.status == "ACTIVE"
+                pending += x.status != "ACTIVE"
+                matched += x.is_match
+        return TreeResponse(total=shown, active=active, pending=pending, root=root, matched=matched)
+
+
+# ---------------------------------------------------------------------- field-work guard
+def require_territory_assignment(
+    current_user: User = Depends(get_current_user), db: Session = Depends(get_db)
+) -> User:
+    """Dependency for field-work endpoints: blocks Managers/MRs with no active assignment (when enforced)."""
+    if _role(current_user) in ADMIN_CODES:
+        return current_user
+    if not enforcement_enabled(db):
+        return current_user
+    if HierarchyService(db).status_for(current_user).status != "ACTIVE":
+        raise AppException(PENDING_MESSAGE, code="TERRITORY_ASSIGNMENT_REQUIRED", status_code=403)
+    return current_user

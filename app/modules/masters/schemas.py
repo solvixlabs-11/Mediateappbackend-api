@@ -21,6 +21,33 @@ class MasterItemResponse(BaseModel):
     created_at: datetime
 
 
+class MasterGridRow(BaseModel):
+    """One row of a master grid (Sr., Name, Description)."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    sr_no: int
+    id: int
+    code: str
+    name: str
+    description: str | None = None
+    is_active: bool
+
+
+class MasterGridPage(BaseModel):
+    """Paginated, searchable master list (drives 'Showing 1 to 9 of 9 Entries')."""
+
+    items: list[MasterGridRow]
+    total: int
+    page: int
+    page_size: int
+    pages: int
+    showing_from: int
+    showing_to: int
+    search_fields: list[str]
+    columns: list[str]  # grid columns to display, in order (edit/view/delete are always shown)
+
+
 class MasterItemCreate(BaseModel):
     """Payload to create a generic master item."""
 

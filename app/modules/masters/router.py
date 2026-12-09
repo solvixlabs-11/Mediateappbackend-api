@@ -14,6 +14,7 @@ from app.modules.masters.schemas import (
     CityUpdate,
     MasterBulkDropdownsResponse,
     MasterConfirmBulkRequest,
+    MasterGridPage,
     MasterItemCreate,
     MasterItemResponse,
     MasterItemUpdate,
@@ -57,6 +58,39 @@ def list_master_items(
     """Fetch list of business master items."""
     service = MasterService(db)
     return service.list_items(item_type=type, active_only=active_only)
+
+
+def _grid_route(path: str, item_type: str, label: str) -> None:
+    """Register a searchable, paginated list endpoint for one dedicated master table."""
+
+    def handler(
+        search: str | None = Query(default=None, description="Text to search for"),
+        search_by: str | None = Query(
+            default=None, description="Limit search to one field: name, code or description"
+        ),
+        page: int = Query(default=1, ge=1),
+        page_size: int = Query(default=10, ge=1, le=100),
+        active_only: bool = Query(default=True),
+        db: Session = Depends(get_db),
+        current_user: User = Depends(get_current_user),
+    ) -> MasterGridPage:
+        return MasterService(db).list_grid(
+            item_type, search, search_by, page, page_size, active_only
+        )
+
+    handler.__name__ = f"list_{label}"
+    router.add_api_route(
+        path,
+        handler,
+        methods=["GET"],
+        response_model=MasterGridPage,
+        summary=f"List {label} (search, filter by field, paginate)",
+    )
+
+
+_grid_route("/designations", "DESIGNATION", "designations")
+_grid_route("/qualifications", "QUALIFICATION", "qualifications")
+_grid_route("/specializations", "SPECIALIZATION", "specializations")
 
 
 @router.post(
@@ -325,3 +359,35 @@ def delete_area(
     """Delete an area."""
     service = MasterService(db)
     return service.delete_area(area_id, user_id=current_user.id)
+
+
+# Type-aware update/delete: designation, qualification and specialization live in their own tables,
+# so their ids are only unique per type. Declared last so /states, /cities and /areas keep priority.
+@router.put(
+    "/{type}/{item_id}",
+    response_model=MasterItemResponse,
+    summary="Update a master item of a given type (Admin)",
+)
+def update_typed_master_item(
+    type: str,
+    item_id: int,
+    payload: MasterItemUpdate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_permission("users:write")),
+) -> MasterItemResponse:
+    """Update one row in the table for ``type``."""
+    return MasterService(db).update_item(item_id, payload, user_id=current_user.id, item_type=type)
+
+
+@router.delete(
+    "/{type}/{item_id}",
+    summary="Delete a master item of a given type (Admin)",
+)
+def delete_typed_master_item(
+    type: str,
+    item_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_permission("users:write")),
+) -> dict[str, str]:
+    """Soft-delete one row in the table for ``type``."""
+    return MasterService(db).delete_item(item_id, user_id=current_user.id, item_type=type)
