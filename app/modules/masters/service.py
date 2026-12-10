@@ -3,6 +3,7 @@
 import re
 
 from fastapi import HTTPException, status
+from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from app.modules.masters.models import MasterItem
@@ -98,6 +99,46 @@ class MasterService:
             columns=self.GRID_COLUMNS.get(item_type.upper(), ['sr_no', 'name']),
         )
 
+    # Types whose names must be unique (compared case-insensitively among live rows).
+    UNIQUE_NAME_TYPES = frozenset({"CUSTOMER_CATEGORY"})
+
+    def _ensure_unique_name(self, item_type: str, name: str, exclude_id: int | None = None) -> None:
+        if item_type.upper() not in self.UNIQUE_NAME_TYPES:
+            return
+        query = self.db.query(MasterItem.id).filter(
+            MasterItem.type == item_type.upper(),
+            MasterItem.is_deleted.is_(False),
+            func.upper(MasterItem.name) == name.strip().upper(),
+        )
+        if exclude_id is not None:
+            query = query.filter(MasterItem.id != exclude_id)
+        if query.first():
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail=f"A category named '{name.strip()}' already exists",
+            )
+
+    def _ensure_category_unused(self, item: MasterItem) -> None:
+        """A category still used by customers cannot be deleted (it would orphan their records)."""
+        if item.type != "CUSTOMER_CATEGORY":
+            return
+        from app.modules.customers.models import Doctor
+
+        used = (
+            self.db.query(func.count(Doctor.id))
+            .filter(
+                Doctor.is_deleted.is_(False),
+                func.upper(Doctor.category).in_([item.code.upper(), item.name.upper()]),
+            )
+            .scalar()
+        )
+        if used:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail=f"Category '{item.name}' is in use by {used} doctor(s) and cannot be deleted. "
+                "Move those doctors to another category first.",
+            )
+
     def create_item(
         self,
         payload: MasterItemCreate,
@@ -111,6 +152,7 @@ class MasterService:
             or re.sub(r"[^A-Za-z0-9]+", "_", payload.name.strip()).upper()
         )[:50]
 
+        self._ensure_unique_name(item_type, payload.name)
         if not payload.code:
             # Name-only create: pick a unique code (NAME, NAME_2, NAME_3 ...) instead of failing.
             code = code or "ITEM"
@@ -166,6 +208,8 @@ class MasterService:
                 detail=f"Master item with ID {item_id} not found",
             )
         if payload.name is not None:
+            if getattr(item, "type", None):
+                self._ensure_unique_name(item.type, payload.name, exclude_id=item.id)
             item.name = payload.name.strip()
         if payload.description is not None:
             item.description = payload.description.strip()
@@ -193,6 +237,7 @@ class MasterService:
                 status_code=status.HTTP_404_NOT_FOUND,
                 detail=f"Master item with ID {item_id} not found",
             )
+        self._ensure_category_unused(item)
         self.repo.delete_item(item_id, user_id=user_id, item_type=item_type)
         self.db.commit()
         return {"status": "success", "message": f"Item {item_id} deleted successfully"}

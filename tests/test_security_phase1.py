@@ -311,9 +311,17 @@ class TestApprovalAuthorization:
         mr_headers: dict[str, str],
         mgr_headers: dict[str, str],
         db_session,
+        monkeypatch,
     ) -> None:
         """One approval type's permission must not authorize another type."""
+        from app.core import rbac
         from app.modules.users.models import Permission, Role, RolePermission
+
+        # Managers carry every approve permission by policy (not by their database rows), so to model "a manager
+        # without the leave permission" the policy set is narrowed as well as the database row removed.
+        monkeypatch.setattr(
+            rbac, "MANAGER_APPROVE_PERMISSIONS", frozenset(rbac.MANAGER_APPROVE_PERMISSIONS - {"leaves:approve"})
+        )
 
         role = db_session.query(Role).filter(Role.code == "MANAGER").one()
         perm = db_session.query(Permission).filter(Permission.code == "leaves:approve").one()

@@ -50,9 +50,16 @@ def _doctor(client: TestClient, headers: dict[str, str], territory_id: int | Non
 
 
 def _listed(client: TestClient, headers: dict[str, str]) -> set[int]:
-    res = client.get("/api/v1/customers/doctors", headers=headers, params={"limit": 500})
-    assert res.status_code == 200, res.text
-    return {d["id"] for d in res.json()}
+    ids: set[int] = set()
+    skip = 0
+    while True:  # the API caps one page at 100 rows
+        res = client.get("/api/v1/customers/doctors", headers=headers, params={"limit": 100, "skip": skip})
+        assert res.status_code == 200, res.text
+        page = res.json()
+        ids |= {d["id"] for d in page}
+        if len(page) < 100:
+            return ids
+        skip += 100
 
 
 def _code(client: TestClient, admin: dict[str, str], doctor_id: int) -> str:
@@ -106,14 +113,23 @@ def test_nearby_follows_the_same_rule(client: TestClient, world: World) -> None:
 
 
 def test_doctor_reports_follow_the_same_rule(client: TestClient, world: World) -> None:
+    # report definitions are not part of the base fixtures; load them so this test does not depend on test order
+    from seed import seed_report_definitions
+    from tests.conftest import TestingSessionLocal
+
+    with TestingSessionLocal() as seed_session:
+        seed_report_definitions.run(seed_session)
+        seed_session.commit()
     code_x, code_y = _code(client, world.admin, world.doc_x), _code(client, world.admin, world.doc_y)
     for key in ("doctor_list", "not_seen_doctor"):
+        # not_seen_doctor requires a From-To date range
+        filters = {"date_range": {"from": "2026-11-01", "to": "2026-11-30"}} if key == "not_seen_doctor" else {}
         for headers, visible, hidden in ((world.mr_x, code_x, code_y), (world.mr_y, code_y, code_x)):
-            res = client.post(f"/api/v1/reports/{key}/run", headers=headers, json={"filters": {}, "page_size": 500})
+            res = client.post(f"/api/v1/reports/{key}/run", headers=headers, json={"filters": filters, "page_size": 100})
             assert res.status_code == 200, res.text
             text = str(res.json()["rows"])
             if key == "doctor_list":
                 assert visible in text
             assert hidden not in text
-    res = client.post("/api/v1/reports/doctor_list/run", headers=world.mr_none, json={"filters": {}, "page_size": 500})
+    res = client.post("/api/v1/reports/doctor_list/run", headers=world.mr_none, json={"filters": {}, "page_size": 100})
     assert code_x not in str(res.json()["rows"]) and code_y not in str(res.json()["rows"])

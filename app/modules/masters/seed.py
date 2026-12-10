@@ -56,10 +56,6 @@ INITIAL_CATEGORIES = [
     ("MORNING", "MORNING", "Morning visiting slot category", 3),
     ("N", "N", "Normal category", 4),
     ("PHY", "PHY", "Physician focused category", 5),
-    ("SUPER_CORE", "Super Core (VIP)", "High volume Key Opinion Leader (KOL)", 6),
-    ("CORE", "Core (Tier 1)", "Regular high prescriber", 7),
-    ("GENERAL", "General (Tier 2)", "Moderate prescriber", 8),
-    ("POTENTIAL", "Potential (Tier 3)", "New prospect / developmental", 9),
 ]
 
 INITIAL_DOCTOR_MEETING_TYPES = [

@@ -221,24 +221,24 @@ def test_qualification_and_specialization_grids(client: TestClient) -> None:
 
 
 def test_speciality_and_qualification_masters_match_provided_lists(client: TestClient) -> None:
-    """Speciality (90) and Qualification (136) masters hold exactly the supplied lists; Sr. + Name only."""
+    """Speciality (89) and Qualification (135) masters hold the supplied lists (one duplicate O&G and one MS removed); Sr. + Name only."""
     h = {"Authorization": f"Bearer {get_token(client, 'admin')}"}
     # an earlier test adds one custom specialization; remove it so only the seeded list remains
     for extra in client.get("/api/v1/masters/specializations?search=Rheumatology", headers=h).json()["items"]:
         client.delete(f"/api/v1/masters/SPECIALIZATION/{extra['id']}", headers=h)
     spec = client.get("/api/v1/masters/specializations", headers=h).json()
-    assert spec["total"] == 90 and spec["pages"] == 9
+    assert spec["total"] == 89 and spec["pages"] == 9
     assert spec["columns"] == ["sr_no", "name"]
     assert [i["name"] for i in spec["items"]][:3] == ["B-PHARM", "BAMS", "BDS"]
     assert spec["items"][-1]["name"] == "ENT" and spec["items"][-1]["sr_no"] == 10
     page9 = client.get("/api/v1/masters/specializations?page=9", headers=h).json()
-    assert page9["items"][-1]["name"] == "UROLOGIST" and page9["showing_to"] == 90
+    assert page9["items"][-1]["name"] == "UROLOGIST" and page9["showing_to"] == 89
     qual = client.get("/api/v1/masters/qualifications?page_size=100", headers=h).json()
-    assert qual["total"] == 136 and qual["columns"] == ["sr_no", "name"]
+    assert qual["total"] == 135 and qual["columns"] == ["sr_no", "name"]
     assert [i["name"] for i in qual["items"]][:3] == [",DGO", ",MBBS MS", ",MBBS,DGO"]
     assert all(i["description"] is None for i in qual["items"])
     last = client.get("/api/v1/masters/qualifications?page=2&page_size=100", headers=h).json()
-    assert last["items"][-1]["name"] == "SUR" and last["showing_to"] == 136
+    assert last["items"][-1]["name"] == "SUR" and last["showing_to"] == 135
     des = client.get("/api/v1/masters/designations", headers=h).json()
     assert des["columns"] == ["sr_no", "name", "description"]
 

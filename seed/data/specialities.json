@@ -46,7 +46,6 @@
   {"code": "NEURO", "name": "NEURO", "description": null, "sort_order": 45},
   {"code": "O_G", "name": "O & G", "description": null, "sort_order": 46},
   {"code": "O_G_2", "name": "O&G", "description": null, "sort_order": 47},
-  {"code": "O_G_3", "name": "O&G", "description": null, "sort_order": 48},
   {"code": "O_G_4", "name": "O/G", "description": null, "sort_order": 49},
   {"code": "OBS_AND_GYNAC", "name": "OBS AND GYNAC", "description": null, "sort_order": 50},
   {"code": "OBST_GYN_SOCIETY", "name": "OBST & GYN SOCIETY", "description": null, "sort_order": 51},

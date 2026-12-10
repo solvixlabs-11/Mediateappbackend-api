@@ -111,7 +111,6 @@
   {"code": "MDDGO", "name": "MDDGO", "description": null, "sort_order": 110},
   {"code": "MDGYN", "name": "MDGYN", "description": null, "sort_order": 111},
   {"code": "MED", "name": "MED", "description": null, "sort_order": 112},
-  {"code": "MS_3", "name": "MS", "description": null, "sort_order": 113},
   {"code": "MS_DENTAL", "name": "MS DENTAL", "description": null, "sort_order": 114},
   {"code": "MS_DNB_URO", "name": "MS DNB URO", "description": null, "sort_order": 115},
   {"code": "MS_ENT", "name": "MS ENT", "description": null, "sort_order": 116},
