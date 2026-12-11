@@ -781,5 +781,19 @@
     "tier": "T5",
     "ourApp": "May conflict with decision D-12 (no continuous tracking)",
     "purpose": "Field visit timestamp route checkpoints and GPS telemetry audit."
+  },
+  {
+    "id": 593,
+    "key": "masters-customers-assignments",
+    "label": "Customer Assignment",
+    "path": "/customers/assignments",
+    "group": "masters",
+    "groupLabel": "Masters",
+    "subgroup": "Customers",
+    "requiredPermission": "admin:super",
+    "status": "HAVE",
+    "tier": "T1",
+    "ourApp": "Admin assigns Doctors, Chemists and Stockists to an MR or Manager (customer_assignments)",
+    "purpose": "Assign, reassign and review which MR or Manager each Doctor, Chemist and Stockist belongs to."
   }
 ]

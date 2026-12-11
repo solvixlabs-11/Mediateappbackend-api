@@ -15,6 +15,7 @@ from app.core.timezone import IST, format_ist, ist_today
 from app.modules.approvals.models import RecordReview
 from app.modules.attendance.models import Attendance
 from app.modules.customers.models import Chemist, Doctor, Stockist
+from app.modules.customers.scope import scope_filter, scope_for_user_ids
 from app.modules.dashboard.metrics.call_average_base import (
     CALL_AVERAGE_TARGET,
     compute_call_average,
@@ -451,7 +452,7 @@ class MrActivityReportService:
             .filter(
                 Doctor.is_active == True,  # noqa: E712
                 Doctor.is_deleted == False,  # noqa: E712
-                Doctor.created_by == employee.id,
+                scope_filter(Doctor, scope_for_user_ids(self.db, [employee.id])),
             )
         )
         if visited_doc_ids:

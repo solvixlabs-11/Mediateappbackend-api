@@ -7,7 +7,7 @@ import json
 from typing import Any
 
 from fastapi import HTTPException, status
-from sqlalchemy import desc, func, select
+from sqlalchemy import desc, func, select, true
 from sqlalchemy.orm import Session
 
 from app.modules.audit.service import AuditService
@@ -122,7 +122,7 @@ class MappingService:
                 model_cls = Hospital
                 name_attr = "name"
 
-            c_query = select(model_cls).where(model_cls.is_active.is_(True))
+            c_query = select(model_cls).where(model_cls.is_active == true())
             if payload.customer_ids:
                 c_query = c_query.where(model_cls.id.in_(payload.customer_ids))
             elif payload.territory_ids:
@@ -200,7 +200,7 @@ class MappingService:
         applied_items_count = 0
 
         if batch.mode == "TERRITORY":
-            query = select(Territory).where(Territory.is_active.is_(True))
+            query = select(Territory).where(Territory.is_active == true())
             if payload_dict.get("territory_ids"):
                 query = query.where(Territory.id.in_(payload_dict["territory_ids"]))
             elif payload_dict.get("filter_state_id"):

@@ -28,6 +28,11 @@ class Settings(BaseSettings):
     ENVIRONMENT: Literal["development", "staging", "production"]
     # Resolved in _production_guards: unset => True in development, False elsewhere.
     DEBUG: bool = False
+    # Who may see/use a Doctor, Chemist or Stockist.
+    #   "creator"    - the customers a user created (current behaviour; the safe default).
+    #   "assignment" - the customers actively assigned in ``customer_assignments`` (MR + current Manager).
+    # Switch to "assignment" only after Admin has assigned the customers that should stay visible.
+    CUSTOMER_ACCESS_MODE: Literal["creator", "assignment"] = "creator"
 
     # Server binding
     HOST: str = "0.0.0.0"

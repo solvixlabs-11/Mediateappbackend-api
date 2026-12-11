@@ -26,6 +26,7 @@ from app.modules.audit.hooks import register_audit_hooks
 from app.modules.audit.router import router as audit_router
 from app.modules.auth.router import router as auth_router
 from app.modules.company_profile.router import router as company_profile_router
+from app.modules.customers.assignments_router import router as customer_assignments_router
 from app.modules.customers.router import router as customers_router
 from app.modules.dashboard.router import router as dashboard_router
 from app.modules.dcr.admin_visits_router import router as admin_visits_router
@@ -155,6 +156,7 @@ app.include_router(masters_router, prefix=settings.API_V1_PREFIX, dependencies=_
 app.include_router(hierarchy_router, prefix=settings.API_V1_PREFIX, dependencies=_RBAC)
 app.include_router(territories_router, prefix=settings.API_V1_PREFIX, dependencies=_RBAC)
 app.include_router(customers_router, prefix=settings.API_V1_PREFIX, dependencies=_RBAC)
+app.include_router(customer_assignments_router, prefix=settings.API_V1_PREFIX, dependencies=_RBAC)
 app.include_router(attendance_router, prefix=settings.API_V1_PREFIX, dependencies=_RBAC)
 app.include_router(dashboard_router, prefix=settings.API_V1_PREFIX, dependencies=_RBAC)
 app.include_router(navigation_router, prefix=settings.API_V1_PREFIX, dependencies=_RBAC)

@@ -3,7 +3,7 @@
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import select
+from sqlalchemy import select, true
 from sqlalchemy.orm import Session
 
 from app.modules.reports.base import BaseReport
@@ -37,7 +37,7 @@ class UnassignedMrCustomerReport(BaseReport):
         users_q = (
             select(User)
             .join(Role, Role.id == User.role_id)
-            .where(Role.code == "MR", User.is_active.is_(True), User.id.not_in(assigned))
+            .where(Role.code == "MR", User.is_active == true(), User.id.not_in(assigned))
         )
         if user_ids is not None:  # [] means "no visible users", not "everyone"
             users_q = users_q.where(User.id.in_(user_ids))

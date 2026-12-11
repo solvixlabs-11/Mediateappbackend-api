@@ -10,11 +10,17 @@ from sqlalchemy.orm import selectinload
 
 from app.core.config import get_settings
 from app.modules.customers.models import Doctor
+from app.modules.customers.scope import scope_filter, scope_for_user_ids
 from app.modules.dashboard.metrics.base import BaseMetricHandler, MetricHandlerContext
 from app.modules.dashboard.schemas import MetricColumnItem, MetricDetailResponse
 from app.modules.dcr.models import DcrVisit
 
 settings = get_settings()
+
+
+def _mine(ctx: MetricHandlerContext):
+    """The doctors this employee owns (creator or assignment, per CUSTOMER_ACCESS_MODE); never company-wide."""
+    return scope_filter(Doctor, scope_for_user_ids(ctx.db, [ctx.employee.id]))
 
 
 class MissingDoctorMetric(BaseMetricHandler):
@@ -43,7 +49,7 @@ class MissingDoctorMetric(BaseMetricHandler):
 
         # Only the doctors this employee created (creator-only rule; no territory, no company-wide fallback)
         query = ctx.db.query(func.count(Doctor.id)).filter(
-            Doctor.is_active == True, Doctor.is_deleted == False, Doctor.created_by == ctx.employee.id  # noqa: E712
+            Doctor.is_active == True, Doctor.is_deleted == False, _mine(ctx)  # noqa: E712
         )
         if visited_ids:
             query = query.filter(Doctor.id.notin_(visited_ids))
@@ -56,7 +62,7 @@ class MissingDoctorMetric(BaseMetricHandler):
 
         query = (
             ctx.db.query(Doctor)
-            .filter(Doctor.is_active == True, Doctor.is_deleted == False, Doctor.created_by == ctx.employee.id)  # noqa: E712
+            .filter(Doctor.is_active == True, Doctor.is_deleted == False, _mine(ctx))  # noqa: E712
         )
         if visited_ids:
             query = query.filter(Doctor.id.notin_(visited_ids))

@@ -14,6 +14,7 @@ from app.core.timezone import format_ist, ist_today, to_ist
 from app.modules.approvals.models import ApprovalRequest
 from app.modules.attendance.models import Attendance
 from app.modules.customers.models import Chemist, Doctor, Stockist
+from app.modules.customers.scope import owned_pairs
 from app.modules.dashboard.metrics import MetricHandlerContext, metric_registry
 from app.modules.dashboard.metrics.call_average_base import (
     CALL_AVERAGE_TARGET,
@@ -534,13 +535,7 @@ class DashboardService:
         )
 
         # An employee's doctors are the ones that employee created (creator-only rule; territory grants nothing)
-        doc_owner_pairs = (
-            self.db.query(Doctor.id, Doctor.created_by)
-            .filter(Doctor.created_by.in_(user_ids), Doctor.is_active == True, Doctor.is_deleted == False)  # noqa: E712
-            .all()
-            if user_ids
-            else []
-        )
+        doc_owner_pairs = owned_pairs(self.db, Doctor, user_ids)
 
         items: list[EmployeeVisitSummaryItem] = []
         for user in users:

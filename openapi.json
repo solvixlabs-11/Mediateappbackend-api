@@ -5654,6 +5654,408 @@
         }
       }
     },
+    "/api/v1/customers/assignments": {
+      "get": {
+        "tags": [
+          "Customer assignments"
+        ],
+        "summary": "List customer assignments (Admin)",
+        "operationId": "list_assignments_api_v1_customers_assignments_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "active",
+                "closed",
+                "all"
+              ],
+              "type": "string",
+              "default": "active",
+              "title": "Status"
+            }
+          },
+          {
+            "name": "employee_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Employee Id"
+            }
+          },
+          {
+            "name": "customer_type",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "DOCTOR",
+                    "CHEMIST",
+                    "STOCKIST"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Customer Type"
+            }
+          },
+          {
+            "name": "skip",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0,
+              "title": "Skip"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 500,
+              "minimum": 1,
+              "default": 100,
+              "title": "Limit"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/AssignmentResponse"
+                  },
+                  "title": "Response List Assignments Api V1 Customers Assignments Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Customer assignments"
+        ],
+        "summary": "Assign or reassign a customer (Admin)",
+        "operationId": "assign_customer_api_v1_customers_assignments_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AssignmentCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssignmentResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/customers/assignments/unassigned": {
+      "get": {
+        "tags": [
+          "Customer assignments"
+        ],
+        "summary": "Customers awaiting assignment (Admin review)",
+        "operationId": "unassigned_customers_api_v1_customers_assignments_unassigned_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "customer_type",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "DOCTOR",
+                    "CHEMIST",
+                    "STOCKIST"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Customer Type"
+            }
+          },
+          {
+            "name": "skip",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0,
+              "title": "Skip"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 500,
+              "minimum": 1,
+              "default": 100,
+              "title": "Limit"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/UnassignedCustomerItem"
+                  },
+                  "title": "Response Unassigned Customers Api V1 Customers Assignments Unassigned Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/customers/assignments/summary": {
+      "get": {
+        "tags": [
+          "Customer assignments"
+        ],
+        "summary": "Customers per MR / Manager (direct vs via MRs)",
+        "operationId": "assignment_summary_api_v1_customers_assignments_summary_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssignmentSummary"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/customers/assignments/history": {
+      "get": {
+        "tags": [
+          "Customer assignments"
+        ],
+        "summary": "Complete assignment history of one customer",
+        "operationId": "assignment_history_api_v1_customers_assignments_history_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "customer_type",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "enum": [
+                "DOCTOR",
+                "CHEMIST",
+                "STOCKIST"
+              ],
+              "type": "string",
+              "title": "Customer Type"
+            }
+          },
+          {
+            "name": "customer_id",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Customer Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/AssignmentResponse"
+                  },
+                  "title": "Response Assignment History Api V1 Customers Assignments History Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/customers/assignments/{assignment_id}/close": {
+      "post": {
+        "tags": [
+          "Customer assignments"
+        ],
+        "summary": "Close an assignment (Admin)",
+        "operationId": "close_assignment_api_v1_customers_assignments__assignment_id__close_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "assignment_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Assignment Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/AssignmentClose"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Payload"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssignmentResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/attendance/today": {
       "get": {
         "tags": [
@@ -14449,6 +14851,206 @@
         "title": "AssignTerritoryRequest",
         "description": "Request to assign an MR or Manager to a Territory."
       },
+      "AssignmentClose": {
+        "properties": {
+          "notes": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 500
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          }
+        },
+        "type": "object",
+        "title": "AssignmentClose",
+        "description": "Optional reason when closing an assignment."
+      },
+      "AssignmentCreate": {
+        "properties": {
+          "customer_type": {
+            "type": "string",
+            "enum": [
+              "DOCTOR",
+              "CHEMIST",
+              "STOCKIST"
+            ],
+            "title": "Customer Type"
+          },
+          "customer_id": {
+            "type": "integer",
+            "exclusiveMinimum": 0.0,
+            "title": "Customer Id"
+          },
+          "employee_id": {
+            "type": "integer",
+            "exclusiveMinimum": 0.0,
+            "title": "Employee Id"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 500
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          }
+        },
+        "type": "object",
+        "required": [
+          "customer_type",
+          "customer_id",
+          "employee_id"
+        ],
+        "title": "AssignmentCreate",
+        "description": "Assign (or reassign) one customer to one MR/Manager."
+      },
+      "AssignmentResponse": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "customer_type": {
+            "type": "string",
+            "title": "Customer Type"
+          },
+          "customer_id": {
+            "type": "integer",
+            "title": "Customer Id"
+          },
+          "customer_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Customer Code"
+          },
+          "customer_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Customer Name"
+          },
+          "employee_id": {
+            "type": "integer",
+            "title": "Employee Id"
+          },
+          "employee_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Employee Name"
+          },
+          "employee_role": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Employee Role"
+          },
+          "assigned_by_id": {
+            "type": "integer",
+            "title": "Assigned By Id"
+          },
+          "assigned_by_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Assigned By Name"
+          },
+          "assigned_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Assigned At"
+          },
+          "unassigned_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unassigned At"
+          },
+          "unassigned_by_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unassigned By Id"
+          },
+          "is_active": {
+            "type": "boolean",
+            "title": "Is Active"
+          },
+          "assignment_source": {
+            "type": "string",
+            "title": "Assignment Source"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "customer_type",
+          "customer_id",
+          "employee_id",
+          "assigned_by_id",
+          "assigned_at",
+          "is_active",
+          "assignment_source"
+        ],
+        "title": "AssignmentResponse"
+      },
       "AssignmentStatus": {
         "properties": {
           "status": {
@@ -14537,6 +15139,35 @@
         ],
         "title": "AssignmentStatus",
         "description": "Field-readiness of one employee. ``status``: ACTIVE, PENDING or NOT_REQUIRED (admin)."
+      },
+      "AssignmentSummary": {
+        "properties": {
+          "employees": {
+            "items": {
+              "$ref": "#/components/schemas/EmployeeCustomerSummary"
+            },
+            "type": "array",
+            "title": "Employees"
+          },
+          "managers": {
+            "items": {
+              "$ref": "#/components/schemas/ManagerCustomerBreakdown"
+            },
+            "type": "array",
+            "title": "Managers"
+          },
+          "unassigned_total": {
+            "type": "integer",
+            "title": "Unassigned Total"
+          }
+        },
+        "type": "object",
+        "required": [
+          "employees",
+          "managers",
+          "unassigned_total"
+        ],
+        "title": "AssignmentSummary"
       },
       "AttendanceCheckInRequest": {
         "properties": {
@@ -18511,6 +19142,60 @@
         "title": "DoctorUpdate",
         "description": "Payload to update a Doctor."
       },
+      "EmployeeCustomerSummary": {
+        "properties": {
+          "employee_id": {
+            "type": "integer",
+            "title": "Employee Id"
+          },
+          "employee_name": {
+            "type": "string",
+            "title": "Employee Name"
+          },
+          "registration_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Registration Code"
+          },
+          "role": {
+            "type": "string",
+            "title": "Role"
+          },
+          "total_doctors": {
+            "type": "integer",
+            "title": "Total Doctors"
+          },
+          "total_chemists": {
+            "type": "integer",
+            "title": "Total Chemists"
+          },
+          "total_stockists": {
+            "type": "integer",
+            "title": "Total Stockists"
+          },
+          "total_customers": {
+            "type": "integer",
+            "title": "Total Customers"
+          }
+        },
+        "type": "object",
+        "required": [
+          "employee_id",
+          "employee_name",
+          "role",
+          "total_doctors",
+          "total_chemists",
+          "total_stockists",
+          "total_customers"
+        ],
+        "title": "EmployeeCustomerSummary"
+      },
       "EmployeeVisitSummaryItem": {
         "properties": {
           "id": {
@@ -20813,6 +21498,69 @@
           "email"
         ],
         "title": "MRPerformanceReportItem"
+      },
+      "ManagerCustomerBreakdown": {
+        "properties": {
+          "manager_id": {
+            "type": "integer",
+            "title": "Manager Id"
+          },
+          "manager_name": {
+            "type": "string",
+            "title": "Manager Name"
+          },
+          "direct_doctors": {
+            "type": "integer",
+            "title": "Direct Doctors"
+          },
+          "direct_chemists": {
+            "type": "integer",
+            "title": "Direct Chemists"
+          },
+          "direct_stockists": {
+            "type": "integer",
+            "title": "Direct Stockists"
+          },
+          "direct_total": {
+            "type": "integer",
+            "title": "Direct Total"
+          },
+          "via_mr_doctors": {
+            "type": "integer",
+            "title": "Via Mr Doctors"
+          },
+          "via_mr_chemists": {
+            "type": "integer",
+            "title": "Via Mr Chemists"
+          },
+          "via_mr_stockists": {
+            "type": "integer",
+            "title": "Via Mr Stockists"
+          },
+          "via_mr_total": {
+            "type": "integer",
+            "title": "Via Mr Total"
+          },
+          "grand_total_distinct": {
+            "type": "integer",
+            "title": "Grand Total Distinct"
+          }
+        },
+        "type": "object",
+        "required": [
+          "manager_id",
+          "manager_name",
+          "direct_doctors",
+          "direct_chemists",
+          "direct_stockists",
+          "direct_total",
+          "via_mr_doctors",
+          "via_mr_chemists",
+          "via_mr_stockists",
+          "via_mr_total",
+          "grand_total_distinct"
+        ],
+        "title": "ManagerCustomerBreakdown"
       },
       "ManagerDashboardResponse": {
         "properties": {
@@ -28631,6 +29379,95 @@
           "root"
         ],
         "title": "TreeResponse"
+      },
+      "UnassignedCustomerItem": {
+        "properties": {
+          "customer_type": {
+            "type": "string",
+            "title": "Customer Type"
+          },
+          "customer_id": {
+            "type": "integer",
+            "title": "Customer Id"
+          },
+          "customer_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Customer Code"
+          },
+          "customer_name": {
+            "type": "string",
+            "title": "Customer Name"
+          },
+          "customer_is_active": {
+            "type": "boolean",
+            "title": "Customer Is Active"
+          },
+          "original_creator_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Original Creator Id"
+          },
+          "original_creator": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Original Creator"
+          },
+          "origin": {
+            "type": "string",
+            "title": "Origin"
+          },
+          "visit_count": {
+            "type": "integer",
+            "title": "Visit Count"
+          },
+          "last_visit_date": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Visit Date"
+          },
+          "distinct_visitors": {
+            "type": "integer",
+            "title": "Distinct Visitors"
+          }
+        },
+        "type": "object",
+        "required": [
+          "customer_type",
+          "customer_id",
+          "customer_name",
+          "customer_is_active",
+          "origin",
+          "visit_count",
+          "distinct_visitors"
+        ],
+        "title": "UnassignedCustomerItem",
+        "description": "One row of the Admin review worklist."
       },
       "UserCreate": {
         "properties": {

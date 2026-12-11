@@ -5,7 +5,7 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import select
+from sqlalchemy import false, select, true
 from sqlalchemy.orm import Session, selectinload
 
 from app.modules.customers.models import Chemist, Doctor, Hospital, Stockist
@@ -89,9 +89,9 @@ class DcrDetailedReport(BaseReport):
 
         if filters.status:
             if filters.status.lower() == "verified":
-                stmt = stmt.where(DcrVisit.is_geofence_verified.is_(True))
+                stmt = stmt.where(DcrVisit.is_geofence_verified == true())
             elif filters.status.lower() in ["not verified", "not_verified"]:
-                stmt = stmt.where(DcrVisit.is_geofence_verified.is_(False))
+                stmt = stmt.where(DcrVisit.is_geofence_verified == false())
 
         records = list(db.scalars(stmt).all())
         results: list[dict[str, Any]] = []

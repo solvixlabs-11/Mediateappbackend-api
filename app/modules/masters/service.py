@@ -3,7 +3,7 @@
 import re
 
 from fastapi import HTTPException, status
-from sqlalchemy import func
+from sqlalchemy import false, func
 from sqlalchemy.orm import Session
 
 from app.modules.masters.models import MasterItem
@@ -107,7 +107,7 @@ class MasterService:
             return
         query = self.db.query(MasterItem.id).filter(
             MasterItem.type == item_type.upper(),
-            MasterItem.is_deleted.is_(False),
+            MasterItem.is_deleted == false(),
             func.upper(MasterItem.name) == name.strip().upper(),
         )
         if exclude_id is not None:
@@ -127,7 +127,7 @@ class MasterService:
         used = (
             self.db.query(func.count(Doctor.id))
             .filter(
-                Doctor.is_deleted.is_(False),
+                Doctor.is_deleted == false(),
                 func.upper(Doctor.category).in_([item.code.upper(), item.name.upper()]),
             )
             .scalar()

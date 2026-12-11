@@ -8,6 +8,7 @@ from fastapi import HTTPException, status
 from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
+from app.modules.customers.assignments import CustomerAssignmentService
 from app.modules.customers.models import (
     Chemist,
     Doctor,
@@ -163,6 +164,7 @@ class CustomerService:
             anniversary_date=payload.anniversary_date,
             created_by_user_id=current_user.id,
         )
+        CustomerAssignmentService(self.db).auto_assign_on_create("DOCTOR", doc, current_user)  # D1
         self.db.commit()
         self.db.refresh(doc)
         return self.to_doctor_response(doc)
@@ -466,6 +468,7 @@ class CustomerService:
             longitude=payload.longitude,
             created_by_user_id=current_user.id,
         )
+        CustomerAssignmentService(self.db).auto_assign_on_create("CHEMIST", chm, current_user)  # D1
         self.db.commit()
         self.db.refresh(chm)
         return self.to_chemist_response(chm)
@@ -542,6 +545,7 @@ class CustomerService:
             credit_days=payload.credit_days,
             created_by_user_id=current_user.id,
         )
+        CustomerAssignmentService(self.db).auto_assign_on_create("STOCKIST", stk, current_user)  # D1
         self.db.commit()
         self.db.refresh(stk)
         return self.to_stockist_response(stk)

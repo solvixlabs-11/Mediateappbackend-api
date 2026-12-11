@@ -118,6 +118,17 @@ def test_deactivate_user_revokes_tokens_br14(client: TestClient) -> None:
 
     # Admin deactivates MR
     admin_token = get_token(client, "admin@mediatehealthcare.com", "Admin@123")
+    # D3: customers the MR registered earlier in the suite are assigned to them; Admin closes those first
+    held = client.get(
+        "/api/v1/customers/assignments",
+        params={"employee_id": mr_id, "limit": 500},
+        headers={"Authorization": f"Bearer {admin_token}"},
+    ).json()
+    for row in held:
+        closed = client.post(
+            f"/api/v1/customers/assignments/{row['id']}/close", headers={"Authorization": f"Bearer {admin_token}"}
+        )
+        assert closed.status_code == 200
     deactivate_res = client.patch(
         f"/api/v1/users/{mr_id}/status",
         json={"is_active": False, "reason": "Testing BR-14"},

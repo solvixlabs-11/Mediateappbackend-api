@@ -500,6 +500,18 @@ class UserService:
                 detail="Cannot deactivate your own account",
             )
 
+        if not payload.is_active:
+            # D3: customers must be reassigned or closed by Admin first, otherwise they would be left without an owner
+            from app.modules.customers.assignments import active_assignment_count
+
+            held = active_assignment_count(self.db, user.id)
+            if held:
+                raise HTTPException(
+                    status_code=status.HTTP_409_CONFLICT,
+                    detail=f"Cannot deactivate: {held} customer assignment(s) are still active. "
+                    "Reassign or close them first.",
+                )
+
         user.is_active = payload.is_active
         user.updated_by = current_user.id
 
