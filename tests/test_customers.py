@@ -62,7 +62,11 @@ def test_territory_crud_and_assignment(client: TestClient) -> None:
 
 
 def test_customer_lifecycle_and_nearby(client: TestClient) -> None:
-    """Verify Hospital, Doctor, Chemist lifecycle and Haversine nearby query."""
+    """Verify Hospital, Doctor, Chemist lifecycle and Haversine nearby query.
+
+    The MR creates the customers it later reads: a customer is visible only to its creator (and, for a Manager,
+    the creator's Manager). Admin-only actions (map doctor to hospital, edits) stay with Admin.
+    """
     admin_token = get_token(client, "admin")
     mr_token = get_token(client, "mr")
 
@@ -93,7 +97,7 @@ def test_customer_lifecycle_and_nearby(client: TestClient) -> None:
     # 2. Create Hospital
     hosp_resp = client.post(
         "/api/v1/customers/hospitals",
-        headers={"Authorization": f"Bearer {admin_token}"},
+        headers={"Authorization": f"Bearer {mr_token}"},
         json={
             "name": "Lilavati Hospital",
             "territory_id": territory_id,
@@ -109,7 +113,7 @@ def test_customer_lifecycle_and_nearby(client: TestClient) -> None:
     # 3. Create Doctor
     doc_resp = client.post(
         "/api/v1/customers/doctors",
-        headers={"Authorization": f"Bearer {admin_token}"},
+        headers={"Authorization": f"Bearer {mr_token}"},
         json={
             "full_name": "Dr. Rajesh Sharma",
             "qualification": "MBBS, MD (Cardiology)",
@@ -143,7 +147,7 @@ def test_customer_lifecycle_and_nearby(client: TestClient) -> None:
     # 4. Create Chemist
     chem_resp = client.post(
         "/api/v1/customers/chemists",
-        headers={"Authorization": f"Bearer {admin_token}"},
+        headers={"Authorization": f"Bearer {mr_token}"},
         json={
             "shop_name": "Apollo Pharmacy Bandra",
             "contact_person": "Sunil Gupta",
@@ -240,7 +244,7 @@ def test_chemist_hospital_stockist_details_and_updates(client: TestClient) -> No
     # 2. Hospital GET & PUT
     h_resp = client.post(
         "/api/v1/customers/hospitals",
-        headers={"Authorization": f"Bearer {admin_token}"},
+        headers={"Authorization": f"Bearer {mr_token}"},
         json={"name": "Sahyadri Super Specialty", "territory_id": territory_id, "bed_count": 120},
     )
     assert h_resp.status_code == 201
@@ -265,7 +269,7 @@ def test_chemist_hospital_stockist_details_and_updates(client: TestClient) -> No
     # 3. Chemist GET & PUT
     c_resp = client.post(
         "/api/v1/customers/chemists",
-        headers={"Authorization": f"Bearer {admin_token}"},
+        headers={"Authorization": f"Bearer {mr_token}"},
         json={"shop_name": "Apollo Pharmacy Kothrud", "territory_id": territory_id, "phone": "9822001122"},
     )
     assert c_resp.status_code == 201
@@ -287,7 +291,7 @@ def test_chemist_hospital_stockist_details_and_updates(client: TestClient) -> No
     # 4. Stockist GET & PUT
     s_resp = client.post(
         "/api/v1/customers/stockists",
-        headers={"Authorization": f"Bearer {admin_token}"},
+        headers={"Authorization": f"Bearer {mr_token}"},
         json={"agency_name": "Pune Pharma Distributors", "territory_id": territory_id, "credit_days": 45},
     )
     assert s_resp.status_code == 201

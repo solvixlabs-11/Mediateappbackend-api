@@ -35,7 +35,9 @@ from app.modules.customers.schemas import (
     StockistUpdate,
 )
 from app.modules.customers.scope import CustomerScope, in_scope, scope_filter, scope_for_user
+from app.modules.masters.models import Area
 from app.modules.settings.service import SettingsService
+from app.modules.territories.models import Territory
 from app.modules.territories.repository import TerritoryRepository
 from app.modules.users.models import User
 
@@ -70,6 +72,37 @@ class CustomerService:
         self.repo = CustomerRepository(db)
         self.territory_repo = TerritoryRepository(db)
         self.settings = get_settings()
+
+    # LOCATION CHECKS (territory / area on create and update)
+    def _validate_location(self, territory_id: int | None, area_id: int | None, current_user: User) -> None:
+        """Reject an unknown or unauthorised territory/area instead of letting the database fail with a 500.
+
+        * unknown area / territory                      -> 422
+        * Admin                                          -> any existing territory
+        * MR / Manager                                   -> only a territory currently assigned to themselves, else 403
+        """
+        if area_id is not None:
+            area = self.db.get(Area, area_id)
+            if area is None or area.is_deleted:
+                raise HTTPException(
+                    status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=f"Area #{area_id} does not exist."
+                )
+        if territory_id is None:
+            return
+        territory = self.db.get(Territory, territory_id)
+        if territory is None or territory.is_deleted:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=f"Territory #{territory_id} does not exist."
+            )
+        role = current_user.role.code if current_user.role else ""
+        if role in ("ADMIN", "ERP ADMIN"):
+            return
+        own = {t.id for t in self.territory_repo.get_user_territories(current_user.id)}
+        if territory_id not in own:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="You can only use a territory that is assigned to you.",
+            )
 
     # DOCTORS
     def list_doctors(
@@ -111,6 +144,7 @@ class CustomerService:
 
     def create_doctor(self, payload: DoctorCreate, current_user: User) -> DoctorResponse:
         """Create new doctor."""
+        self._validate_location(payload.territory_id, payload.area_id, current_user)
         doc = self.repo.create_doctor(
             full_name=payload.full_name,
             qualification=payload.qualification,
@@ -143,7 +177,9 @@ class CustomerService:
                 status_code=status.HTTP_404_NOT_FOUND,
                 detail=f"Doctor with ID {doctor_id} not found",
             )
-        for key, value in payload.model_dump(exclude_unset=True).items():
+        changes = payload.model_dump(exclude_unset=True)
+        self._validate_location(changes.get("territory_id"), changes.get("area_id"), current_user)
+        for key, value in changes.items():
             setattr(doc, key, value)
         doc.updated_by = current_user.id
         self.db.commit()
@@ -325,6 +361,7 @@ class CustomerService:
 
     def create_hospital(self, payload: HospitalCreate, current_user: User) -> HospitalResponse:
         """Create new hospital."""
+        self._validate_location(payload.territory_id, payload.area_id, current_user)
         hsp = self.repo.create_hospital(
             name=payload.name,
             hospital_type=payload.type,
@@ -383,7 +420,9 @@ class CustomerService:
                 status_code=status.HTTP_404_NOT_FOUND,
                 detail=f"Hospital with ID {hospital_id} not found",
             )
-        for key, value in payload.model_dump(exclude_unset=True).items():
+        changes = payload.model_dump(exclude_unset=True)
+        self._validate_location(changes.get("territory_id"), changes.get("area_id"), current_user)
+        for key, value in changes.items():
             setattr(hsp, key, value)
         hsp.updated_by = current_user.id
         self.db.commit()
@@ -411,6 +450,7 @@ class CustomerService:
 
     def create_chemist(self, payload: ChemistCreate, current_user: User) -> ChemistResponse:
         """Create chemist."""
+        self._validate_location(payload.territory_id, payload.area_id, current_user)
         chm = self.repo.create_chemist(
             shop_name=payload.shop_name,
             contact_person=payload.contact_person,
@@ -455,7 +495,9 @@ class CustomerService:
                 status_code=status.HTTP_404_NOT_FOUND,
                 detail=f"Chemist with ID {chemist_id} not found",
             )
-        for key, value in payload.model_dump(exclude_unset=True).items():
+        changes = payload.model_dump(exclude_unset=True)
+        self._validate_location(changes.get("territory_id"), changes.get("area_id"), current_user)
+        for key, value in changes.items():
             setattr(chm, key, value)
         chm.updated_by = current_user.id
         self.db.commit()
@@ -483,6 +525,7 @@ class CustomerService:
 
     def create_stockist(self, payload: StockistCreate, current_user: User) -> StockistResponse:
         """Create stockist."""
+        self._validate_location(payload.territory_id, payload.area_id, current_user)
         stk = self.repo.create_stockist(
             agency_name=payload.agency_name,
             contact_person=payload.contact_person,
@@ -528,7 +571,9 @@ class CustomerService:
                 status_code=status.HTTP_404_NOT_FOUND,
                 detail=f"Stockist with ID {stockist_id} not found",
             )
-        for key, value in payload.model_dump(exclude_unset=True).items():
+        changes = payload.model_dump(exclude_unset=True)
+        self._validate_location(changes.get("territory_id"), changes.get("area_id"), current_user)
+        for key, value in changes.items():
             setattr(stk, key, value)
         stk.updated_by = current_user.id
         self.db.commit()

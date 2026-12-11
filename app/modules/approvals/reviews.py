@@ -55,6 +55,7 @@ def _team_ids(db: Session, manager_id: int) -> list[int]:
         .filter(
             ManagerMRAssignment.manager_id == manager_id,
             ManagerMRAssignment.is_active == True,  # noqa: E712
+            ManagerMRAssignment.unassigned_at.is_(None),
         )
         .all()
     ]

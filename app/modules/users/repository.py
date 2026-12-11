@@ -236,7 +236,10 @@ class UserRepository:
         """Close current active assignment for an MR."""
         current = self.get_active_assignment_for_mr(mr_id)
         if current:
+            # Close the link for every reader: ``unassigned_at`` marks when, ``is_active`` is what team scoping
+            # (visits, attendance, approvals, meetings, customers) checks. The row itself stays as history.
             current.unassigned_at = utc_now()
+            current.is_active = False
             current.updated_by = updated_by_user_id
             self.db.flush()
 

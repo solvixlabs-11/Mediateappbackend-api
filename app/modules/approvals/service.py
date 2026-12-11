@@ -130,6 +130,7 @@ class ApprovalService:
                 ManagerMRAssignment.manager_id == manager_id,
                 ManagerMRAssignment.mr_id == requester_id,
                 ManagerMRAssignment.is_active == True,  # noqa: E712
+                ManagerMRAssignment.unassigned_at.is_(None),
             )
             .first()
             is not None

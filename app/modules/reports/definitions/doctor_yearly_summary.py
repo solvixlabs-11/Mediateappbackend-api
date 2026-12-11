@@ -7,6 +7,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.modules.customers.models import Doctor
+from app.modules.customers.scope import scope_filter, scope_for_user_ids
 from app.modules.dcr.models import DcrVisit
 from app.modules.reports.base import BaseReport
 from app.modules.reports.engine.registry import ReportEngineRegistry
@@ -34,7 +35,10 @@ class MrDoctorWiseYearlySummaryReport(BaseReport):
         ]
 
     def run_query(self, db: Session, filters: Any, user_ids: list[int] | None, start_utc: datetime | None, end_utc: datetime | None) -> list[dict[str, Any]]:
-        docs = db.execute(select(Doctor)).scalars().all()
+        # Only doctors the caller may see (creator-only: MR own, Manager self + team, Admin all)
+        stmt = select(Doctor).where(Doctor.is_deleted == False)  # noqa: E712
+        clause = scope_filter(Doctor, scope_for_user_ids(db, user_ids))
+        docs = db.execute(stmt if clause is None else stmt.where(clause)).scalars().all()
         rows = []
         for d in docs:
             vq = select(DcrVisit).where(DcrVisit.doctor_id == d.id)

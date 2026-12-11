@@ -533,18 +533,12 @@ class DashboardService:
             .all()
         )
 
-        # Batch active doctor territory mappings
-        all_assigned_t_ids = {
-            a.territory_id
-            for u in users
-            for a in getattr(u, "territory_assignments", [])
-            if getattr(a, "unassigned_at", None) is None and a.territory_id
-        }
-        doc_terr_pairs = (
-            self.db.query(Doctor.id, Doctor.territory_id)
-            .filter(Doctor.territory_id.in_(all_assigned_t_ids), Doctor.is_active == True, Doctor.is_deleted == False)  # noqa: E712
+        # An employee's doctors are the ones that employee created (creator-only rule; territory grants nothing)
+        doc_owner_pairs = (
+            self.db.query(Doctor.id, Doctor.created_by)
+            .filter(Doctor.created_by.in_(user_ids), Doctor.is_active == True, Doctor.is_deleted == False)  # noqa: E712
             .all()
-            if all_assigned_t_ids
+            if user_ids
             else []
         )
 
@@ -602,9 +596,8 @@ class DashboardService:
             stk_avg = compute_call_average(stockist_visits, working_days)
 
             # Missing doctors calculation
-            user_terr_ids = [a.territory_id for a in assignments if getattr(a, "unassigned_at", None) is None and a.territory_id]
             visited_doc_ids = {v.doctor_id for v in u_visits if v.customer_type == "DOCTOR" and v.doctor_id}
-            assigned_docs = [d_id for d_id, t_id in doc_terr_pairs if t_id in user_terr_ids]
+            assigned_docs = [d_id for d_id, owner_id in doc_owner_pairs if owner_id == user.id]
             missing_docs_count = len(set(assigned_docs) - visited_doc_ids)
 
             # New customers counts

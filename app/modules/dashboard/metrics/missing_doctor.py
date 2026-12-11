@@ -13,7 +13,6 @@ from app.modules.customers.models import Doctor
 from app.modules.dashboard.metrics.base import BaseMetricHandler, MetricHandlerContext
 from app.modules.dashboard.schemas import MetricColumnItem, MetricDetailResponse
 from app.modules.dcr.models import DcrVisit
-from app.modules.territories.models import UserTerritoryAssignment
 
 settings = get_settings()
 
@@ -23,17 +22,6 @@ class MissingDoctorMetric(BaseMetricHandler):
     title = "Missing Doctor"
     kind = "TABLE"
     color_group = "success"
-
-    def _get_assigned_territory_ids(self, ctx: MetricHandlerContext) -> list[int]:
-        assignments = (
-            ctx.db.query(UserTerritoryAssignment)
-            .filter(
-                UserTerritoryAssignment.user_id == ctx.employee.id,
-                UserTerritoryAssignment.unassigned_at.is_(None),
-            )
-            .all()
-        )
-        return [a.territory_id for a in assignments if a.territory_id]
 
     def _get_visited_doctor_ids(self, ctx: MetricHandlerContext) -> list[int]:
         visited_query = (
@@ -51,12 +39,12 @@ class MissingDoctorMetric(BaseMetricHandler):
         return [r[0] for r in visited_query if r[0]]
 
     def get_summary_value(self, ctx: MetricHandlerContext) -> tuple[Any, str]:
-        terr_ids = self._get_assigned_territory_ids(ctx)
         visited_ids = self._get_visited_doctor_ids(ctx)
 
-        query = ctx.db.query(func.count(Doctor.id)).filter(Doctor.is_active == True, Doctor.is_deleted == False)  # noqa: E712
-        if terr_ids:
-            query = query.filter(Doctor.territory_id.in_(terr_ids))
+        # Only the doctors this employee created (creator-only rule; no territory, no company-wide fallback)
+        query = ctx.db.query(func.count(Doctor.id)).filter(
+            Doctor.is_active == True, Doctor.is_deleted == False, Doctor.created_by == ctx.employee.id  # noqa: E712
+        )
         if visited_ids:
             query = query.filter(Doctor.id.notin_(visited_ids))
 
@@ -64,15 +52,12 @@ class MissingDoctorMetric(BaseMetricHandler):
         return count, str(count)
 
     def get_detail(self, ctx: MetricHandlerContext) -> MetricDetailResponse:
-        terr_ids = self._get_assigned_territory_ids(ctx)
         visited_ids = self._get_visited_doctor_ids(ctx)
 
         query = (
             ctx.db.query(Doctor)
-            .filter(Doctor.is_active == True, Doctor.is_deleted == False)  # noqa: E712
+            .filter(Doctor.is_active == True, Doctor.is_deleted == False, Doctor.created_by == ctx.employee.id)  # noqa: E712
         )
-        if terr_ids:
-            query = query.filter(Doctor.territory_id.in_(terr_ids))
         if visited_ids:
             query = query.filter(Doctor.id.notin_(visited_ids))
 

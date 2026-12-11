@@ -98,7 +98,7 @@ def test_call_averages_and_individual_mr_activity_report(
         category="B",
         territory_id=terr.id,
         address="Clinic 2, North Zone",
-        created_by=admin_user.id,
+        created_by=mr_a.id,
         created_at=datetime(2026, 11, 15, 10, 0, 0),
     )
     chem1 = Chemist(

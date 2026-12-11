@@ -80,6 +80,7 @@ class ApprovalRepository:
             .filter(
                 ManagerMRAssignment.manager_id == manager_id,
                 ManagerMRAssignment.is_active == True,  # noqa: E712
+                ManagerMRAssignment.unassigned_at.is_(None),
             )
             .all()
         ]
@@ -101,6 +102,7 @@ class ApprovalRepository:
         team_ids = self.db.query(ManagerMRAssignment.mr_id).filter(
             ManagerMRAssignment.manager_id == manager_id,
             ManagerMRAssignment.is_active == True,  # noqa: E712
+            ManagerMRAssignment.unassigned_at.is_(None),
         )
         decided_by_me = self.db.query(ApprovalHistory.request_id).filter(
             ApprovalHistory.approver_id == manager_id

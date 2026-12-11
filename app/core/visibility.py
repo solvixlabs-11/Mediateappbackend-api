@@ -10,6 +10,42 @@ from app.modules.users.models import ManagerMRAssignment, User
 ADMIN_CODES = ("ADMIN", "ERP ADMIN", "SUPERADMIN")
 
 
+def active_team_mr_ids(db: Session, manager_id: int) -> list[int]:
+    """MR ids currently assigned to ``manager_id``.
+
+    A link counts only while it is open: ``is_active`` set, not deleted and ``unassigned_at`` empty. Older code
+    closed a link by setting just ``unassigned_at``, so checking ``is_active`` alone kept a previous Manager's
+    access after a reassignment.
+    """
+    return [
+        row[0]
+        for row in db.query(ManagerMRAssignment.mr_id)
+        .filter(
+            ManagerMRAssignment.manager_id == manager_id,
+            ManagerMRAssignment.is_active == True,  # noqa: E712
+            ManagerMRAssignment.is_deleted == False,  # noqa: E712
+            ManagerMRAssignment.unassigned_at.is_(None),
+        )
+        .all()
+    ]
+
+
+def is_active_team_member(db: Session, manager_id: int, mr_id: int) -> bool:
+    """True when ``mr_id`` is currently assigned to ``manager_id`` (same rule as ``active_team_mr_ids``)."""
+    return (
+        db.query(ManagerMRAssignment.id)
+        .filter(
+            ManagerMRAssignment.manager_id == manager_id,
+            ManagerMRAssignment.mr_id == mr_id,
+            ManagerMRAssignment.is_active == True,  # noqa: E712
+            ManagerMRAssignment.is_deleted == False,  # noqa: E712
+            ManagerMRAssignment.unassigned_at.is_(None),
+        )
+        .first()
+        is not None
+    )
+
+
 def resolve_record_scope(
     db: Session,
     current_user: User,
@@ -26,15 +62,7 @@ def resolve_record_scope(
     if role in ADMIN_CODES:
         return requested_user_id, None
     if role == "MANAGER":
-        team = [
-            row[0]
-            for row in db.query(ManagerMRAssignment.mr_id)
-            .filter(
-                ManagerMRAssignment.manager_id == current_user.id,
-                ManagerMRAssignment.is_active == True,  # noqa: E712
-            )
-            .all()
-        ]
+        team = active_team_mr_ids(db, current_user.id)
         allowed = [current_user.id, *team]
         if requested_user_id is not None:
             if requested_user_id not in allowed:
@@ -55,16 +83,7 @@ def can_view_user(db: Session, current_user: User, owner_id: int | None) -> bool
     if role in ADMIN_CODES or owner_id == current_user.id:
         return True
     if role == "MANAGER":
-        return (
-            db.query(ManagerMRAssignment.id)
-            .filter(
-                ManagerMRAssignment.manager_id == current_user.id,
-                ManagerMRAssignment.mr_id == owner_id,
-                ManagerMRAssignment.is_active == True,  # noqa: E712
-            )
-            .first()
-            is not None
-        )
+        return is_active_team_member(db, current_user.id, owner_id)
     return False
 
 
@@ -74,14 +93,6 @@ def visible_user_ids(db: Session, current_user: User) -> list[int] | None:
     if role in ADMIN_CODES:
         return None
     if role == "MANAGER":
-        team = [
-            row[0]
-            for row in db.query(ManagerMRAssignment.mr_id)
-            .filter(
-                ManagerMRAssignment.manager_id == current_user.id,
-                ManagerMRAssignment.is_active == True,  # noqa: E712
-            )
-            .all()
-        ]
+        team = active_team_mr_ids(db, current_user.id)
         return [current_user.id, *team]
     return [current_user.id]

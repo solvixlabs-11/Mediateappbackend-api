@@ -11,6 +11,7 @@ from sqlalchemy.orm import Session, joinedload
 
 from app.modules.approvals.models import ApprovalHistory, ApprovalRequest
 from app.modules.customers.models import Chemist, Doctor, Stockist
+from app.modules.customers.scope import scope_filter, scope_for_user
 from app.modules.leaves.models import LeaveRequest
 from app.modules.territories.models import UserTerritoryAssignment
 from app.modules.tours.models import StandardRouteChart, TourProgram
@@ -40,6 +41,12 @@ class WorkflowService:
             .all()
         )
         return [a.mr_id for a in assignments]
+
+    def _customers(self, model: type, current_user: User):
+        """Customers of this kind the caller may see (creator-only: MR own, Manager self + team, Admin all)."""
+        query = self.db.query(model).filter(model.is_deleted == False)  # noqa: E712
+        clause = scope_filter(model, scope_for_user(self.db, current_user))
+        return query if clause is None else query.filter(clause)
 
     # -------------------------------------------------------------------------
     # SUMMARY COUNTS (Dynamic Tile counts)
@@ -107,18 +114,18 @@ class WorkflowService:
             return WorkflowSummaryResponse(module=module, drafts=drafts, applied=applied, received=received)
 
         elif norm_mod in ("new-doctors", "new-doctor"):
-            total_active = self.db.query(Doctor).filter(Doctor.is_active == True, Doctor.is_deleted == False).count()  # noqa: E712
-            total_pending = self.db.query(Doctor).filter(Doctor.is_active == False, Doctor.is_deleted == False).count()  # noqa: E712
+            total_active = self._customers(Doctor, current_user).filter(Doctor.is_active == True).count()  # noqa: E712
+            total_pending = self._customers(Doctor, current_user).filter(Doctor.is_active == False).count()  # noqa: E712
             return WorkflowSummaryResponse(module=module, drafts=0, applied=total_active, received=total_pending)
 
         elif norm_mod in ("new-chemists", "new-chemist"):
-            total_active = self.db.query(Chemist).filter(Chemist.is_active == True, Chemist.is_deleted == False).count()  # noqa: E712
-            total_pending = self.db.query(Chemist).filter(Chemist.is_active == False, Chemist.is_deleted == False).count()  # noqa: E712
+            total_active = self._customers(Chemist, current_user).filter(Chemist.is_active == True).count()  # noqa: E712
+            total_pending = self._customers(Chemist, current_user).filter(Chemist.is_active == False).count()  # noqa: E712
             return WorkflowSummaryResponse(module=module, drafts=0, applied=total_active, received=total_pending)
 
         elif norm_mod in ("new-stockists", "new-stockist"):
-            total_active = self.db.query(Stockist).filter(Stockist.is_active == True, Stockist.is_deleted == False).count()  # noqa: E712
-            total_pending = self.db.query(Stockist).filter(Stockist.is_active == False, Stockist.is_deleted == False).count()  # noqa: E712
+            total_active = self._customers(Stockist, current_user).filter(Stockist.is_active == True).count()  # noqa: E712
+            total_pending = self._customers(Stockist, current_user).filter(Stockist.is_active == False).count()  # noqa: E712
             return WorkflowSummaryResponse(module=module, drafts=0, applied=total_active, received=total_pending)
 
         elif norm_mod in ("standard-route-charts", "standardroutecharts", "route-charts", "std-route-chart", "routes"):
@@ -449,11 +456,7 @@ class WorkflowService:
             return items
 
         elif norm_mod in ("new-doctors", "new-doctor"):
-            doc_q = (
-                self.db.query(Doctor)
-                .options(joinedload(Doctor.territory), joinedload(Doctor.area))
-                .filter(Doctor.is_deleted == False)  # noqa: E712
-            )
+            doc_q = self._customers(Doctor, current_user).options(joinedload(Doctor.territory), joinedload(Doctor.area))
             if norm_box == "received":
                 doc_q = doc_q.filter(Doctor.is_active == False)
             else:
@@ -491,11 +494,7 @@ class WorkflowService:
             return items
 
         elif norm_mod in ("new-chemists", "new-chemist"):
-            chem_q = (
-                self.db.query(Chemist)
-                .options(joinedload(Chemist.territory), joinedload(Chemist.area))
-                .filter(Chemist.is_deleted == False)  # noqa: E712
-            )
+            chem_q = self._customers(Chemist, current_user).options(joinedload(Chemist.territory), joinedload(Chemist.area))
             if norm_box == "received":
                 chem_q = chem_q.filter(Chemist.is_active == False)
             else:
@@ -533,11 +532,7 @@ class WorkflowService:
             return items
 
         elif norm_mod in ("new-stockists", "new-stockist"):
-            stock_q = (
-                self.db.query(Stockist)
-                .options(joinedload(Stockist.territory), joinedload(Stockist.area))
-                .filter(Stockist.is_deleted == False)  # noqa: E712
-            )
+            stock_q = self._customers(Stockist, current_user).options(joinedload(Stockist.territory), joinedload(Stockist.area))
             if norm_box == "received":
                 stock_q = stock_q.filter(Stockist.is_active == False)
             else:

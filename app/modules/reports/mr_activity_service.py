@@ -166,7 +166,6 @@ class MrActivityReportService:
             for a in (employee.territory_assignments or [])
             if a.unassigned_at is None and a.territory is not None
         ]
-        terr_ids = [a.territory_id for a in active_assignments if a.territory_id]
         terr_labels = [f"{a.territory.name} ({a.territory.code})" for a in active_assignments]
         territory_display = ", ".join(terr_labels) if terr_labels else "Not Assigned"
 
@@ -441,56 +440,55 @@ class MrActivityReportService:
                 )
             )
 
-        # 7. Missing Doctors (in MR's assigned territories, not visited in date range)
+        # 7. Missing Doctors (doctors this MR created, not visited in date range; territory grants no access)
         visited_doc_ids = {
             v.doctor_id for v in visits if v.customer_type == "DOCTOR" and v.doctor_id
         }
         missing_doctor_items: list[MrActivityMissingDoctorItem] = []
-        if terr_ids:
-            missing_query = (
-                self.db.query(Doctor)
-                .options(joinedload(Doctor.area))
+        missing_query = (
+            self.db.query(Doctor)
+            .options(joinedload(Doctor.area))
+            .filter(
+                Doctor.is_active == True,  # noqa: E712
+                Doctor.is_deleted == False,  # noqa: E712
+                Doctor.created_by == employee.id,
+            )
+        )
+        if visited_doc_ids:
+            missing_query = missing_query.filter(Doctor.id.notin_(visited_doc_ids))
+        missing_docs = missing_query.order_by(Doctor.full_name.asc()).all()
+
+        missing_ids = [d.id for d in missing_docs]
+        last_visit_map: dict[int, date] = {}
+        if missing_ids:
+            lv_rows = (
+                self.db.query(DcrVisit.doctor_id, func.max(DcrVisit.dcr_date))
                 .filter(
-                    Doctor.is_active == True,  # noqa: E712
-                    Doctor.is_deleted == False,  # noqa: E712
-                    Doctor.territory_id.in_(terr_ids),
+                    DcrVisit.doctor_id.in_(missing_ids),
+                    DcrVisit.deleted_at.is_(None),
+                )
+                .group_by(DcrVisit.doctor_id)
+                .all()
+            )
+            last_visit_map = {d_id: dt for d_id, dt in lv_rows if d_id and dt}
+
+        today_ist = ist_today()
+        for d in missing_docs:
+            lv = last_visit_map.get(d.id)
+            days_since = (today_ist - lv).days if lv else None
+            missing_doctor_items.append(
+                MrActivityMissingDoctorItem(
+                    id=d.id,
+                    code=d.code or f"DOC-{d.id}",
+                    doctor_name=f"Dr. {d.full_name}",
+                    speciality=d.specialization or "Not Available",
+                    category=d.category or "Not Available",
+                    area_name=d.area.name if d.area else "Not Available",
+                    last_visit_date=lv.isoformat() if lv else "Never Visited",
+                    days_since_last_visit=days_since,
+                    status="UNCOVERED",
                 )
             )
-            if visited_doc_ids:
-                missing_query = missing_query.filter(Doctor.id.notin_(visited_doc_ids))
-            missing_docs = missing_query.order_by(Doctor.full_name.asc()).all()
-
-            missing_ids = [d.id for d in missing_docs]
-            last_visit_map: dict[int, date] = {}
-            if missing_ids:
-                lv_rows = (
-                    self.db.query(DcrVisit.doctor_id, func.max(DcrVisit.dcr_date))
-                    .filter(
-                        DcrVisit.doctor_id.in_(missing_ids),
-                        DcrVisit.deleted_at.is_(None),
-                    )
-                    .group_by(DcrVisit.doctor_id)
-                    .all()
-                )
-                last_visit_map = {d_id: dt for d_id, dt in lv_rows if d_id and dt}
-
-            today_ist = ist_today()
-            for d in missing_docs:
-                lv = last_visit_map.get(d.id)
-                days_since = (today_ist - lv).days if lv else None
-                missing_doctor_items.append(
-                    MrActivityMissingDoctorItem(
-                        id=d.id,
-                        code=d.code or f"DOC-{d.id}",
-                        doctor_name=f"Dr. {d.full_name}",
-                        speciality=d.specialization or "Not Available",
-                        category=d.category or "Not Available",
-                        area_name=d.area.name if d.area else "Not Available",
-                        last_visit_date=lv.isoformat() if lv else "Never Visited",
-                        days_since_last_visit=days_since,
-                        status="UNCOVERED",
-                    )
-                )
 
         # 8. Daily Activity Summary (date-wise rollup)
         visits_by_date: dict[date, list[DcrVisit]] = defaultdict(list)

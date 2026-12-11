@@ -10,6 +10,11 @@ from app.core.config import get_settings
 from app.core.timezone import ist_today
 from app.core.visibility import can_view_user, resolve_record_scope
 from app.modules.attendance.repository import AttendanceRepository
+from app.modules.customers.access import (
+    CUSTOMER_KINDS,
+    require_customer_access,
+    require_customer_for_new_record,
+)
 from app.modules.customers.models import Chemist, Doctor, Hospital, Stockist
 from app.modules.customers.service import haversine_distance_meters
 from app.modules.dcr.models import DcrVisit, FollowUp, PlannedVisit
@@ -53,6 +58,11 @@ class DcrService:
             if existing:
                 return self._map_plan_response(existing)
 
+        require_customer_for_new_record(
+            self.db, current_user, payload.customer_type,
+            doctor_id=payload.doctor_id, chemist_id=payload.chemist_id,
+            hospital_id=payload.hospital_id, stockist_id=payload.stockist_id,
+        )
         plan = self.repo.create_planned_visit(
             user_id=current_user.id,
             plan_date=payload.plan_date,
@@ -97,8 +107,13 @@ class DcrService:
             if existing:
                 return self._map_dcr_response(existing)
 
-        # 1a. The customer must exist, and an MR cannot choose the visit's date or time
-        self._require_customer_exists(payload.customer_type, self._payload_customer_id(payload))
+        # 1a. The customer must exist and be one the caller may use (MR: own; Manager: self + team; Admin: any),
+        #     and an MR cannot choose the visit's date or time
+        require_customer_for_new_record(
+            self.db, current_user, payload.customer_type,
+            doctor_id=payload.doctor_id, chemist_id=payload.chemist_id,
+            hospital_id=payload.hospital_id, stockist_id=payload.stockist_id,
+        )
         self._apply_server_time_rules(payload, current_user)
 
         # 1b. Device posture and GPS plausibility (evidence is stored even when the visit is refused)
@@ -307,6 +322,16 @@ class DcrService:
     # 3. FOLLOW-UPS
     def create_follow_up(self, payload: FollowUpCreate, current_user: User) -> FollowUpResponse:
         """Manually schedule a customer follow-up."""
+        require_customer_for_new_record(
+            self.db, current_user, payload.customer_type,
+            doctor_id=payload.doctor_id, chemist_id=payload.chemist_id,
+            hospital_id=payload.hospital_id, stockist_id=payload.stockist_id,
+        )
+        if payload.dcr_visit_id is not None:
+            visit = self.repo.get_dcr_visit_by_id(payload.dcr_visit_id)
+            # same answer for "missing" and "someone else's", so visit ids cannot be probed
+            if visit is None or visit.deleted_at is not None or not can_view_user(self.db, current_user, visit.user_id):
+                raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Visit not found")
         fu = self.repo.create_follow_up(
             user_id=current_user.id,
             customer_type=payload.customer_type,
@@ -351,6 +376,9 @@ class DcrService:
                 status_code=status.HTTP_404_NOT_FOUND,
                 detail="Follow-up not found",
             )
+        role = current_user.role.code if current_user.role else ""
+        if fu.user_id != current_user.id and role not in ("ADMIN", "ERP ADMIN"):
+            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="This follow-up belongs to someone else.")
         fu.status = "COMPLETED"
         from datetime import datetime
 
@@ -420,24 +448,7 @@ class DcrService:
             created_at=plan.created_at,
         )
 
-    # Customer / time guards for visit submission ------------------------------------------------------------
-    @staticmethod
-    def _payload_customer_id(payload: DcrVisitCreate) -> int | None:
-        return payload.doctor_id or payload.chemist_id or payload.hospital_id or payload.stockist_id
-
-    def _require_customer_exists(self, customer_type: str, customer_id: int | None) -> None:
-        """Reject a visit that points at a customer id that does not exist (the DB would otherwise keep a dangling id)."""
-        if customer_id is None:
-            return
-        model = {"DOCTOR": Doctor, "CHEMIST": Chemist, "HOSPITAL": Hospital, "STOCKIST": Stockist}.get(
-            (customer_type or "").upper()
-        )
-        if model is not None and self.db.get(model, customer_id) is None:
-            raise HTTPException(
-                status_code=status.HTTP_404_NOT_FOUND,
-                detail=f"{customer_type.title()} #{customer_id} not found",
-            )
-
+    # Time guard for visit submission ------------------------------------------------------------------------
     def _apply_server_time_rules(self, payload: DcrVisitCreate, current_user: User) -> None:
         """An MR records a visit as it happens: the server clock decides the time, and the date must be today (IST).
 
@@ -460,17 +471,15 @@ class DcrService:
     # Last visit ----------------------------------------------------------------------------------------------
     def get_last_visit(self, current_user: User, customer_type: str, customer_id: int) -> LastVisitResponse:
         """Most recent valid visit to a customer that the caller is allowed to see (MR own, Manager team, Admin all)."""
-        ctype = customer_type.upper()
-        self._require_customer_exists(ctype, customer_id)
-        # Same visibility rule the customer APIs use (own territories + own additions; team for a manager):
-        # a customer that belongs to someone else's territory may not be looked up.
-        from app.modules.customers.scope import in_scope, scope_for_user
-
-        model = {"DOCTOR": Doctor, "CHEMIST": Chemist, "HOSPITAL": Hospital, "STOCKIST": Stockist}[ctype]
-        customer = self.db.get(model, customer_id)
-        terr = getattr(customer, "territory_id", None)
-        if terr is not None and not in_scope(customer, scope_for_user(self.db, current_user)):
-            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="This customer is outside your territory.")
+        ctype = customer_type.strip().upper()
+        if ctype not in CUSTOMER_KINDS:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                detail="customer_type must be DOCTOR, CHEMIST, HOSPITAL or STOCKIST.",
+            )
+        # Same visibility rule as the customer APIs: only customers the caller created (Manager: + their team).
+        # Reading the last visit does not need the customer to be active.
+        require_customer_access(self.db, current_user, ctype, customer_id, for_new_work=False)
 
         effective_user_id, allowed_ids = resolve_record_scope(self.db, current_user, None)
         visit = self.repo.get_last_visit_for_customer(ctype, customer_id, effective_user_id, allowed_ids)

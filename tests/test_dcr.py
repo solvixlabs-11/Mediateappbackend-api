@@ -91,13 +91,12 @@ def test_attendance_lifecycle(client: TestClient) -> None:
 
 def test_dcr_visit_flow_with_geofence_and_followup(client: TestClient) -> None:
     """Verify DCR submission with doctor GPS, server geofence, and post-call analysis."""
-    admin_token = get_token(client, "admin")
     mr_token = get_token(client, "mr")
 
     # 1. Create a Doctor with known coordinates
     doc_resp = client.post(
         "/api/v1/customers/doctors",
-        headers={"Authorization": f"Bearer {admin_token}"},
+        headers={"Authorization": f"Bearer {mr_token}"},
         json={
             "full_name": "Dr. DCR Test Cardiologist",
             "specialization": "Cardiology",
@@ -214,14 +213,13 @@ def test_dcr_visit_flow_with_geofence_and_followup(client: TestClient) -> None:
 
 def test_multiple_dcr_visits_without_client_uuid_no_duplicate_error(client: TestClient) -> None:
     """Verify multiple DCR visits with client_uuid=None can be created without duplicate key error."""
-    admin_token = get_token(client, "admin")
     mr_token = get_token(client, "mr")
     today_str = date.today().isoformat()
 
     # Create a chemist
     chem_resp = client.post(
         "/api/v1/customers/chemists",
-        headers={"Authorization": f"Bearer {admin_token}"},
+        headers={"Authorization": f"Bearer {mr_token}"},
         json={
             "shop_name": "Unique Test Chemist Store",
             "phone": "9822334455",

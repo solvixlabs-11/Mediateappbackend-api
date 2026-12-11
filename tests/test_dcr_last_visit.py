@@ -57,7 +57,7 @@ def _last(client: TestClient, headers: dict[str, str], ctype: str, cid: int):
 def test_last_visit_for_doctor_chemist_and_stockist(client: TestClient, admin_headers: dict[str, str]) -> None:
     _, _, mr = _create_user(client, admin_headers, "MR")
     for ctype, make in (("DOCTOR", _doctor), ("CHEMIST", _chemist), ("STOCKIST", _stockist)):
-        cid = make(client, admin_headers)
+        cid = make(client, mr)  # an MR only works with customers it created
         assert _last(client, mr, ctype, cid).json()["has_previous_visit"] is False
         res = _visit(client, mr, ctype, cid, remarks=f"{ctype} note",
                      post_call_analysis={"call_outcome": "HIGHLY_INTERESTED", "prescription_commitment": "HIGH"})
@@ -72,7 +72,7 @@ def test_last_visit_for_doctor_chemist_and_stockist(client: TestClient, admin_he
 
 def test_customer_with_no_visit_returns_empty_state_not_an_error(client: TestClient, admin_headers: dict[str, str]) -> None:
     _, _, mr = _create_user(client, admin_headers, "MR")
-    res = _last(client, mr, "DOCTOR", _doctor(client, admin_headers))
+    res = _last(client, mr, "DOCTOR", _doctor(client, mr))
     assert res.status_code == 200
     assert res.json()["has_previous_visit"] is False
     assert res.json()["visit_id"] is None and res.json()["dcr_date"] is None
@@ -82,7 +82,7 @@ def test_latest_visit_wins_and_drafts_deleted_and_rejected_are_not_counted(
     client: TestClient, admin_headers: dict[str, str], db_session: Session
 ) -> None:
     _, _, mr = _create_user(client, admin_headers, "MR")
-    doc = _doctor(client, admin_headers)
+    doc = _doctor(client, mr)
     first = _visit(client, mr, "DOCTOR", doc, remarks="first").json()["id"]
     second = _visit(client, mr, "DOCTOR", doc, remarks="second").json()["id"]
     assert _last(client, mr, "DOCTOR", doc).json()["visit_id"] == second
@@ -108,16 +108,21 @@ def test_last_visit_respects_user_and_manager_scope(client: TestClient, admin_he
     other_id, _, other_mr = _create_user(client, admin_headers, "MR")
     _assign(client, admin_headers, mr_id, mgr_id)
     _assign(client, admin_headers, other_id, other_mgr_id)
-    doc = _doctor(client, admin_headers)
+    doc, other_doc = _doctor(client, mr, "Dr. Mine"), _doctor(client, other_mr, "Dr. Theirs")
     mine = _visit(client, mr, "DOCTOR", doc).json()["id"]
-    theirs = _visit(client, other_mr, "DOCTOR", doc).json()["id"]
+    theirs = _visit(client, other_mr, "DOCTOR", other_doc).json()["id"]
 
-    assert _last(client, mr, "DOCTOR", doc).json()["visit_id"] == mine            # MR: own only
-    assert _last(client, other_mr, "DOCTOR", doc).json()["visit_id"] == theirs
+    assert _last(client, mr, "DOCTOR", doc).json()["visit_id"] == mine            # MR: own customer, own visit
+    assert _last(client, other_mr, "DOCTOR", other_doc).json()["visit_id"] == theirs
     seen = _last(client, mgr, "DOCTOR", doc).json()
     assert seen["visit_id"] == mine and seen["visited_by"]                         # Manager: own team, sees who
-    assert _last(client, other_mgr, "DOCTOR", doc).json()["visit_id"] == theirs    # not the other team's visit
-    assert _last(client, admin_headers, "DOCTOR", doc).json()["visit_id"] in (mine, theirs)
+    assert _last(client, other_mgr, "DOCTOR", other_doc).json()["visit_id"] == theirs
+    # nobody can look up a customer outside their own scope, not even in the same company
+    assert _last(client, mr, "DOCTOR", other_doc).status_code == 403
+    assert _last(client, mgr, "DOCTOR", other_doc).status_code == 403
+    assert _last(client, other_mgr, "DOCTOR", doc).status_code == 403
+    assert _last(client, admin_headers, "DOCTOR", doc).json()["visit_id"] == mine
+    assert _last(client, admin_headers, "DOCTOR", other_doc).json()["visit_id"] == theirs
 
 
 def test_last_visit_validation_and_unknown_customer(client: TestClient, admin_headers: dict[str, str]) -> None:
@@ -129,7 +134,7 @@ def test_last_visit_validation_and_unknown_customer(client: TestClient, admin_he
 
 def test_mr_cannot_choose_the_visit_date_or_time(client: TestClient, admin_headers: dict[str, str]) -> None:
     _, _, mr = _create_user(client, admin_headers, "MR")
-    doc = _doctor(client, admin_headers)
+    doc = _doctor(client, mr)
     old = (ist_today() - dt.timedelta(days=30)).isoformat()
     refused = _visit(client, mr, "DOCTOR", doc, dcr_date=old)
     assert refused.status_code == 422 and refused.headers.get("X-Error-Code") == "VISIT_DATE_NOT_TODAY"
@@ -141,7 +146,7 @@ def test_mr_cannot_choose_the_visit_date_or_time(client: TestClient, admin_heade
 def test_visit_for_unknown_customer_is_refused_and_retry_is_idempotent(client: TestClient, admin_headers: dict[str, str]) -> None:
     _, _, mr = _create_user(client, admin_headers, "MR")
     assert _visit(client, mr, "DOCTOR", 999999).status_code == 404
-    doc = _doctor(client, admin_headers)
+    doc = _doctor(client, mr)
     key = uuid.uuid4().hex
     a = _visit(client, mr, "DOCTOR", doc, client_uuid=key)
     b = _visit(client, mr, "DOCTOR", doc, client_uuid=key)  # network retry
@@ -152,8 +157,8 @@ def test_visit_list_can_be_filtered_by_customer_and_hides_soft_deleted(
     client: TestClient, admin_headers: dict[str, str], db_session: Session
 ) -> None:
     _, _, mr = _create_user(client, admin_headers, "MR")
-    doc_a = _doctor(client, admin_headers, "Dr. A")
-    doc_b = _doctor(client, admin_headers, "Dr. B")
+    doc_a = _doctor(client, mr, "Dr. A")
+    doc_b = _doctor(client, mr, "Dr. B")
     a1 = _visit(client, mr, "DOCTOR", doc_a).json()["id"]
     a2 = _visit(client, mr, "DOCTOR", doc_a).json()["id"]
     b1 = _visit(client, mr, "DOCTOR", doc_b).json()["id"]

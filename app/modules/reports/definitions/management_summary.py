@@ -7,6 +7,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.modules.customers.models import Doctor
+from app.modules.customers.scope import scope_filter, scope_for_user_ids
 from app.modules.dcr.models import DcrVisit
 from app.modules.reports.base import BaseReport
 from app.modules.reports.engine.registry import ReportEngineRegistry
@@ -33,9 +34,12 @@ class ManagementSummaryReport(BaseReport):
 
     def run_query(self, db: Session, filters: Any, user_ids: list[int] | None, start_utc: datetime | None, end_utc: datetime | None) -> list[dict[str, Any]]:
         territories = db.execute(select(Territory).where(Territory.is_active == True)).scalars().all()
+        # The doctor base counts only doctors the caller may see (a Manager never counts another team's doctors)
+        clause = scope_filter(Doctor, scope_for_user_ids(db, user_ids))
         rows = []
         for t in territories:
-            doc_cnt = len(db.execute(select(Doctor).where(Doctor.territory_id == t.id)).scalars().all())
+            base = select(Doctor).where(Doctor.territory_id == t.id, Doctor.is_deleted == False)  # noqa: E712
+            doc_cnt = len(db.execute(base if clause is None else base.where(clause)).scalars().all())
             rep_ids = db.execute(
                 select(UserTerritoryAssignment.user_id).where(
                     UserTerritoryAssignment.territory_id == t.id,
