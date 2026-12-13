@@ -24,6 +24,11 @@ What the plan does (nothing here is run by a dry run)
   seed/data/client_employees/customer_reassignment.csv; demo mappings/manager links are closed, never deleted.
 * An email clash with a demo user is resolved by deriving <code>@mediate.com for the NEW employee; the two are
   never merged unless the identity is verified (they are reported side by side).
+* RE-RUN SAFETY: this is a ONE-TIME cutover. If any employee was already imported (audit rows
+  EMPLOYEE_MIGRATION_IMPORTED, or a workbook Reg.Code already held by a user with the same mobile) the plan marks
+  them SKIP_ALREADY_IMPORTED, never touches or deactivates them, and --apply REFUSES (exit 7). There is no override:
+  to bring another machine to the same data, restore a backup (see project-docs/EMPLOYEE_SETUP.md).
+  Verify with: python scripts/verify_employees.py
 * --apply refuses unless --plan-hash equals the plan recomputed from the CURRENT database, takes a verified
   SQL Server backup first (COPY_ONLY, CHECKSUM, RESTORE VERIFYONLY) and writes in ONE transaction.
 """
@@ -50,6 +55,8 @@ OUT = ROOT / "reports" / "real_employee_migration"
 SRC = ROOT / "seed" / "data" / "client_geo"
 EMP = ROOT / "seed" / "data" / "client_employees"
 ADMIN_CODE = "MED01"
+IMPORT_AUDIT = "EMPLOYEE_MIGRATION_IMPORTED"
+SKIP_ACTION = "SKIP_ALREADY_IMPORTED"
 ALL_INDIA = "ALL INDIA"
 # Unambiguous State spelling fixes (spelling/rename only). Applied only if the result exists in the states master.
 STATE_FIXES = {"ORISSA": "ODISHA", "UTTARPRADESH": "UTTAR PRADESH", "CHHATTISGARGH": "CHHATTISGARH", "CHHATISHGARDH": "CHHATTISGARH"}
@@ -235,7 +242,11 @@ def build_plan(db, xlsx, active_xlsx, role="MR", role_map=None, hierarchy=None, 
     by_code = {u["code"]: u for u in users.values() if u["code"]}
     emails = {u["email"].lower() for u in users.values() if u["email"]}
     email_owner = {u["email"].lower(): u for u in users.values() if u["email"]}
-    demo_ids = {u["id"] for u in users.values() if u["role_code"] != "ADMIN" and u["code"] != ADMIN_CODE and u["is_active"]}
+    # employees a previous run already created: never demo users, never touched again
+    imported_ids = {int(i) for (i,) in db.execute(text("select entity_id from audit_logs where action=:a and entity_type='users'"),
+                                                  {"a": IMPORT_AUDIT}) if str(i).isdigit()}
+    demo_ids = {u["id"] for u in users.values() if u["role_code"] != "ADMIN" and u["code"] != ADMIN_CODE and u["is_active"]
+                and u["id"] not in imported_ids}
     phones = {digits(u["phone"])[-10:]: u["id"] for u in users.values() if u["phone"]}
 
     entries, seen_mobile = [], set()
@@ -246,6 +257,9 @@ def build_plan(db, xlsx, active_xlsx, role="MR", role_map=None, hierarchy=None, 
         existing = by_code.get(code)
         if code == ADMIN_CODE:
             action = "KEEP_ADMIN_UNTOUCHED"
+        elif existing and (existing["id"] in imported_ids or (
+                digits(existing["phone"])[-10:] and digits(existing["phone"])[-10:] == digits(user["phone"])[-10:])):
+            action = SKIP_ACTION  # same code + same person (or imported by an earlier run): already there
         elif not re.fullmatch(r"[6-9]\d{9}", user["phone"][-10:] if user["phone"] else ""):
             action, blockers = "HOLD", ["invalid mobile"]
         elif user["phone"][-10:] in seen_mobile:
@@ -275,6 +289,8 @@ def build_plan(db, xlsx, active_xlsx, role="MR", role_map=None, hierarchy=None, 
                     user["email"] = derived
                 else:
                     blockers.append("email already exists")
+            if existing and not existing["is_active"] and existing["id"] not in imported_ids:
+                blockers.append("registration code held by an inactive user (needs manual review)")
             if blockers:
                 action = "HOLD"
         payload = {"user": user, "profile": prof, "resignation_date": resg}
@@ -327,10 +343,10 @@ def build_plan(db, xlsx, active_xlsx, role="MR", role_map=None, hierarchy=None, 
             problems.append(f"active employees on HOLD, not represented: {missing}")
 
     # demo / test users: every active non-admin user (none of them are in the client workbook as the same person)
-    keep_codes = {e["reg_code"] for e in entries if e["action"] == "KEEP_ADMIN_UNTOUCHED"}
+    keep_codes = {e["reg_code"] for e in entries if e["action"] in ("KEEP_ADMIN_UNTOUCHED", SKIP_ACTION)}
     demo = []
     for u in sorted(users.values(), key=lambda x: x["id"]):
-        if u["role_code"] == "ADMIN" or u["code"] in keep_codes or not u["is_active"]:
+        if u["role_code"] == "ADMIN" or u["code"] in keep_codes or not u["is_active"] or u["id"] in imported_ids:
             continue
         a = db.execute(text("select count(*) from customer_assignments where employee_id=:i and is_active=1"), {"i": u["id"]}).scalar()
         m = db.execute(text("select count(*) from manager_mr_assignments where (manager_id=:i or mr_id=:i) and unassigned_at is null and is_deleted=0"), {"i": u["id"]}).scalar()
@@ -363,8 +379,24 @@ def build_plan(db, xlsx, active_xlsx, role="MR", role_map=None, hierarchy=None, 
     return plan, plan_hash, entries, admin
 
 
+def prior_import_problems(db, entries) -> list[str]:
+    """Reasons this database must NOT be imported into again (empty list = first import, safe to proceed)."""
+    from sqlalchemy import text
+    problems = []
+    n = db.execute(text("select count(*) from audit_logs where action=:a"), {"a": IMPORT_AUDIT}).scalar()
+    if n:
+        problems.append(f"{n} employees were already imported into this database ({IMPORT_AUDIT} audit rows)")
+    skipped = [e["reg_code"] for e in entries if e["action"] == SKIP_ACTION]
+    if skipped:
+        problems.append(f"{len(skipped)} workbook employees already exist with the same code and mobile: {skipped[:10]}")
+    return problems
+
+
 def execute(db, entries, plan, admin_id):
     """Write the plan on this session (flush only). The caller commits or rolls back."""
+    again = prior_import_problems(db, entries)
+    if again:
+        raise RuntimeError("refusing a repeated import: " + "; ".join(again))
     from app.core.security import hash_password
     from app.modules.auth.models import RefreshToken
     from app.modules.common.models import AuditLog
@@ -507,10 +539,15 @@ def main() -> int:
                           "designations": plan["designation_distribution"], "territories": plan["territory_summary"],
                           "hierarchy_problems": plan["hierarchy_problems"],
                           "held": [(e["reg_code"], e["blockers"]) for e in entries if e["action"] == "HOLD"],
-                          "default_role": a.default_role}, indent=1, default=str))
+                          "default_role": a.default_role, "previously_imported": prior_import_problems(db, entries)}, indent=1, default=str))
         if not a.apply:
             print("DRY RUN - nothing was written.")
             return 0
+        again = prior_import_problems(db, entries)
+        if again:
+            print("REFUSING: employees were already imported here; nothing was changed.", *again, sep="\n  - ")
+            print("To get the same data on another database restore a backup; see project-docs/EMPLOYEE_SETUP.md.")
+            return 7
         if a.plan_hash != h:
             print("REFUSING: --plan-hash does not match the plan recomputed from the current database.")
             return 2

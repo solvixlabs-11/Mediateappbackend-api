@@ -66,3 +66,11 @@ coverage/
 # OS files
 .DS_Store
 Thumbs.db
+
+# Employee workbooks hold personal data (mobile, PAN, Aadhaar, bank): supplied privately, never committed
+ExportXLS_users*.xlsx
+ExportXLS_users*.xls
+private/
+
+# Database copy manifests/backups are shared privately, never via Git
+reports/db_copy/

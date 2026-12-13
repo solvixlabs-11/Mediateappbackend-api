@@ -1,0 +1,304 @@
+{
+ "users": [
+  {
+   "id": 2,
+   "email": "manager@mediatehealthcare.com"
+  },
+  {
+   "id": 3,
+   "email": "mr@mediatehealthcare.com"
+  },
+  {
+   "id": 4,
+   "email": "ramesh@gmail.com"
+  },
+  {
+   "id": 5,
+   "email": "mr1@mediatehealthcare.com"
+  },
+  {
+   "id": 6,
+   "email": "mr2@mediatehealthcare.com"
+  },
+  {
+   "id": 7,
+   "email": "mr3@mediatehealthcare.com"
+  },
+  {
+   "id": 8,
+   "email": "mr4@mediatehealthcare.com"
+  },
+  {
+   "id": 9,
+   "email": "mr5@mediatehealthcare.com"
+  },
+  {
+   "id": 10,
+   "email": "mr6@mediatehealthcare.com"
+  },
+  {
+   "id": 11,
+   "email": "mr7@mediatehealthcare.com"
+  },
+  {
+   "id": 12,
+   "email": "mr8@mediatehealthcare.com"
+  },
+  {
+   "id": 13,
+   "email": "mr9@mediatehealthcare.com"
+  },
+  {
+   "id": 14,
+   "email": "mr10@mediatehealthcare.com"
+  },
+  {
+   "id": 15,
+   "email": "mr11@mediatehealthcare.com"
+  },
+  {
+   "id": 16,
+   "email": "mr12@mediatehealthcare.com"
+  },
+  {
+   "id": 17,
+   "email": "test.mr1@mediatehealthcare.com"
+  },
+  {
+   "id": 18,
+   "email": "test.mr2@mediatehealthcare.com"
+  },
+  {
+   "id": 19,
+   "email": "test.mr3@mediatehealthcare.com"
+  },
+  {
+   "id": 20,
+   "email": "test.mr4@mediatehealthcare.com"
+  },
+  {
+   "id": 21,
+   "email": "test.mr5@mediatehealthcare.com"
+  },
+  {
+   "id": 22,
+   "email": "test.mr6@mediatehealthcare.com"
+  },
+  {
+   "id": 23,
+   "email": "test.mr7@mediatehealthcare.com"
+  },
+  {
+   "id": 24,
+   "email": "test.mr8@mediatehealthcare.com"
+  },
+  {
+   "id": 25,
+   "email": "test.mr9@mediatehealthcare.com"
+  },
+  {
+   "id": 26,
+   "email": "test.mr10@mediatehealthcare.com"
+  },
+  {
+   "id": 27,
+   "email": "manager.north@mediatehealthcare.com"
+  },
+  {
+   "id": 28,
+   "email": "manager.south@mediatehealthcare.com"
+  },
+  {
+   "id": 29,
+   "email": "manager.east@mediatehealthcare.com"
+  },
+  {
+   "id": 30,
+   "email": "test.mr11@mediatehealthcare.com"
+  },
+  {
+   "id": 31,
+   "email": "test.mr12@mediatehealthcare.com"
+  },
+  {
+   "id": 32,
+   "email": "test.mr13@mediatehealthcare.com"
+  },
+  {
+   "id": 33,
+   "email": "test.mr14@mediatehealthcare.com"
+  },
+  {
+   "id": 34,
+   "email": "test.mr15@mediatehealthcare.com"
+  },
+  {
+   "id": 35,
+   "email": "test.mr16@mediatehealthcare.com"
+  },
+  {
+   "id": 36,
+   "email": "test.mr17@mediatehealthcare.com"
+  },
+  {
+   "id": 37,
+   "email": "test.mr18@mediatehealthcare.com"
+  },
+  {
+   "id": 38,
+   "email": "test.mr19@mediatehealthcare.com"
+  },
+  {
+   "id": 39,
+   "email": "test.mr20@mediatehealthcare.com"
+  },
+  {
+   "id": 40,
+   "email": "test.mr21@mediatehealthcare.com"
+  },
+  {
+   "id": 41,
+   "email": "test.mr22@mediatehealthcare.com"
+  },
+  {
+   "id": 42,
+   "email": "test.mr23@mediatehealthcare.com"
+  },
+  {
+   "id": 43,
+   "email": "test.mr24@mediatehealthcare.com"
+  },
+  {
+   "id": 44,
+   "email": "test.mr25@mediatehealthcare.com"
+  },
+  {
+   "id": 45,
+   "email": "test.mr26@mediatehealthcare.com"
+  },
+  {
+   "id": 46,
+   "email": "test.mr27@mediatehealthcare.com"
+  },
+  {
+   "id": 47,
+   "email": "test.mr28@mediatehealthcare.com"
+  },
+  {
+   "id": 48,
+   "email": "test.mr29@mediatehealthcare.com"
+  },
+  {
+   "id": 49,
+   "email": "test.mr30@mediatehealthcare.com"
+  },
+  {
+   "id": 50,
+   "email": "gp@gmail.com"
+  },
+  {
+   "id": 51,
+   "email": "qa.test.mr@mediatehealthcare.com"
+  },
+  {
+   "id": 121,
+   "email": "mock.manager01@mediatehealthcare.com"
+  },
+  {
+   "id": 122,
+   "email": "mock.manager02@mediatehealthcare.com"
+  },
+  {
+   "id": 123,
+   "email": "mock.manager03@mediatehealthcare.com"
+  },
+  {
+   "id": 124,
+   "email": "mock.manager04@mediatehealthcare.com"
+  },
+  {
+   "id": 125,
+   "email": "mock.mr01@mediatehealthcare.com"
+  },
+  {
+   "id": 126,
+   "email": "mock.mr02@mediatehealthcare.com"
+  },
+  {
+   "id": 127,
+   "email": "mock.mr03@mediatehealthcare.com"
+  },
+  {
+   "id": 128,
+   "email": "mock.mr04@mediatehealthcare.com"
+  },
+  {
+   "id": 129,
+   "email": "mock.mr05@mediatehealthcare.com"
+  },
+  {
+   "id": 130,
+   "email": "mock.mr06@mediatehealthcare.com"
+  },
+  {
+   "id": 131,
+   "email": "mock.mr07@mediatehealthcare.com"
+  },
+  {
+   "id": 132,
+   "email": "mock.mr08@mediatehealthcare.com"
+  },
+  {
+   "id": 133,
+   "email": "mock.mr09@mediatehealthcare.com"
+  },
+  {
+   "id": 134,
+   "email": "mock.mr10@mediatehealthcare.com"
+  }
+ ],
+ "delete_counts": {
+  "dcr_post_call_analyses": 678,
+  "follow_ups": 58,
+  "approval_history": 43,
+  "dcr_visits": 678,
+  "leave_requests": 83,
+  "order_items": 334,
+  "task_comments": 76,
+  "tour_programs": 73,
+  "approval_requests": 148,
+  "attendances": 357,
+  "audit_logs": 675,
+  "device_registrations": 44,
+  "employee_profiles": 18,
+  "employee_territory_mappings": 14,
+  "leave_balances": 46,
+  "manager_mr_assignments": 47,
+  "meetings": 6,
+  "mobile_registrations": 34,
+  "notifications": 163,
+  "orders": 100,
+  "planned_visits": 644,
+  "refresh_tokens": 403,
+  "sample_allocations": 222,
+  "sample_issues": 52,
+  "sample_ledgers": 52,
+  "tasks": 50,
+  "user_territory_assignments": 63,
+  "users": 64
+ },
+ "set_null_counts": {
+  "dcr_visits.joint_manager_id": 1,
+  "employee_territory_mappings.manager_id": 11,
+  "files.uploaded_by": 2
+ },
+ "problems": [],
+ "warnings": [
+  "manager_mr_assignments.manager_id: 1 row(s) also point at a kept user",
+  "manager_mr_assignments.mr_id: 2 row(s) also point at a kept user",
+  "meetings.organiser_id: 1 row(s) also point at a kept user",
+  "tasks.created_by_id: 17 row(s) also point at a kept user"
+ ],
+ "plan_sha256": "c1e948a026264cf03899efd744b0640db01f82c3cab634141fcd67e024f69df7",
+ "status": "DRY RUN - nothing executed"
+}

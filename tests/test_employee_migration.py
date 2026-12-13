@@ -8,6 +8,7 @@ import pytest
 from sqlalchemy.orm import Session
 
 from app.modules.auth.models import RefreshToken
+from app.modules.common.models import AuditLog
 from app.modules.masters.models import State
 from app.modules.users.models import EmployeeProfile, Role, User
 from scripts import import_employees as imp
@@ -41,6 +42,8 @@ def _book(path, rows):
 
 @pytest.fixture
 def world(db_session: Session, tmp_path):
+    # the shared in-memory test DB keeps rows from earlier tests; the re-import guard would (correctly) see them as a prior import
+    db_session.query(AuditLog).filter(AuditLog.action == imp.IMPORT_AUDIT).delete()
     role = {r.code: r.id for r in db_session.query(Role).all()}
     admin = db_session.query(User).filter(User.registration_code == "MED01").first()
     if admin is None:

@@ -2,7 +2,7 @@
 
 Usage:
     python -m seed.seed_all
-    python -m seed.seed_all --dev
+    python -m seed.seed_all --dev                # also loads synthetic data incl. the mock user accounts
     python -m seed.seed_all --only designations,divisions
     python -m seed.seed_all --only real_locations
     python -m seed.seed_all --skip doctors,chemists
@@ -21,42 +21,42 @@ from app.db.session import SessionLocal
 
 # Import seeders in strict dependency order
 from seed import (
-    seed_roles,
-    seed_permissions,
+    seed_app_releases,
+    seed_areas,
+    seed_attendance,
+    seed_audit_logs,
+    seed_categories,
+    seed_chemists,
+    seed_cities,
+    seed_client_geography,
     seed_designations,
     seed_divisions,
-    seed_categories,
     seed_doctor_meeting_types,
-    seed_visit_types,
-    seed_qualifications,
-    seed_specialities,
-    seed_territory_master,
-    seed_leave_types,
+    seed_doctors,
     seed_financial_years,
     seed_general_settings,
-    seed_states,
-    seed_cities,
-    seed_areas,
-    seed_territories,
-    seed_real_locations,
-    seed_users,
-    seed_hospitals,
-    seed_doctors,
-    seed_chemists,
-    seed_stockists,
-    seed_holidays,
-    seed_report_definitions,
-    seed_visits,
-    seed_leaves,
-    seed_tour_plans,
-    seed_attendance,
-    seed_system_settings,
     seed_geofence_settings,
-    seed_audit_logs,
+    seed_holidays,
+    seed_hospitals,
+    seed_leave_types,
+    seed_leaves,
     seed_mapping_batches,
+    seed_permissions,
+    seed_qualifications,
+    seed_real_locations,
+    seed_report_definitions,
+    seed_roles,
+    seed_specialities,
+    seed_states,
+    seed_stockists,
+    seed_system_settings,
+    seed_territories,
+    seed_territory_master,
     seed_tour_plan_locks,
-    seed_app_releases,
-    seed_client_geography,
+    seed_tour_plans,
+    seed_users,
+    seed_visit_types,
+    seed_visits,
 )
 
 SEEDERS = [
@@ -79,7 +79,7 @@ SEEDERS = [
     ("areas", seed_areas.run, False),
     ("territories", seed_territories.run, False),
     ("real_locations", seed_real_locations.run, False),
-    ("users", seed_users.run, False),
+    ("users", seed_users.run, True),  # mock accounts: development only, never in a normal seed run
     ("hospitals", seed_hospitals.run, False),
     ("doctors", seed_doctors.run, False),
     ("chemists", seed_chemists.run, False),
