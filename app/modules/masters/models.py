@@ -92,6 +92,20 @@ class State(Base, StandardAuditMixin):
     )
 
 
+class District(Base, StandardAuditMixin):
+    """District under a State (State -> District -> City -> Area)."""
+
+    __tablename__ = "districts"
+
+    state_id: Mapped[int] = mapped_column(
+        BigInteger, ForeignKey("states.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    name: Mapped[str] = mapped_column(String(100), nullable=False, index=True)
+    lgd_code: Mapped[str | None] = mapped_column(String(10), nullable=True)
+
+    __table_args__ = (UniqueConstraint("state_id", "name", name="uq_districts_state_name"),)
+
+
 class City(Base, StandardAuditMixin):
     """City / District entity under a State."""
 
@@ -102,6 +116,10 @@ class City(Base, StandardAuditMixin):
     )
     name: Mapped[str] = mapped_column(String(100), nullable=False, index=True)
     code: Mapped[str | None] = mapped_column(String(10), nullable=True)
+    # Nullable: existing cities are linked to a District later by an approved data step.
+    district_id: Mapped[int | None] = mapped_column(
+        BigInteger, ForeignKey("districts.id", name="fk_cities_district_id_districts"), nullable=True, index=True
+    )
 
     state: Mapped[State] = relationship("State", back_populates="cities")
     areas: Mapped[list["Area"]] = relationship(
