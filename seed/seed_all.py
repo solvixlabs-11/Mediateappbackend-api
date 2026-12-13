@@ -6,6 +6,8 @@ Usage:
     python -m seed.seed_all --only designations,divisions
     python -m seed.seed_all --only real_locations
     python -m seed.seed_all --skip doctors,chemists
+    python -m seed.seed_all --only client_geography                        # opt-in, dry run
+    python -m seed.seed_all --only client_geography --geo-plan-hash <hash> # opt-in, apply reviewed plan
 """
 
 import argparse
@@ -54,6 +56,7 @@ from seed import (
     seed_mapping_batches,
     seed_tour_plan_locks,
     seed_app_releases,
+    seed_client_geography,
 )
 
 SEEDERS = [
@@ -95,13 +98,21 @@ SEEDERS = [
     ("tour_plan_locks", seed_tour_plan_locks.run, True),
 ]
 
+# Opt-in seeders: never run by default or with --dev; only when named in --only.
+OPT_IN_SEEDERS = [
+    ("client_geography", seed_client_geography.run, False),
+]
+
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Mediate Healthcare DB Seeder")
     parser.add_argument("--dev", action="store_true", help="Include synthetic development records")
     parser.add_argument("--only", type=str, default="", help="Comma-separated list of seeders to run")
     parser.add_argument("--skip", type=str, default="", help="Comma-separated list of seeders to skip")
+    parser.add_argument("--geo-plan-hash", type=str, default=None,
+                        help="Apply the client_geography plan with this SHA-256 (omit for a dry run)")
     args = parser.parse_args()
+    seed_client_geography.PLAN_HASH = args.geo_plan_hash
 
     only_set = {s.strip().lower() for s in args.only.split(",") if s.strip()}
     skip_set = {s.strip().lower() for s in args.skip.split(",") if s.strip()}
@@ -117,7 +128,8 @@ def main() -> None:
     total_unchanged = 0
 
     try:
-        for name, seeder_fn, is_dev in SEEDERS:
+        opt_in = [t for t in OPT_IN_SEEDERS if t[0] in only_set]
+        for name, seeder_fn, is_dev in SEEDERS + opt_in:
             if only_set and name not in only_set:
                 continue
             if name in skip_set:

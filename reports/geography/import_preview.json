@@ -1,0 +1,87 @@
+{
+  "generated_at": "2026-12-13T09:43:26.385534+00:00",
+  "mode": "DRY_RUN",
+  "target_db": {
+    "dialect": "mssql",
+    "host": "127.0.0.1",
+    "port": 1433,
+    "database": "mediate_mr_db"
+  },
+  "plan_hash": "8f46464c955d3828f1542e229edd4aa117b63cea8c9c2e52aaad78999cfd33d2",
+  "source": {
+    "excel_rows": 2696,
+    "unique_city_district_pairs": 628
+  },
+  "approved_aliases": {
+    "loaded": 35,
+    "unusable_target_missing_in_lgd": [],
+    "pairs_resolved_via_alias": 114,
+    "excel_rows_resolved_via_alias": 421
+  },
+  "existing_counts": {
+    "states": 36,
+    "districts_master_items": 110,
+    "cities": 488,
+    "areas": 1960
+  },
+  "plan": {
+    "states": {
+      "skip_exists": 36
+    },
+    "districts": {
+      "skip_exists": 110
+    },
+    "cities": {
+      "skip_exists": 480
+    },
+    "areas": {
+      "insert": 0
+    }
+  },
+  "expected_final_counts": {
+    "states": 36,
+    "districts_master_items": 110,
+    "cities": 488,
+    "areas": 1960
+  },
+  "city_district_pairs": {
+    "resolved": 512,
+    "unresolved": 116,
+    "unresolved_by_reason": {
+      "district_not_in_lgd": 97,
+      "city_not_a_single_clean_name": 13,
+      "district_name_in_multiple_states": 4,
+      "district_is_a_state_name": 2
+    }
+  },
+  "area_rows_by_status": {
+    "HELD_NON_GEOGRAPHIC": 201,
+    "EXISTS_IN_DB": 1936,
+    "UNRESOLVED_CITY": 472,
+    "DUPLICATE_IN_SOURCE": 39,
+    "HELD_SUSPECT_PIN": 43,
+    "HELD_INVALID_PIN": 3,
+    "EXCLUDED_CITY": 2
+  },
+  "area_quality_flags": {
+    "pin_status_all_rows": {
+      "missing": 2195,
+      "valid": 498,
+      "invalid": 3
+    },
+    "pin_prefix_inconsistent_with_state": 12,
+    "pin_used_under_multiple_states": 82,
+    "same_area_name_with_different_pins_in_city": 0,
+    "non_geographic_by_category": {
+      "garbage": 1,
+      "address_or_street": 270,
+      "institution": 256
+    },
+    "mapped_areas_with_missing_pin": 0
+  },
+  "samples": {
+    "state_inserts": [],
+    "city_inserts": [],
+    "area_inserts": []
+  }
+}
