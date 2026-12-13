@@ -211,6 +211,9 @@ def list_users(
     role: str | None = Query(default=None, description="Filter by role code (ADMIN, MANAGER, MR)"),
     search: str | None = Query(default=None, description="Search by name, email, or phone"),
     is_active: bool | None = Query(default=None, description="Filter active/inactive"),
+    resigned: bool | None = Query(
+        default=None, description="true = only former employees (Employee Records), false = exclude them, omit = all"
+    ),
     page: int = Query(default=1, ge=1, description="Page number"),
     page_size: int = Query(default=50, ge=1, le=100, description="Items per page"),
     db: Session = Depends(get_db),
@@ -223,6 +226,7 @@ def list_users(
         role_code=role,
         search=search,
         is_active=is_active,
+        resigned=resigned,
         page=page,
         page_size=page_size,
     )

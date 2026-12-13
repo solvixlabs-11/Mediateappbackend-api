@@ -2,14 +2,34 @@
 
 from collections.abc import Sequence
 
-from sqlalchemy import or_
+from sqlalchemy import and_, exists, or_
 from sqlalchemy.orm import Session, joinedload, selectinload
 
 from app.common.validators import normalize_reg_code
 from app.db.mixins import utc_now
 from app.modules.auth.models import RefreshToken
 from app.modules.territories.models import UserTerritoryAssignment
-from app.modules.users.models import ManagerMRAssignment, Role, User
+from app.modules.users.models import EmployeeProfile, ManagerMRAssignment, Role, User
+
+
+def _resigned_filter(resigned: bool):
+    """True: a former employee; False: everyone else.
+
+    Former = a profile with a resignation date, OR an inactive, sign-in-disabled user that still holds a
+    Registration Code (a source row marked deactivated that carries no resignation date). Deactivated demo users
+    had their codes released, so they are not counted.
+    """
+    former = exists().where(EmployeeProfile.user_id == User.id).where(
+        or_(
+            EmployeeProfile.resignation_date.is_not(None),
+            and_(
+                User.is_active == False,  # noqa: E712
+                User.registration_code.is_not(None),
+                EmployeeProfile.login_enabled == False,  # noqa: E712
+            ),
+        )
+    )
+    return former if resigned else ~former
 
 
 def _user_search_filter(search: str):
@@ -78,6 +98,7 @@ class UserRepository:
         role_code: str | None = None,
         search: str | None = None,
         is_active: bool | None = None,
+        resigned: bool | None = None,
         skip: int = 0,
         limit: int = 50,
     ) -> list[User]:
@@ -102,6 +123,9 @@ class UserRepository:
         if is_active is not None:
             query = query.filter(User.is_active == is_active)
 
+        if resigned is not None:
+            query = query.filter(_resigned_filter(resigned))
+
         if search:
             query = query.filter(_user_search_filter(search))
 
@@ -113,6 +137,7 @@ class UserRepository:
         role_code: str | None = None,
         search: str | None = None,
         is_active: bool | None = None,
+        resigned: bool | None = None,
     ) -> int:
         """Count total matching users for pagination."""
         query = (
@@ -127,6 +152,9 @@ class UserRepository:
 
         if is_active is not None:
             query = query.filter(User.is_active == is_active)
+
+        if resigned is not None:
+            query = query.filter(_resigned_filter(resigned))
 
         if search:
             query = query.filter(_user_search_filter(search))

@@ -1,0 +1,43 @@
+Source Excel Column,Actual Meaning,Target Table,Target Field,Transformation,Status
+Reg.Code,Reg.Code,users,registration_code,"normalize_reg_code (MED + number, min 2 digits); keep the client's code",CONFIRMED
+Name,Name,users,full_name,"trim, collapse whitespace/tabs",CONFIRMED
+Mob. No.,Mob. No.,users,phone,digits only; must be a 10-digit Indian mobile; unique (sign-in identifier),CONFIRMED
+Email Address,Email Address,users,email,"lower-case; blank => app derives <regcode>@mediate.com (users.email is NOT NULL, unique)",CONFIRMED
+PAN Number,PAN Number,employee_profiles,pan_no,"upper-case, 10-char PAN format check",CONFIRMED
+UAN Number,UAN Number,employee_profiles,uan_no,digits,CONFIRMED
+ESIC Number,ESIC Number,employee_profiles,esic_no,digits,CONFIRMED
+Driving Licence Number,Driving Licence Number,employee_profiles,driving_license,trim,CONFIRMED
+Alternative Mobile Number,Alternative Mobile Number,employee_profiles,alt_phone,digits,CONFIRMED
+Contact Person Name,Contact Person Name,employee_profiles,contact_person_name,trim,CONFIRMED
+D.O.B,D.O.B,employee_profiles,dob,stored as text (String 20); source uses DD-MM-YYYY,CONFIRMED
+Aadhar No.,Aadhar No.,employee_profiles,aadhar_no,digits/spaces,CONFIRMED
+D.O.J,D.O.J,employee_profiles,doj,stored as text (String 20),CONFIRMED
+Delay Days,Delay Days,employee_profiles,delay_days,int,CONFIRMED
+Add1,Add1,employee_profiles,address_line1,trim,CONFIRMED
+Add2,Add2,employee_profiles,address_line2,trim,CONFIRMED
+Add3,Add3,employee_profiles,address_line3,trim,CONFIRMED
+PinCode,PinCode,employee_profiles,pincode,"string, 6-digit check",CONFIRMED
+Area,Area,employee_profiles,area_name,"text only; employee_profiles holds names, not master IDs",CONFIRMED
+City,City,employee_profiles,city,text only,CONFIRMED
+District,District,employee_profiles,district,text only,CONFIRMED
+State,State,employee_profiles,state,text only; spelling variants exist (see location_validation.csv),CONFIRMED
+StateCode,StateCode,employee_profiles,state_code,text; blank on 55 rows,CONFIRMED
+A/C No.,A/C No.,employee_profiles,bank_account_no,digits,CONFIRMED
+Name1,Name1,employee_profiles,bank_beneficiary_name,heading is 'Name1' - assumed bank beneficiary name (next to A/C No. and Branch),UNCERTAIN
+Branch Name,Branch Name,employee_profiles,bank_branch,trim,CONFIRMED
+PAN No.,PAN No.,(none),(no field),second PAN-like column next to the bank block; no matching field and unclear meaning,UNMAPPED
+HQ Allowance,HQ Allowance,employee_profiles,hq_allowance,float,CONFIRMED
+Ex Allowance,Ex Allowance,employee_profiles,ex_allowance,float,CONFIRMED
+OS Allowance,OS Allowance,employee_profiles,os_allowance,float,CONFIRMED
+Salary,Salary,employee_profiles,salary,float,CONFIRMED
+Mobile Exp.,Mobile Exp.,employee_profiles,mobile_exp,float,CONFIRMED
+Internet Exp.,Internet Exp.,employee_profiles,internet_exp,float,CONFIRMED
+Per KM.,Per KM.,employee_profiles,per_km_rate,float,CONFIRMED
+RESG. DATE,RESG. DATE,(none),(no field),resignation date; users has no such column (needs approval to add) - kept in source only,UNMAPPED
+IS DEACTIVATED,IS DEACTIVATED,users,is_active (inverse) + employee_profiles.login_enabled,TRUE => inactive and login disabled,UNCERTAIN
+IsApproved,IsApproved,(none),(no field),legacy ERP approval flag; no matching field; meaning not stated,UNMAPPED
+GUID,GUID,(none),(no field),legacy ERP identifier; no matching field,UNMAPPED
+role (ADMIN/MANAGER/MR),NOT PRESENT IN EXCEL,-,-,must come from the owner,MISSING_SOURCE
+manager for each MR,NOT PRESENT IN EXCEL,-,-,must come from the owner,MISSING_SOURCE
+IFSC,NOT PRESENT IN EXCEL,-,-,must come from the owner,MISSING_SOURCE
+designation/division/territory,NOT PRESENT IN EXCEL,-,-,must come from the owner,MISSING_SOURCE

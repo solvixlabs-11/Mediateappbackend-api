@@ -13,6 +13,7 @@ from app.core.errors import AppException
 from app.core.visibility import ADMIN_CODES
 from app.db.session import get_db
 from app.modules.hierarchy.models import EmployeeTerritoryMapping as Mapping
+from app.modules.hierarchy.ranks import rank_of
 from app.modules.hierarchy.schemas import (
     AssignmentStatus,
     MappingInput,
@@ -161,6 +162,26 @@ class HierarchyService:
             node = edges.get(node)  # type: ignore[assignment]
         return False
 
+    @staticmethod
+    def _root(node: int, edges: dict[int, int]) -> int:
+        seen: set[int] = set()
+        while node in edges and node not in seen:
+            seen.add(node)
+            node = edges[node]
+        return node
+
+    def _reports_to(self, start_manager: int, target: int) -> bool:
+        """True if ``target`` appears anywhere above ``start_manager`` (or is it) in the reporting chain."""
+        seen: set[int] = set()
+        cur: int | None = start_manager
+        while cur is not None and cur not in seen:
+            if cur == target:
+                return True
+            seen.add(cur)
+            link = self._active_link(cur)
+            cur = link.manager_id if link else None
+        return False
+
     def _validate(self, data: MappingInput, employee: User) -> tuple[User | None, int | None]:
         """Run every business rule. Returns (manager, effective parent territory id)."""
         role = _role(employee)
@@ -184,6 +205,7 @@ class HierarchyService:
 
         manager: User | None = None
         manager_territory: int | None = None
+        own_des = self.db.get(Designation, data.designation_id) if data.designation_id is not None else None
         if role == "MR":
             if data.manager_id is None:
                 raise _bad("An MR must be assigned to a Manager.")
@@ -195,7 +217,25 @@ class HierarchyService:
                 raise _bad("The selected manager has no active territory yet; assign the manager first.")
             manager_territory = m_map.territory_id
         elif data.manager_id is not None:
-            raise _bad("Managers are not assigned under another manager.")
+            # A manager may report to a strictly more senior manager (MD > DIRECTOR > RBH > ZBM > DBH > BH > ARBH).
+            manager = self._usable_user(data.manager_id)
+            if manager is None or _role(manager) != "MANAGER":
+                raise _bad("The selected reporting manager does not exist, is inactive, or is not a Manager.")
+            if manager.id == employee.id:
+                raise _bad("An employee cannot report to themselves.", "CIRCULAR_HIERARCHY")
+            m_map = self._active_mapping(manager.id)
+            m_des = self.db.get(Designation, m_map.designation_id) if m_map and m_map.designation_id else None
+            mine, theirs = rank_of(own_des.name if own_des else None), rank_of(m_des.name if m_des else None)
+            if mine is None or theirs is None:
+                raise _bad("Both employees need a designation before a manager can report to another manager.")
+            if theirs >= mine:
+                raise _bad(
+                    "A manager must report to a more senior designation "
+                    f"({m_des.name} cannot be above {own_des.name}).",  # type: ignore[union-attr]
+                    "DESIGNATION_ORDER",
+                )
+            if self._reports_to(manager.id, employee.id):
+                raise _bad("This reporting line would be circular.", "CIRCULAR_HIERARCHY")
 
         parent_id = data.parent_territory_id
         if parent_id == data.territory_id:
@@ -204,7 +244,8 @@ class HierarchyService:
         edges = self._edges(exclude_employee=employee.id)
         existing_parent = edges.get(data.territory_id)
         if manager_territory is not None and parent_id is None and data.territory_id != manager_territory:
-            parent_id = manager_territory  # an MR territory sits under the manager's territory by default
+            # an MR territory sits under its existing parent, else under the manager's territory
+            parent_id = existing_parent if existing_parent is not None else manager_territory
         if parent_id is not None:
             if existing_parent is not None and existing_parent != parent_id:
                 raise _bad(
@@ -213,9 +254,14 @@ class HierarchyService:
             if self._within(parent_id, data.territory_id, edges):
                 raise _bad("This parent would create a circular territory hierarchy.", "CIRCULAR_HIERARCHY")
             edges = {**edges, data.territory_id: parent_id}
-        if manager_territory is not None and not self._within(data.territory_id, manager_territory, edges):
+        if (
+            manager_territory is not None
+            and not self._within(data.territory_id, manager_territory, edges)
+            and self._root(data.territory_id, edges) != self._root(manager_territory, edges)
+        ):
             raise _bad(
-                "The territory is outside the selected manager's territory scope.", "OUTSIDE_MANAGER_SCOPE"
+                "The territory is outside the selected manager's territory scope (it must sit in the same "
+                "territory tree).", "OUTSIDE_MANAGER_SCOPE"
             )
         return manager, parent_id
 
@@ -241,11 +287,14 @@ class HierarchyService:
         )
         self.db.add(row)
         self._sync_manager_link(employee, manager, actor, now)
+        profile = employee.employee_profile
+        if profile is not None and profile.designation_status == "PROPOSED" and actor.id != employee.id:
+            profile.designation_status = "VERIFIED"  # an Admin/Manager reviewed and saved this placement
         return row
 
     def _sync_manager_link(self, employee: User, manager: User | None, actor: User, now: datetime) -> None:
         """Keep ``manager_mr_assignments`` (read by team scoping) in step with the mapping."""
-        if _role(employee) != "MR":
+        if _role(employee) not in FIELD_ROLES:
             return
         link = self._active_link(employee.id)
         if link is not None and manager is not None and link.manager_id == manager.id:
@@ -306,7 +355,7 @@ class HierarchyService:
         self._close(row, actor, now)
         employee = self.db.get(User, row.employee_id)
         if employee is not None:
-            self._sync_manager_link(employee, None, actor, now)  # an MR with no mapping is off the team
+            self._sync_manager_link(employee, None, actor, now)  # an employee with no mapping is off the team
         self.db.commit()
         self.db.refresh(row)
         return self._to_response(row)
@@ -472,7 +521,7 @@ class HierarchyService:
     def tree(
         self, viewer: User, status: str = "all", search: str | None = None, territory_id: int | None = None
     ) -> TreeResponse:
-        """Company -> Managers -> MRs, built only from stored assignments."""
+        """Company -> reporting chain (MD ... MR), built only from stored manager links."""
         from app.modules.company_profile.models import CompanyProfile
 
         allowed = self._team_ids(viewer)
@@ -526,35 +575,46 @@ class HierarchyService:
                     return False
             return True
 
-        managers = [u for u in users if _role(u) == "MANAGER"]
         kids: dict[int, list[User]] = {}
+        roots: list[User] = []
         for u in users:
-            if _role(u) == "MR" and links.get(u.id) in by_id:
-                kids.setdefault(links[u.id], []).append(u)
+            parent = links.get(u.id)
+            if parent in by_id and parent != u.id:
+                kids.setdefault(parent, []).append(u)
+            elif _role(u) == "MANAGER":
+                roots.append(u)  # a top-of-line manager (MD, or one whose own manager is outside this view)
+
+        def build(u: User, force: bool, trail: frozenset[int]) -> TreeNode | None:
+            n = node(u)
+            sub = [
+                c
+                for c in (
+                    build(k, force or n.is_match, trail | {u.id})
+                    for k in sorted(kids.get(u.id, []), key=lambda x: x.full_name)
+                    if k.id not in trail
+                )
+                if c is not None
+            ]
+            n.children = sub
+            visible = wanted(n) and (not needle or n.is_match or force)
+            return n if visible or sub else None
 
         company = self.db.query(CompanyProfile).first()
         root = TreeNode(key="company", kind="COMPANY", name=(company.company_name if company else "Company"))
+        for mgr in sorted(roots, key=lambda x: x.full_name):
+            built = build(mgr, False, frozenset())
+            if built is not None:
+                root.children.append(built)
+
         shown = active = pending = matched = 0
-        for mgr in sorted(managers, key=lambda x: x.full_name):
-            mnode = node(mgr)
-            for child in sorted(kids.get(mgr.id, []), key=lambda x: x.full_name):
-                cnode = node(child)
-                if wanted(cnode):
-                    mnode.children.append(cnode)
-            keep_children = [c for c in mnode.children if not needle or c.is_match]
-            if needle and not mnode.is_match and not keep_children:
-                continue
-            if needle:
-                mnode.children = keep_children if not mnode.is_match else mnode.children
-            if not wanted(mnode) and not mnode.children:
-                continue
-            root.children.append(mnode)
-        for n in root.children:
-            for x in (n, *n.children):
-                shown += 1
-                active += x.status == "ACTIVE"
-                pending += x.status != "ACTIVE"
-                matched += x.is_match
+        stack = list(root.children)
+        while stack:
+            x = stack.pop()
+            shown += 1
+            active += x.status == "ACTIVE"
+            pending += x.status != "ACTIVE"
+            matched += x.is_match
+            stack.extend(x.children)
         return TreeResponse(total=shown, active=active, pending=pending, root=root, matched=matched)
 
 

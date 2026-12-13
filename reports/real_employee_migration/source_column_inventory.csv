@@ -1,0 +1,39 @@
+source_column,position,data_type,populated,blank,example_values_masked,proposed_destination,mapping_status,transformation_or_validation
+Reg.Code,1,str,210,0,MED34 | MED118,users.registration_code,CONFIRMED,"normalize_reg_code (MED + number, min 2 digits); keep the client's code"
+Name,2,str,210,0,ABDUL AYAZ KHAN | ABHINAV DUBEY,users.full_name,CONFIRMED,"trim, collapse whitespace/tabs"
+Mob. No.,3,str,210,0,********34 | ********12,users.phone,CONFIRMED,digits only; must be a 10-digit Indian mobile; unique (sign-in identifier)
+Email Address,4,str,1,209,****************om,users.email,CONFIRMED,"lower-case; blank => app derives <regcode>@mediate.com (users.email is NOT NULL, unique)"
+PAN Number,5,str,1,209,********4F,employee_profiles.pan_no,CONFIRMED,"upper-case, 10-char PAN format check"
+UAN Number,6,str,1,209,**********21,employee_profiles.uan_no,CONFIRMED,digits
+ESIC Number,7,str,1,209,***************01,employee_profiles.esic_no,CONFIRMED,digits
+Driving Licence Number,8,str,1,209,*************45,employee_profiles.driving_license,CONFIRMED,trim
+Alternative Mobile Number,9,str,1,209,********90,employee_profiles.alt_phone,CONFIRMED,digits
+Contact Person Name,10,str,1,209,***********ra,employee_profiles.contact_person_name,CONFIRMED,trim
+D.O.B,11,str,25,185,********80 | ********06,employee_profiles.dob,CONFIRMED,stored as text (String 20); source uses DD-MM-YYYY
+Aadhar No.,12,str,1,209,**********14,employee_profiles.aadhar_no,CONFIRMED,digits/spaces
+D.O.J,13,str,1,209,05-01-2022,employee_profiles.doj,CONFIRMED,stored as text (String 20)
+Delay Days,14,int,210,0,0 | 0,employee_profiles.delay_days,CONFIRMED,int
+Add1,15,str,3,207,"FLAT NO. 304, SHANTI NIKETAN A | B",employee_profiles.address_line1,CONFIRMED,trim
+Add2,16,str,1,209,"NEAR SWASTIK CROSS ROAD, NAVRA",employee_profiles.address_line2,CONFIRMED,trim
+Add3,17,str,1,209,"NEAR SWASTIK CROSS ROAD, NAVRA",employee_profiles.address_line3,CONFIRMED,trim
+PinCode,18,str,9,201,361005 | 389001,employee_profiles.pincode,CONFIRMED,"string, 6-digit check"
+Area,19,str,210,0,ROURKELA | VARANASI,employee_profiles.area_name,CONFIRMED,"text only; employee_profiles holds names, not master IDs"
+City,20,str,210,0,ROURKELA | VARANASI,employee_profiles.city,CONFIRMED,text only
+District,21,str,210,0,SUNDERGARH | VARANASI,employee_profiles.district,CONFIRMED,text only
+State,22,str,210,0,ODISHA | UTTAR PRADESH,employee_profiles.state,CONFIRMED,text only; spelling variants exist (see location_validation.csv)
+StateCode,23,str,155,55,21 | 09,employee_profiles.state_code,CONFIRMED,text; blank on 55 rows
+A/C No.,24,str,1,209,************10,employee_profiles.bank_account_no,CONFIRMED,digits
+Name1,25,str,1,209,************RA,employee_profiles.bank_beneficiary_name,UNCERTAIN,heading is 'Name1' - assumed bank beneficiary name (next to A/C No. and Branch)
+Branch Name,26,str,1,209,"NAVRANGPURA BRANCH, AHMEDABAD",employee_profiles.bank_branch,CONFIRMED,trim
+PAN No.,27,str,1,209,********4F,(none).(no field),UNMAPPED,second PAN-like column next to the bank block; no matching field and unclear meaning
+HQ Allowance,28,int,210,0,0 | 0,employee_profiles.hq_allowance,CONFIRMED,float
+Ex Allowance,29,int,210,0,0 | 0,employee_profiles.ex_allowance,CONFIRMED,float
+OS Allowance,30,int,210,0,0 | 0,employee_profiles.os_allowance,CONFIRMED,float
+Salary,31,int,210,0,0 | 0,employee_profiles.salary,CONFIRMED,float
+Mobile Exp.,32,int,210,0,0 | 0,employee_profiles.mobile_exp,CONFIRMED,float
+Internet Exp.,33,int,210,0,0 | 0,employee_profiles.internet_exp,CONFIRMED,float
+Per KM.,34,float/int,210,0,0 | 0,employee_profiles.per_km_rate,CONFIRMED,float
+RESG. DATE,35,datetime,153,57,2025-03-08 09:40:26.730000 | 2025-02-01 14:29:57.150000,(none).(no field),UNMAPPED,resignation date; users has no such column (needs approval to add) - kept in source only
+IS DEACTIVATED,36,bool,210,0,False | False,users.is_active (inverse) + employee_profiles.login_enabled,UNCERTAIN,TRUE => inactive and login disabled
+IsApproved,37,int,210,0,0 | 0,(none).(no field),UNMAPPED,legacy ERP approval flag; no matching field; meaning not stated
+GUID,38,str,93,117,**************d6 | **************61,(none).(no field),UNMAPPED,legacy ERP identifier; no matching field

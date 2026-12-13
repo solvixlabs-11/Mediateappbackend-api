@@ -101,6 +101,10 @@ class UserResponse(BaseModel):
     profile_picture_file_id: int | None = None
     profile_picture_url: str | None = None
     current_manager: ManagerSummary | None = None
+    designation: str | None = None
+    designation_id: int | None = None
+    hierarchy_territory: str | None = None
+    designation_status: str | None = None
     resignation_date: str | None = None
     profile: dict[str, Any] | None = None
     created_at: datetime

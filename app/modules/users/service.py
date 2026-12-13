@@ -188,6 +188,7 @@ class UserService:
         role_code: str | None = None,
         search: str | None = None,
         is_active: bool | None = None,
+        resigned: bool | None = None,
         page: int = 1,
         page_size: int = 50,
     ) -> UserListResponse:
@@ -201,18 +202,21 @@ class UserService:
             role_code=role_code,
             search=search,
             is_active=is_active,
+            resigned=resigned,
         )
         users = self.repo.list_users(
             accessible_user_ids=accessible_ids,
             role_code=role_code,
             search=search,
             is_active=is_active,
+            resigned=resigned,
             skip=skip,
             limit=page_size,
         )
 
         managers = self.repo.get_active_managers_by_mr([u.id for u in users])
-        items = [self.to_user_response(u, managers) for u in users]
+        mapped = self._mapping_info([u.id for u in users])
+        items = [self.to_user_response(u, managers, mapped) for u in users]
         total_pages = math.ceil(total / page_size) if total > 0 else 1
 
         return UserListResponse(
@@ -766,13 +770,29 @@ class UserService:
         self.db.refresh(current_user)
         return self.to_user_response(current_user)
 
+    def _mapping_info(self, user_ids: list[int]) -> dict[int, dict[str, Any]]:
+        """Active Territory-Hierarchy mapping (designation + territory) for each user, in one query."""
+        if not user_ids:
+            return {}
+        from app.modules.hierarchy.models import EmployeeTerritoryMapping as Mapping
+        from app.modules.masters.models import Designation, TerritoryMaster
+
+        rows = (
+            self.db.query(Mapping.employee_id, Mapping.designation_id, Designation.name, TerritoryMaster.name)
+            .join(TerritoryMaster, TerritoryMaster.id == Mapping.territory_id)
+            .outerjoin(Designation, Designation.id == Mapping.designation_id)
+            .filter(Mapping.employee_id.in_(user_ids), Mapping.is_active == True)  # noqa: E712
+            .all()
+        )
+        return {r[0]: {"designation_id": r[1], "designation": r[2], "territory": (r[3] or "").strip()} for r in rows}
+
     def to_user_response(
-        self, user: User, managers: dict[int, User] | None = None
+        self, user: User, managers: dict[int, User] | None = None, mapped: dict[int, dict[str, Any]] | None = None
     ) -> UserResponse:
         """Convert User model to UserResponse including manager and photo URL."""
         manager_summary: ManagerSummary | None = None
-        # If user is MR, lookup active manager
-        if user.role and user.role.code == "MR":
+        # MR and Manager employees both report to a manager (managers report to a more senior manager)
+        if user.role and user.role.code in ("MR", "MANAGER"):
             if managers is not None:
                 mgr = managers.get(user.id)
             else:
@@ -785,6 +805,8 @@ class UserService:
                     email=mgr.email,
                     phone=mgr.phone,
                 )
+
+        info = (mapped if mapped is not None else self._mapping_info([user.id])).get(user.id) or {}
 
         photo_url: str | None = None
         if user.profile_picture_file_id:
@@ -821,6 +843,8 @@ class UserService:
                 "login_enabled": ep.login_enabled,
                 "dob": ep.dob,
                 "doj": ep.doj,
+                "resignation_date": ep.resignation_date,
+                "designation_status": ep.designation_status,
                 "delay_days": ep.delay_days,
                 "alt_phone": ep.alt_phone,
                 "aadhar_no": ep.aadhar_no,
@@ -874,6 +898,10 @@ class UserService:
             profile_picture_file_id=user.profile_picture_file_id,
             profile_picture_url=photo_url,
             current_manager=manager_summary,
+            designation=info.get("designation") or ("ADMIN" if user.role and user.role.code == "ADMIN" else None),
+            designation_id=info.get("designation_id"),
+            designation_status=user.employee_profile.designation_status if user.employee_profile else None,
+            hierarchy_territory=info.get("territory"),
             profile=profile_dict,
             created_at=user.created_at,
             updated_at=user.updated_at,

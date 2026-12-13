@@ -199,6 +199,11 @@ class EmployeeProfile(Base):
     uan_no: Mapped[str | None] = mapped_column(String(50), nullable=True)
     esic_no: Mapped[str | None] = mapped_column(String(50), nullable=True)
     contact_person_name: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    # Set only for former employees (historical Employee Records). Such a profile belongs to an inactive,
+    # login-disabled user; the date is kept as text like dob/doj.
+    resignation_date: Mapped[str | None] = mapped_column(String(20), nullable=True)
+    # PROPOSED (set by the migration, needs review) -> VERIFIED once an Admin confirms/edits the designation
+    designation_status: Mapped[str | None] = mapped_column(String(20), nullable=True)
 
     # Address
     address_line1: Mapped[str | None] = mapped_column(String(255), nullable=True)

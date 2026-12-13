@@ -795,5 +795,18 @@
     "tier": "T1",
     "ourApp": "Admin assigns Doctors, Chemists and Stockists to an MR or Manager (customer_assignments)",
     "purpose": "Assign, reassign and review which MR or Manager each Doctor, Chemist and Stockist belongs to."
+  },
+  {
+    "id": 594,
+    "key": "employee-records",
+    "label": "Resigned Employees",
+    "path": "/employee-records",
+    "group": "employee-records",
+    "groupLabel": "Employee Records",
+    "requiredPermission": "users:write",
+    "status": "HAVE",
+    "tier": "T2",
+    "ourApp": "employee_profiles.resignation_date (read-only history)",
+    "purpose": "Former employees kept as historical records: details only, no login."
   }
 ]

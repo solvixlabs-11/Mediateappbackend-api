@@ -35,6 +35,12 @@ GROUP_METADATA: list[dict[str, Any]] = [
         "subgroups": [],
     },
     {
+        "key": "employee-records",
+        "label": "Employee Records",
+        "iconName": "ContactsOutlined",
+        "subgroups": [],
+    },
+    {
         "key": "reports",
         "label": "Reports",
         "iconName": "BarChartOutlined",

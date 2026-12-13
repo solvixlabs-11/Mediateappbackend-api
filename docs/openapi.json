@@ -889,6 +889,24 @@
             "description": "Filter active/inactive"
           },
           {
+            "name": "resigned",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "true = only former employees (Employee Records), false = exclude them, omit = all",
+              "title": "Resigned"
+            },
+            "description": "true = only former employees (Employee Records), false = exclude them, omit = all"
+          },
+          {
             "name": "page",
             "in": "query",
             "required": false,
@@ -30100,6 +30118,50 @@
                 "type": "null"
               }
             ]
+          },
+          "designation": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Designation"
+          },
+          "designation_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Designation Id"
+          },
+          "hierarchy_territory": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hierarchy Territory"
+          },
+          "designation_status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Designation Status"
           },
           "resignation_date": {
             "anyOf": [

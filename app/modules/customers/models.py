@@ -206,6 +206,8 @@ class CustomerAssignment(Base, StandardAuditMixin):
               mssql_where=text("chemist_id IS NOT NULL")),
         Index("IX_ca_stockist_hist", "stockist_id", sqlite_where=text("stockist_id IS NOT NULL"),
               mssql_where=text("stockist_id IS NOT NULL")),
+        # the table has a guard trigger (trg_customer_assignments_guard); SQL Server rejects INSERT ... OUTPUT on it
+        {"implicit_returning": False},
     )
 
     customer_type: Mapped[str] = mapped_column(String(20), nullable=False)

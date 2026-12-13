@@ -1,0 +1,43 @@
+{
+ "source_file_sha256": "c1d8553a1890dd4bd3c2dd19ea77e13d577ac9be47253af1687365481759d8d1",
+ "sheets": [
+  {
+   "sheet": "Table",
+   "state": "visible",
+   "dims": "A1:AL211",
+   "hidden_cols": []
+  }
+ ],
+ "subset_file_contained": true,
+ "excel_rows": 210,
+ "unique_reg_codes": 210,
+ "active_in_source": 56,
+ "inactive_in_source": 154,
+ "db_users": 66,
+ "comparison": {
+  "NEW_NOT_IN_DATABASE": 194,
+  "CONFLICT_CODE_EXISTS_WITH_DIFFERENT_MOBILE": 15,
+  "MATCH_CODE_AND_MOBILE_NAME_DIFFERS": 1
+ },
+ "duplicates_rows": 4,
+ "invalid_or_incomplete": 29,
+ "locations_resolved": 142,
+ "locations_unresolved": 68,
+ "confirmed_manager_mr": 0,
+ "existing_user_categories": {
+  "C_ADMIN_MED01": 1,
+  "B_NOT_IN_CLIENT_EXCEL_WITH_HISTORY": 50,
+  "B2_DEMO_USER_HOLDING_A_CLIENT_CODE_WITH_HISTORY": 15
+ },
+ "plan_actions": {
+  "HOLD_NEEDS_ROLE": 194,
+  "HOLD_CONFLICT_CODE_EXISTS_WITH_DIFFERENT_MOBILE": 15,
+  "LINK_EXISTING_UPDATE_PROFILE_PENDING_APPROVAL": 1
+ },
+ "plan_sha256": "3d752593384af95590af515cd2a648612295a9429aaddca7518d1125b2ffce7b",
+ "db": {
+  "dialect": "mssql",
+  "host": "127.0.0.1",
+  "database": "mediate_mr_db"
+ }
+}

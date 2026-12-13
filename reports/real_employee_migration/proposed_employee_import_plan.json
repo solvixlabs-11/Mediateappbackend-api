@@ -1,0 +1,2025 @@
+{
+ "source_sha256": "c1d8553a1890dd4bd3c2dd19ea77e13d577ac9be47253af1687365481759d8d1",
+ "excel_rows": 210,
+ "employees": [
+  {
+   "excel_row": 2,
+   "reg_code": "MED34",
+   "db_user_id": null,
+   "action": "HOLD_NEEDS_ROLE",
+   "target_active": true,
+   "payload_sha256": "bd359c2bb4086cc0bdc1ebe8e72aeabb59dc145866f12b86688230072cdf422d"
+  },
+  {
+   "excel_row": 3,
+   "reg_code": "MED118",
+   "db_user_id": null,
+   "action": "HOLD_NEEDS_ROLE",
+   "target_active": true,
+   "payload_sha256": "03b179acc62c479d3ab6544777de4be9136932f194c48ea39bf0eb50741131eb"
+  },
+  {
+   "excel_row": 4,
+   "reg_code": "MED39",
+   "db_user_id": null,
+   "action": "HOLD_NEEDS_ROLE",
+   "target_active": true,
+   "payload_sha256": "31320ce925ec8e2ef32c62c118bea1c94454ee524764c62e2fed2d9b856e1361"
+  },
+  {
+   "excel_row": 5,
+   "reg_code": "MED200",
+   "db_user_id": null,
+   "action": "HOLD_NEEDS_ROLE",
+   "target_active": true,
+   "payload_sha256": "9214c3b162580f6b3b305b38508b5b89ad984bd05d6c384fed66bad14bd36012"
+  },
+  {
+   "excel_row": 6,
+   "reg_code": "MED191",
+   "db_user_id": null,
+   "action": "HOLD_NEEDS_ROLE",
+   "target_active": true,
+   "payload_sha256": "b0a21bb5dc474e835e7fb24b2bac9630ed0a859e38b1fa703f6701b94e82d0c1"
+  },
+  {
+   "excel_row": 7,
+   "reg_code": "MED180",
+   "db_user_id": null,
+   "action": "HOLD_NEEDS_ROLE",
+   "target_active": true,
+   "payload_sha256": "636303f878b5400b1e1b686527025fca65197d7d451983e131fd2275b02186cc"
+  },
+  {
+   "excel_row": 8,
+   "reg_code": "MED198",
+   "db_user_id": null,
+   "action": "HOLD_NEEDS_ROLE",
+   "target_active": true,
+   "payload_sha256": "dddd55e51493994213fd106c37229da45c954a0b5e229cb6bc15c189cde81493"
+  },
+  {
+   "excel_row": 9,
+   "reg_code": "MED47",
+   "db_user_id": null,
+   "action": "HOLD_NEEDS_ROLE",
+   "target_active": true,
+   "payload_sha256": "c1484f4e797482a801321de37261bb7b797c0388ef856183dd06730d6b9bb13d"
+  },
+  {
+   "excel_row": 10,
+   "reg_code": "MED158",
+   "db_user_id": null,
+   "action": "HOLD_NEEDS_ROLE",
+   "target_active": true,
+   "payload_sha256": "e478cff6fe09253897f95532368292dbfd8239a4decc19a6fb8af77876f20b42"
+  },
+  {
+   "excel_row": 11,
+   "reg_code": "MED03",
+   "db_user_id": 122,
+   "action": "HOLD_CONFLICT_CODE_EXISTS_WITH_DIFFERENT_MOBILE",
+   "target_active": true,
+   "payload_sha256": "b154139251c6a28194eb7bd6bd6df698b27ea2b3423002baefb556e84efbf3fd"
+  },
+  {
+   "excel_row": 12,
+   "reg_code": "MED164",
+   "db_user_id": null,
+   "action": "HOLD_NEEDS_ROLE",
+   "target_active": true,
+   "payload_sha256": "bf16cf884c6535d85495331e538e9b84e74400ced54c6b26502bcec53004a7fa"
+  },
+  {
+   "excel_row": 13,
+   "reg_code": "MED131",
+   "db_user_id": null,
+   "action": "HOLD_NEEDS_ROLE",
+   "target_active": true,
+   "payload_sha256": "d309e70afcfbde5ba4990461136d4ee746fb2825ea4b8f0c84944f647ccd7708"
+  },
+  {
+   "excel_row": 14,
+   "reg_code": "MED148",
+   "db_user_id": null,
+   "action": "HOLD_NEEDS_ROLE",
+   "target_active": true,
+   "payload_sha256": "cf6080daf06b6d5c70ac8199df6b5cebd926a39bfff54773a79da6ebdfcf2897"
+  },
+  {
+   "excel_row": 15,
+   "reg_code": "MED153",
+   "db_user_id": null,
+   "action": "HOLD_NEEDS_ROLE",
+   "target_active": true,
+   "payload_sha256": "408b72877b36cb4aad125bb46ddf14414daffd4d42aa0fa6fc5fd5063d31e75f"
+  },
+  {
+   "excel_row": 16,
+   "reg_code": "MED72",
+   "db_user_id": null,
+   "action": "HOLD_NEEDS_ROLE",
+   "target_active": true,
+   "payload_sha256": "714702bfa5bc51770d3c3205afd417ea6f26d5b3b201947e8140e74ec09b0c1d"
+  },
+  {
+   "excel_row": 17,
+   "reg_code": "MED183",
+   "db_user_id": null,
+   "action": "HOLD_NEEDS_ROLE",
+   "target_active": true,
+   "payload_sha256": "1b750cd6187c24d6f80db9ec4b053d2fcad32e03a680ec459647928afea848df"
+  },
+  {
+   "excel_row": 18,
+   "reg_code": "MED155",
+   "db_user_id": null,
+   "action": "HOLD_NEEDS_ROLE",
+   "target_active": true,
+   "payload_sha256": "41afafc35ce48531c29fc2c9b18c4f1a36c359ecf78fe6adf3a09b5bafdae2df"
+  },
+  {
+   "excel_row": 19,
+   "reg_code": "MED165",
+   "db_user_id": null,
+   "action": "HOLD_NEEDS_ROLE",
+   "target_active": true,
+   "payload_sha256": "bec0b4f3f5d3ea566c3a8a2d1c7819233361f3d72b61db2fdaf21bf7aa00c15d"
+  },
+  {
+   "excel_row": 20,
+   "reg_code": "MED46",
+   "db_user_id": null,
+   "action": "HOLD_NEEDS_ROLE",
+   "target_active": true,
+   "payload_sha256": "3c4a1e26e294fceeb77ba79a1e62d9cb79de8f3b92a3ce15e3b51a080309c2a6"
+  },
+  {
+   "excel_row": 21,
+   "reg_code": "MED190",
+   "db_user_id": null,
+   "action": "HOLD_NEEDS_ROLE",
+   "target_active": true,
+   "payload_sha256": "5a8c141d148af128c6eb131c8ac268f2e3d6a6fa3dd39402880b51ef958061cb"
+  },
+  {
+   "excel_row": 22,
+   "reg_code": "MED206",
+   "db_user_id": null,
+   "action": "HOLD_NEEDS_ROLE",
+   "target_active": true,
+   "payload_sha256": "95e1fb1cbf16d548a9ccc587cc0634800f1a5039e367b20fa3dff857c0e5d4b2"
+  },
+  {
+   "excel_row": 23,
+   "reg_code": "MED66",
+   "db_user_id": null,
+   "action": "HOLD_NEEDS_ROLE",
+   "target_active": true,
+   "payload_sha256": "738089a85e73a3b9765ea7456647f9e04594083ec778295132c92a8e3a8ae3bc"
+  },
+  {
+   "excel_row": 24,
+   "reg_code": "MED162",
+   "db_user_id": null,
+   "action": "HOLD_NEEDS_ROLE",
+   "target_active": true,
+   "payload_sha256": "80e49b88307ef71c1fe72d1fa5b2bdae3111e09a2ea13b1c24e039f67bb1aec0"
+  },
+  {
+   "excel_row": 25,
+   "reg_code": "MED156",
+   "db_user_id": null,
+   "action": "HOLD_NEEDS_ROLE",
+   "target_active": true,
+   "payload_sha256": "8579d01c6a0661f161585deffba9d62e7060adba460daf3c7e6099096d44fc5d"
+  },
+  {
+   "excel_row": 26,
+   "reg_code": "MED50",
+   "db_user_id": null,
+   "action": "HOLD_NEEDS_ROLE",
+   "target_active": true,
+   "payload_sha256": "58654140efc94beffb9b10a6cb0d286f48af0cc77216371dc1e4a3acdae75b53"
+  },
+  {
+   "excel_row": 27,
+   "reg_code": "MED179",
+   "db_user_id": null,
+   "action": "HOLD_NEEDS_ROLE",
+   "target_active": true,
+   "payload_sha256": "403a9d94dec25e3cb3c76d688407ac3daff93e228ba87878da88c94e5729a13b"
+  },
+  {
+   "excel_row": 28,
+   "reg_code": "MED09",
+   "db_user_id": 128,
+   "action": "HOLD_CONFLICT_CODE_EXISTS_WITH_DIFFERENT_MOBILE",
+   "target_active": true,
+   "payload_sha256": "05120b616af7eac5eb5de0707744ea2a0ef5464ea046e9802ed2cb5ab6e9dd65"
+  },
+  {
+   "excel_row": 29,
+   "reg_code": "MED133",
+   "db_user_id": null,
+   "action": "HOLD_NEEDS_ROLE",
+   "target_active": true,
+   "payload_sha256": "5c8ea2fed75a5d2da62e5de543c4de5218d50c324415cab1a6cdb4254c80f94d"
+  },
+  {
+   "excel_row": 30,
+   "reg_code": "MED10",
+   "db_user_id": 129,
+   "action": "HOLD_CONFLICT_CODE_EXISTS_WITH_DIFFERENT_MOBILE",
+   "target_active": true,
+   "payload_sha256": "5f96c2590cdc8996e609dcdfe0640ee9a25e124e2fd72af3770fa8909cbdf8f3"
+  },
+  {
+   "excel_row": 31,
+   "reg_code": "MED01",
+   "db_user_id": 1,
+   "action": "LINK_EXISTING_UPDATE_PROFILE_PENDING_APPROVAL",
+   "target_active": true,
+   "payload_sha256": "964daa5a015bf638f381bc132f5c59a50ed39c17d8a8b27d6ca6ab283537036c"
+  },
+  {
+   "excel_row": 32,
+   "reg_code": "MED104",
+   "db_user_id": null,
+   "action": "HOLD_NEEDS_ROLE",
+   "target_active": true,
+   "payload_sha256": "9e99a39b931b26c04dabbad6195e3461f44a47c8214cb657ad555cea49a19e2b"
+  },
+  {
+   "excel_row": 33,
+   "reg_code": "MED124",
+   "db_user_id": null,
+   "action": "HOLD_NEEDS_ROLE",
+   "target_active": true,
+   "payload_sha256": "0f5ca1432f49afa44d36f956d4997c1336cee85a706ee53d8f4e35783c0271e6"
+  },
+  {
+   "excel_row": 34,
+   "reg_code": "MED193",
+   "db_user_id": null,
+   "action": "HOLD_NEEDS_ROLE",
+   "target_active": true,
+   "payload_sha256": "06c1fb568f405ae35359d180e54858e07ed421e3aba3af395103d159bf006533"
+  },
+  {
+   "excel_row": 35,
+   "reg_code": "MED15",
+   "db_user_id": 134,
+   "action": "HOLD_CONFLICT_CODE_EXISTS_WITH_DIFFERENT_MOBILE",
+   "target_active": true,
+   "payload_sha256": "931122855080d2cde6b6545f80e2c2afc8016d424932483e30ba73f20486cc33"
+  },
+  {
+   "excel_row": 36,
+   "reg_code": "MED210",
+   "db_user_id": null,
+   "action": "HOLD_NEEDS_ROLE",
+   "target_active": true,
+   "payload_sha256": "93b9842bf057f8679213dc6745a1c61983bcd9c79e82ed8e5eb5ebe6d7bce57b"
+  },
+  {
+   "excel_row": 37,
+   "reg_code": "MED177",
+   "db_user_id": null,
+   "action": "HOLD_NEEDS_ROLE",
+   "target_active": true,
+   "payload_sha256": "6f34d363ffd4c03385214771c94b22fc7575dd0212c83d223dd7523400aa03a4"
+  },
+  {
+   "excel_row": 38,
+   "reg_code": "MED110",
+   "db_user_id": null,
+   "action": "HOLD_NEEDS_ROLE",
+   "target_active": true,
+   "payload_sha256": "d09de0d53698f0cd5367a8ccb4de18eb1abe8801eb8fa121adcc7ebb85fb0abc"
+  },
+  {
+   "excel_row": 39,
+   "reg_code": "MED130",
+   "db_user_id": null,
+   "action": "HOLD_NEEDS_ROLE",
+   "target_active": true,
+   "payload_sha256": "21e7354f187155eaa00f25327cad9074898667ff4a724985f291ace47b8f6db4"
+  },
+  {
+   "excel_row": 40,
+   "reg_code": "MED87",
+   "db_user_id": null,
+   "action": "HOLD_NEEDS_ROLE",
+   "target_active": true,
+   "payload_sha256": "1127596fb9737f60215be14c7cd8dd0527bb0cd703deb2633a66e88c0777633d"
+  },
+  {
+   "excel_row": 41,
+   "reg_code": "MED208",
+   "db_user_id": null,
+   "action": "HOLD_NEEDS_ROLE",
+   "target_active": true,
+   "payload_sha256": "a4f5c0a309cc0a815aca5ab36935114ccf3af3de1f88b09b336de38741dbc778"
+  },
+  {
+   "excel_row": 42,
+   "reg_code": "MED201",
+   "db_user_id": null,
+   "action": "HOLD_NEEDS_ROLE",
+   "target_active": true,
+   "payload_sha256": "4dc0f54331cc34bf4f078226fe0ca72adc8be0cd98479a30547e859776bef59a"
+  },
+  {
+   "excel_row": 43,
+   "reg_code": "MED48",
+   "db_user_id": null,
+   "action": "HOLD_NEEDS_ROLE",
+   "target_active": true,
+   "payload_sha256": "cb5c3e55b166a89fe13b4257258686ec451212de2bc7046ba283e4c72c98470f"
+  },
+  {
+   "excel_row": 44,
+   "reg_code": "MED207",
+   "db_user_id": null,
+   "action": "HOLD_NEEDS_ROLE",
+   "target_active": true,
+   "payload_sha256": "53af57e7419ec63e5d8780f87599205628653b2c5df6ddc6913ee8875761dd37"
+  },
+  {
+   "excel_row": 45,
+   "reg_code": "MED197",
+   "db_user_id": null,
+   "action": "HOLD_NEEDS_ROLE",
+   "target_active": true,
+   "payload_sha256": "5f4aeaa161d425a3a86d6e9f227795ff11c5e0a5dd772945cb79b4c296ed63de"
+  },
+  {
+   "excel_row": 46,
+   "reg_code": "MED52",
+   "db_user_id": null,
+   "action": "HOLD_NEEDS_ROLE",
+   "target_active": true,
+   "payload_sha256": "56cef8c6410edaa0b6c08a42cb955d3fca471bc19b8bba0178dcccd247c99d45"
+  },
+  {
+   "excel_row": 47,
+   "reg_code": "MED194",
+   "db_user_id": null,
+   "action": "HOLD_NEEDS_ROLE",
+   "target_active": true,
+   "payload_sha256": "2ef2827a17ea138689a6feee7a8effec270ec13cc79e0421bab8af9bf98411e9"
+  },
+  {
+   "excel_row": 48,
+   "reg_code": "MED167",
+   "db_user_id": null,
+   "action": "HOLD_NEEDS_ROLE",
+   "target_active": true,
+   "payload_sha256": "9294724ddd71b8aeb07d03e10a0ac3bc9f2dacd557b9287c8bbf7c4e346469cb"
+  },
+  {
+   "excel_row": 49,
+   "reg_code": "MED196",
+   "db_user_id": null,
+   "action": "HOLD_NEEDS_ROLE",
+   "target_active": true,
+   "payload_sha256": "1cd11a308abd45f9a1ae730b19686e1cf4bc50b6832b9b68dc9ea807941937aa"
+  },
+  {
+   "excel_row": 50,
+   "reg_code": "MED169",
+   "db_user_id": null,
+   "action": "HOLD_NEEDS_ROLE",
+   "target_active": true,
+   "payload_sha256": "81158f5df0fa47412b58e25376e9a53a36333437ca731f99ddac2aea198d6bb0"
+  },
+  {
+   "excel_row": 51,
+   "reg_code": "MED203",
+   "db_user_id": null,
+   "action": "HOLD_NEEDS_ROLE",
+   "target_active": true,
+   "payload_sha256": "c87aa247442410b79e5b6a570714cf85d077d94a605feece37cab33396b08e59"
+  },
+  {
+   "excel_row": 52,
+   "reg_code": "MED209",
+   "db_user_id": null,
+   "action": "HOLD_NEEDS_ROLE",
+   "target_active": true,
+   "payload_sha256": "656d9b4e76613e39cfd212a09a92b1eeaee3cb08438afd80d7c01441a6f53df8"
+  },
+  {
+   "excel_row": 53,
+   "reg_code": "MED152",
+   "db_user_id": null,
+   "action": "HOLD_NEEDS_ROLE",
+   "target_active": true,
+   "payload_sha256": "f68355e11f13f3ccfe016d4bdd17c25077840b1e209f072e7bc3a48d321fda3a"
+  },
+  {
+   "excel_row": 54,
+   "reg_code": "MED20",
+   "db_user_id": null,
+   "action": "HOLD_NEEDS_ROLE",
+   "target_active": true,
+   "payload_sha256": "0af5e6ca4da296a372480ddb8362676e8ed5593a1a71be7c23aaebce854eee2d"
+  },
+  {
+   "excel_row": 55,
+   "reg_code": "MED08",
+   "db_user_id": 127,
+   "action": "HOLD_CONFLICT_CODE_EXISTS_WITH_DIFFERENT_MOBILE",
+   "target_active": true,
+   "payload_sha256": "a9414623e686b8d114b212422abf0a2b21075e549f8118201f7546bf5dff4017"
+  },
+  {
+   "excel_row": 56,
+   "reg_code": "MED189",
+   "db_user_id": null,
+   "action": "HOLD_NEEDS_ROLE",
+   "target_active": true,
+   "payload_sha256": "3e80a45ceeefe6384a754f62ebd7c12ef95818e290158fff481f03cc3bbcf9a7"
+  },
+  {
+   "excel_row": 57,
+   "reg_code": "MED44",
+   "db_user_id": null,
+   "action": "HOLD_NEEDS_ROLE",
+   "target_active": true,
+   "payload_sha256": "3ef1f5f4274cd77bc546fa9faba0d4b6a14418c6645648ee9888b73553064331"
+  },
+  {
+   "excel_row": 58,
+   "reg_code": "MED108",
+   "db_user_id": null,
+   "action": "HOLD_NEEDS_ROLE",
+   "target_active": false,
+   "payload_sha256": "56ba5af53142d6ecf805f17f2439c1dd74bc01bb3c903a82d4924c1ca5771d18"
+  },
+  {
+   "excel_row": 59,
+   "reg_code": "MED84",
+   "db_user_id": null,
+   "action": "HOLD_NEEDS_ROLE",
+   "target_active": false,
+   "payload_sha256": "364309a5f430ea73d117f0ecd3b24d8cdf9f6eba5d1d64e38c5c05ddc6bac9ee"
+  },
+  {
+   "excel_row": 60,
+   "reg_code": "MED132",
+   "db_user_id": null,
+   "action": "HOLD_NEEDS_ROLE",
+   "target_active": false,
+   "payload_sha256": "cc3279a1ffff90b212c4761896e4585f750addecbde60085a68e1888c81e4787"
+  },
+  {
+   "excel_row": 61,
+   "reg_code": "MED126",
+   "db_user_id": null,
+   "action": "HOLD_NEEDS_ROLE",
+   "target_active": false,
+   "payload_sha256": "492a07e23a62509db6e37c85b63f1956554d49f0d7d983aa96914b7d33b96a33"
+  },
+  {
+   "excel_row": 62,
+   "reg_code": "MED109",
+   "db_user_id": null,
+   "action": "HOLD_NEEDS_ROLE",
+   "target_active": false,
+   "payload_sha256": "4796f34517c72a94731f8c2f439a95d90be770feb92348b30da1ea55bf0e35a5"
+  },
+  {
+   "excel_row": 63,
+   "reg_code": "MED174",
+   "db_user_id": null,
+   "action": "HOLD_NEEDS_ROLE",
+   "target_active": false,
+   "payload_sha256": "c06fc22b78fca2d086147dad363fb4d471fae6d4dca18af7cb550c5c590ea6a4"
+  },
+  {
+   "excel_row": 64,
+   "reg_code": "MED114",
+   "db_user_id": null,
+   "action": "HOLD_NEEDS_ROLE",
+   "target_active": false,
+   "payload_sha256": "f1acd2f737b2d63c2ce378aa23b3d1f15f3f008ba7fe9147db672d51fa4f76f9"
+  },
+  {
+   "excel_row": 65,
+   "reg_code": "MED26",
+   "db_user_id": null,
+   "action": "HOLD_NEEDS_ROLE",
+   "target_active": false,
+   "payload_sha256": "046326aaaa79b10551899f4e66cc34087155ffbcc16deabb7fb0ea56f36f8643"
+  },
+  {
+   "excel_row": 66,
+   "reg_code": "MED160",
+   "db_user_id": null,
+   "action": "HOLD_NEEDS_ROLE",
+   "target_active": false,
+   "payload_sha256": "a0b9ca246428d2b859f76918f880e96de3ca7dd5a4351c7e59e802cc8db29f5d"
+  },
+  {
+   "excel_row": 67,
+   "reg_code": "MED142",
+   "db_user_id": null,
+   "action": "HOLD_NEEDS_ROLE",
+   "target_active": false,
+   "payload_sha256": "9afc151a86dd43dbb05bead604d8105f9027d1ecabc18f68e344bed8774a851a"
+  },
+  {
+   "excel_row": 68,
+   "reg_code": "MED112",
+   "db_user_id": null,
+   "action": "HOLD_NEEDS_ROLE",
+   "target_active": false,
+   "payload_sha256": "f6cd4615dee83d1ecc67d8832cb7fae38a9538e0315e4c71c71415c25aaa8fa1"
+  },
+  {
+   "excel_row": 69,
+   "reg_code": "MED98",
+   "db_user_id": null,
+   "action": "HOLD_NEEDS_ROLE",
+   "target_active": false,
+   "payload_sha256": "3482f7f2079e1c91511772517dc8a2d974d80663b2faa991456cd4f7481fc8b7"
+  },
+  {
+   "excel_row": 70,
+   "reg_code": "MED188",
+   "db_user_id": null,
+   "action": "HOLD_NEEDS_ROLE",
+   "target_active": false,
+   "payload_sha256": "2e0933be46bf056ac80e36401a711e7748c34013f2d59713eda76cfd6779f894"
+  },
+  {
+   "excel_row": 71,
+   "reg_code": "MED82",
+   "db_user_id": null,
+   "action": "HOLD_NEEDS_ROLE",
+   "target_active": false,
+   "payload_sha256": "013b14367e15c87789724d2067d0b7e915ce11081d449522dd33474d164583d3"
+  },
+  {
+   "excel_row": 72,
+   "reg_code": "MED157",
+   "db_user_id": null,
+   "action": "HOLD_NEEDS_ROLE",
+   "target_active": false,
+   "payload_sha256": "dc95937cc78ea351e9f4eb5d15d2c47a6e111c4b53e1c2b0bc4284d7f65a30f8"
+  },
+  {
+   "excel_row": 73,
+   "reg_code": "MED185",
+   "db_user_id": null,
+   "action": "HOLD_NEEDS_ROLE",
+   "target_active": false,
+   "payload_sha256": "330091c5b752808d42ebf53e21061419816b649e6a1982cd6655fa55afa6a91f"
+  },
+  {
+   "excel_row": 74,
+   "reg_code": "MED96",
+   "db_user_id": null,
+   "action": "HOLD_NEEDS_ROLE",
+   "target_active": false,
+   "payload_sha256": "b9b7dcd048b07ac3addfebf650ed31dbf3f4902db19f1156cb793d6a0f9f4144"
+  },
+  {
+   "excel_row": 75,
+   "reg_code": "MED93",
+   "db_user_id": null,
+   "action": "HOLD_NEEDS_ROLE",
+   "target_active": false,
+   "payload_sha256": "8c3c27f8c0c62daf8e66ac92f4b7dc38558244b3bf7bc85e8fdb7723168b4f0d"
+  },
+  {
+   "excel_row": 76,
+   "reg_code": "MED125",
+   "db_user_id": null,
+   "action": "HOLD_NEEDS_ROLE",
+   "target_active": false,
+   "payload_sha256": "91f0618da26ddb6e30946d00ef1f9fc2ef2711665323925c6568b14048258a32"
+  },
+  {
+   "excel_row": 77,
+   "reg_code": "MED202",
+   "db_user_id": null,
+   "action": "HOLD_NEEDS_ROLE",
+   "target_active": false,
+   "payload_sha256": "94037dd7926f9713eb68511900c49e7e3263c83f03e7ad060f5e53d3a1c0de1d"
+  },
+  {
+   "excel_row": 78,
+   "reg_code": "MED02",
+   "db_user_id": 121,
+   "action": "HOLD_CONFLICT_CODE_EXISTS_WITH_DIFFERENT_MOBILE",
+   "target_active": false,
+   "payload_sha256": "1d14b4f041fed9e06ceb940c5f24fbadb7081e36677ebe2a19dee54bc35eadbf"
+  },
+  {
+   "excel_row": 79,
+   "reg_code": "MED42",
+   "db_user_id": null,
+   "action": "HOLD_NEEDS_ROLE",
+   "target_active": false,
+   "payload_sha256": "a074c8dbd7df73cac22b37b20abaf7c5d73039a03bdd5dec472c8562d9fd09be"
+  },
+  {
+   "excel_row": 80,
+   "reg_code": "MED30",
+   "db_user_id": null,
+   "action": "HOLD_NEEDS_ROLE",
+   "target_active": false,
+   "payload_sha256": "3dc2eba0a9b9fd2ce63e64a5f02a24d17054876ffbeb567ea2a2172504166e12"
+  },
+  {
+   "excel_row": 81,
+   "reg_code": "MED81",
+   "db_user_id": null,
+   "action": "HOLD_NEEDS_ROLE",
+   "target_active": false,
+   "payload_sha256": "526a244069cab1075a84fc2b58e2ed2bb21a6361f8e6ebf455a1bacf2d5b2e9b"
+  },
+  {
+   "excel_row": 82,
+   "reg_code": "MED62",
+   "db_user_id": null,
+   "action": "HOLD_NEEDS_ROLE",
+   "target_active": false,
+   "payload_sha256": "3d41a12106ce4e185a426e6403a5baa91627d9bdd362d5c45ef9b44abde8489f"
+  },
+  {
+   "excel_row": 83,
+   "reg_code": "MED04",
+   "db_user_id": 123,
+   "action": "HOLD_CONFLICT_CODE_EXISTS_WITH_DIFFERENT_MOBILE",
+   "target_active": false,
+   "payload_sha256": "18147ec4965d0f1c0bed9f6fa3029f31ffe9bfc8beb7b08b9c50ba1b19ccd0e4"
+  },
+  {
+   "excel_row": 84,
+   "reg_code": "MED123",
+   "db_user_id": null,
+   "action": "HOLD_NEEDS_ROLE",
+   "target_active": false,
+   "payload_sha256": "213f1b52a3627b9a889cd8893b7ab806b94b5424a1f1cb3336b305d32df9b41a"
+  },
+  {
+   "excel_row": 85,
+   "reg_code": "MED161",
+   "db_user_id": null,
+   "action": "HOLD_NEEDS_ROLE",
+   "target_active": false,
+   "payload_sha256": "ecf4d77a77f3d08a314b9b3feedd7a690c2631bef3d1750c0bfab11f7b8a2dcf"
+  },
+  {
+   "excel_row": 86,
+   "reg_code": "MED73",
+   "db_user_id": null,
+   "action": "HOLD_NEEDS_ROLE",
+   "target_active": false,
+   "payload_sha256": "cdefb28ff1eda63d3763cff0b48a3c647e1ed925ca4342e6cc96f8a8574a40ae"
+  },
+  {
+   "excel_row": 87,
+   "reg_code": "MED35",
+   "db_user_id": null,
+   "action": "HOLD_NEEDS_ROLE",
+   "target_active": false,
+   "payload_sha256": "45be3e2c3f20a7e6bd9f67c3c7cb42570795f643f8cee128bba37ad10a765682"
+  },
+  {
+   "excel_row": 88,
+   "reg_code": "MED150",
+   "db_user_id": null,
+   "action": "HOLD_NEEDS_ROLE",
+   "target_active": false,
+   "payload_sha256": "d46a727e43b70605b3e1d4e4baefb8577c71446ff51c0e73e63a1579fbef952e"
+  },
+  {
+   "excel_row": 89,
+   "reg_code": "MED25",
+   "db_user_id": null,
+   "action": "HOLD_NEEDS_ROLE",
+   "target_active": false,
+   "payload_sha256": "ab874e21bee9c57c6b0beeb6e6cc56fc6dfbe26e11384fd2dbc7a9da970eeeff"
+  },
+  {
+   "excel_row": 90,
+   "reg_code": "MED195",
+   "db_user_id": null,
+   "action": "HOLD_NEEDS_ROLE",
+   "target_active": false,
+   "payload_sha256": "e863159d0b64c23af6c2c12192de1f5e114eeacfbb8c87aaeba6b8d90e2b597d"
+  },
+  {
+   "excel_row": 91,
+   "reg_code": "MED172",
+   "db_user_id": null,
+   "action": "HOLD_NEEDS_ROLE",
+   "target_active": false,
+   "payload_sha256": "6a972507d2ebc16942e846888745034251f05d8a192d228149f1736447ffbfff"
+  },
+  {
+   "excel_row": 92,
+   "reg_code": "MED204",
+   "db_user_id": null,
+   "action": "HOLD_NEEDS_ROLE",
+   "target_active": false,
+   "payload_sha256": "638814d2533dd645472b14dfcd4653d0c5a506c4de9830c7b8dfdfb04cb58d77"
+  },
+  {
+   "excel_row": 93,
+   "reg_code": "MED65",
+   "db_user_id": null,
+   "action": "HOLD_NEEDS_ROLE",
+   "target_active": false,
+   "payload_sha256": "adc0ee8f718abb5c8fe35cb5e9745fe452136083883d332cdf448de26277fc06"
+  },
+  {
+   "excel_row": 94,
+   "reg_code": "MED33",
+   "db_user_id": null,
+   "action": "HOLD_NEEDS_ROLE",
+   "target_active": false,
+   "payload_sha256": "1a16ebcef5a4155fcb7480e9e6bc6fad68f8d88f97d23016e58f53b180a7c198"
+  },
+  {
+   "excel_row": 95,
+   "reg_code": "MED80",
+   "db_user_id": null,
+   "action": "HOLD_NEEDS_ROLE",
+   "target_active": false,
+   "payload_sha256": "b3d6f1f145398e1106c3142010b11128f98d647a403b47b13c47bcc17515ede6"
+  },
+  {
+   "excel_row": 96,
+   "reg_code": "MED175",
+   "db_user_id": null,
+   "action": "HOLD_NEEDS_ROLE",
+   "target_active": false,
+   "payload_sha256": "2ef48bc939c01c1425add2e530a7062d0c0f6d523aa2c5d5fb9b9e28238bb94e"
+  },
+  {
+   "excel_row": 97,
+   "reg_code": "MED171",
+   "db_user_id": null,
+   "action": "HOLD_NEEDS_ROLE",
+   "target_active": false,
+   "payload_sha256": "75806b54dbc02201e2f16420e3b2f014af765663c7d8f2276abc378e4a20ac62"
+  },
+  {
+   "excel_row": 98,
+   "reg_code": "MED75",
+   "db_user_id": null,
+   "action": "HOLD_NEEDS_ROLE",
+   "target_active": false,
+   "payload_sha256": "ebdc67d9a709d5161610d0d7bb5facfeb7bcb3176c0d68a558e7e550a0f36b95"
+  },
+  {
+   "excel_row": 99,
+   "reg_code": "MED28",
+   "db_user_id": null,
+   "action": "HOLD_NEEDS_ROLE",
+   "target_active": false,
+   "payload_sha256": "692d1ad996072d013f901819a983ef78bb373ffebceca804fe23a922f15b4216"
+  },
+  {
+   "excel_row": 100,
+   "reg_code": "MED94",
+   "db_user_id": null,
+   "action": "HOLD_NEEDS_ROLE",
+   "target_active": false,
+   "payload_sha256": "ea64e2442bcc588b3f6b943ec2e89f084d4603a3262fe4fb48336a5908a4a98c"
+  },
+  {
+   "excel_row": 101,
+   "reg_code": "MED05",
+   "db_user_id": 124,
+   "action": "HOLD_CONFLICT_CODE_EXISTS_WITH_DIFFERENT_MOBILE",
+   "target_active": false,
+   "payload_sha256": "1f555a4612491c00d187d9285849a9956b472c70131b4e090cceca0f8eb6a230"
+  },
+  {
+   "excel_row": 102,
+   "reg_code": "MED107",
+   "db_user_id": null,
+   "action": "HOLD_NEEDS_ROLE",
+   "target_active": false,
+   "payload_sha256": "11efe5870a00b6e4da245c778e9452c0ce6e2003556d871597dccaa12a5bc96f"
+  },
+  {
+   "excel_row": 103,
+   "reg_code": "MED06",
+   "db_user_id": 125,
+   "action": "HOLD_CONFLICT_CODE_EXISTS_WITH_DIFFERENT_MOBILE",
+   "target_active": false,
+   "payload_sha256": "e92b80ec284008a0d61d57d30e8cfdb251c56f7e417de4eb0c63ab67f238be6b"
+  },
+  {
+   "excel_row": 104,
+   "reg_code": "MED59",
+   "db_user_id": null,
+   "action": "HOLD_NEEDS_ROLE",
+   "target_active": false,
+   "payload_sha256": "54c56e1adfe6530dea8186c2275a600722371e6432a5b6b463f43331ec3f8e78"
+  },
+  {
+   "excel_row": 105,
+   "reg_code": "MED192",
+   "db_user_id": null,
+   "action": "HOLD_NEEDS_ROLE",
+   "target_active": false,
+   "payload_sha256": "7dd960a27636900464f140d2a358dc4fa324093219de1c282c1aed8883624503"
+  },
+  {
+   "excel_row": 106,
+   "reg_code": "MED07",
+   "db_user_id": 126,
+   "action": "HOLD_CONFLICT_CODE_EXISTS_WITH_DIFFERENT_MOBILE",
+   "target_active": false,
+   "payload_sha256": "9d3f6857f37b8fe42229a877834dfb681c953fd202389e34a195d02c468388b0"
+  },
+  {
+   "excel_row": 107,
+   "reg_code": "MED60",
+   "db_user_id": null,
+   "action": "HOLD_NEEDS_ROLE",
+   "target_active": false,
+   "payload_sha256": "cfaf22a019a62c01afa3a6eee56b368155bc5ca543bf90e570c7e824efa93e10"
+  },
+  {
+   "excel_row": 108,
+   "reg_code": "MED205",
+   "db_user_id": null,
+   "action": "HOLD_NEEDS_ROLE",
+   "target_active": false,
+   "payload_sha256": "7fa650a1aba16218e00b32519111f9df3675726ebae354ed729a968f0f18e66d"
+  },
+  {
+   "excel_row": 109,
+   "reg_code": "MED119",
+   "db_user_id": null,
+   "action": "HOLD_NEEDS_ROLE",
+   "target_active": false,
+   "payload_sha256": "d6854e5f84bbd6d68689d542281129335858e263cb91e34ac95c2c864862c515"
+  },
+  {
+   "excel_row": 110,
+   "reg_code": "MED144",
+   "db_user_id": null,
+   "action": "HOLD_NEEDS_ROLE",
+   "target_active": false,
+   "payload_sha256": "e334ec12cf509d6d8cc2bee790e5b6459be6a7f80a1ae8f8258baf418b70012f"
+  },
+  {
+   "excel_row": 111,
+   "reg_code": "MED97",
+   "db_user_id": null,
+   "action": "HOLD_NEEDS_ROLE",
+   "target_active": false,
+   "payload_sha256": "4fc3bb530549842e853165625400c61184e14167d450678521d783c6fac8e061"
+  },
+  {
+   "excel_row": 112,
+   "reg_code": "MED138",
+   "db_user_id": null,
+   "action": "HOLD_NEEDS_ROLE",
+   "target_active": false,
+   "payload_sha256": "23163053bfa6fa301e60aef0445a0ae6b310e7fb151c9208dcd740cecc12f2bd"
+  },
+  {
+   "excel_row": 113,
+   "reg_code": "MED88",
+   "db_user_id": null,
+   "action": "HOLD_NEEDS_ROLE",
+   "target_active": false,
+   "payload_sha256": "25217960ec4410a3a7fc2c0117b4cd86c43bfeedd133ac95cdda680b91983023"
+  },
+  {
+   "excel_row": 114,
+   "reg_code": "MED115",
+   "db_user_id": null,
+   "action": "HOLD_NEEDS_ROLE",
+   "target_active": false,
+   "payload_sha256": "bfd7d26da6ca39991c870a769028f7e6425a6fc6a27d5bcfd9fa3a9667d67f37"
+  },
+  {
+   "excel_row": 115,
+   "reg_code": "MED127",
+   "db_user_id": null,
+   "action": "HOLD_NEEDS_ROLE",
+   "target_active": false,
+   "payload_sha256": "504c584a06a920c0d82d085a1a66886c4d4b54f009d3952e909b600837aa595f"
+  },
+  {
+   "excel_row": 116,
+   "reg_code": "MED83",
+   "db_user_id": null,
+   "action": "HOLD_NEEDS_ROLE",
+   "target_active": false,
+   "payload_sha256": "0007d8bfe99ca8f2af40e02504bbbdb102fce2d5e94d6b352553edeb3b32c78c"
+  },
+  {
+   "excel_row": 117,
+   "reg_code": "MED178",
+   "db_user_id": null,
+   "action": "HOLD_NEEDS_ROLE",
+   "target_active": false,
+   "payload_sha256": "8dfc79769c146e2d5f34c8820c2c8d3aff1a8ee1eab3789cf7c498a4ead26424"
+  },
+  {
+   "excel_row": 118,
+   "reg_code": "MED27",
+   "db_user_id": null,
+   "action": "HOLD_NEEDS_ROLE",
+   "target_active": false,
+   "payload_sha256": "0e8af982b7cdc3dc4a0a0fa15ade416ecc43c05ecbd03623aaca7141a4f56e2b"
+  },
+  {
+   "excel_row": 119,
+   "reg_code": "MED29",
+   "db_user_id": null,
+   "action": "HOLD_NEEDS_ROLE",
+   "target_active": false,
+   "payload_sha256": "3764d015ba351b54ff0f183077d349af783089abfbd73659c27e13f5d71e6c05"
+  },
+  {
+   "excel_row": 120,
+   "reg_code": "MED163",
+   "db_user_id": null,
+   "action": "HOLD_NEEDS_ROLE",
+   "target_active": false,
+   "payload_sha256": "c848af88bd588af98b3929bfcf579fb80f35603565c89c70e1a8477495acd951"
+  },
+  {
+   "excel_row": 121,
+   "reg_code": "MED70",
+   "db_user_id": null,
+   "action": "HOLD_NEEDS_ROLE",
+   "target_active": false,
+   "payload_sha256": "8b747eafd4d24640c23bd60d98f3706eb0abf41aeff3db1d1d8845487050d599"
+  },
+  {
+   "excel_row": 122,
+   "reg_code": "MED38",
+   "db_user_id": null,
+   "action": "HOLD_NEEDS_ROLE",
+   "target_active": false,
+   "payload_sha256": "ef9a50c5b92be6e9b6c846ef93c6a4d56978dedd6724616ed3ccc4cb28313ba5"
+  },
+  {
+   "excel_row": 123,
+   "reg_code": "MED57",
+   "db_user_id": null,
+   "action": "HOLD_NEEDS_ROLE",
+   "target_active": false,
+   "payload_sha256": "93cd310859afa086bdfe4557c77082f8b7aa1a5b5aff2415f284c68e59c3925f"
+  },
+  {
+   "excel_row": 124,
+   "reg_code": "MED24",
+   "db_user_id": null,
+   "action": "HOLD_NEEDS_ROLE",
+   "target_active": false,
+   "payload_sha256": "667dc5930c630239c10f0bfb7140aab3124cd762b4d86800fe51a0a4c43d9f09"
+  },
+  {
+   "excel_row": 125,
+   "reg_code": "MED147",
+   "db_user_id": null,
+   "action": "HOLD_NEEDS_ROLE",
+   "target_active": false,
+   "payload_sha256": "5635d9852b15ab5e3a4b73c347733626828bdeb11bcc38b6838756b8458ff651"
+  },
+  {
+   "excel_row": 126,
+   "reg_code": "MED89",
+   "db_user_id": null,
+   "action": "HOLD_NEEDS_ROLE",
+   "target_active": false,
+   "payload_sha256": "0ffabc519b26f862d378cd8df4c1d656e3298fd4a0a53ef441a2275232ce49ce"
+  },
+  {
+   "excel_row": 127,
+   "reg_code": "MED63",
+   "db_user_id": null,
+   "action": "HOLD_NEEDS_ROLE",
+   "target_active": false,
+   "payload_sha256": "d28c12019106238bcba3eec9f8ed4f84bebe5d4f8fe709d8fbf6e6956606d148"
+  },
+  {
+   "excel_row": 128,
+   "reg_code": "MED113",
+   "db_user_id": null,
+   "action": "HOLD_NEEDS_ROLE",
+   "target_active": false,
+   "payload_sha256": "f554574c39e0f3781edf4610874851b4cf3615c005fafecb33585134e1c28716"
+  },
+  {
+   "excel_row": 129,
+   "reg_code": "MED101",
+   "db_user_id": null,
+   "action": "HOLD_NEEDS_ROLE",
+   "target_active": false,
+   "payload_sha256": "604566775de208f2fb94cccf12a1b97bbf96403e5f9aa772785787380fd54555"
+  },
+  {
+   "excel_row": 130,
+   "reg_code": "MED111",
+   "db_user_id": null,
+   "action": "HOLD_NEEDS_ROLE",
+   "target_active": false,
+   "payload_sha256": "904e0c45bc74bcaf8839802fc6797e9df68d815286c69504a6a7ba3eda9267d7"
+  },
+  {
+   "excel_row": 131,
+   "reg_code": "MED106",
+   "db_user_id": null,
+   "action": "HOLD_NEEDS_ROLE",
+   "target_active": false,
+   "payload_sha256": "485ce51683dd65dc7e9705a1a3f20159982cbdf59deffadb64e8c424a7dafc4e"
+  },
+  {
+   "excel_row": 132,
+   "reg_code": "MED51",
+   "db_user_id": null,
+   "action": "HOLD_NEEDS_ROLE",
+   "target_active": false,
+   "payload_sha256": "56ee8cde10d5009862cbbd4ce7a6ef4cdc8c7aea8206d42da0010c36fb10b877"
+  },
+  {
+   "excel_row": 133,
+   "reg_code": "MED129",
+   "db_user_id": null,
+   "action": "HOLD_NEEDS_ROLE",
+   "target_active": false,
+   "payload_sha256": "ca85e390c251f16dfc0b6d56de244c91725cfbc8edd49769ca387271b6c8a033"
+  },
+  {
+   "excel_row": 134,
+   "reg_code": "MED105",
+   "db_user_id": null,
+   "action": "HOLD_NEEDS_ROLE",
+   "target_active": false,
+   "payload_sha256": "00d4b82f0e748741bc5850d59814088a990bc2d64490c1c6a2f4c904549f0b26"
+  },
+  {
+   "excel_row": 135,
+   "reg_code": "MED11",
+   "db_user_id": 130,
+   "action": "HOLD_CONFLICT_CODE_EXISTS_WITH_DIFFERENT_MOBILE",
+   "target_active": false,
+   "payload_sha256": "b508e9e352e2130a56edd83fb15cfb0273d0693a2899722adb5d2508a7877151"
+  },
+  {
+   "excel_row": 136,
+   "reg_code": "MED12",
+   "db_user_id": 131,
+   "action": "HOLD_CONFLICT_CODE_EXISTS_WITH_DIFFERENT_MOBILE",
+   "target_active": false,
+   "payload_sha256": "0fc28e51e58637f5d55eb2776eb59943f40eadbf33862aa3d1800f206cb24908"
+  },
+  {
+   "excel_row": 137,
+   "reg_code": "MED13",
+   "db_user_id": 132,
+   "action": "HOLD_CONFLICT_CODE_EXISTS_WITH_DIFFERENT_MOBILE",
+   "target_active": false,
+   "payload_sha256": "af24d8f3c69e5023b8dda734d56302ebd9a696b2a91c0bbfde0b47a481fe6f15"
+  },
+  {
+   "excel_row": 138,
+   "reg_code": "MED77",
+   "db_user_id": null,
+   "action": "HOLD_NEEDS_ROLE",
+   "target_active": false,
+   "payload_sha256": "9d7e99b4e34100e82bdd00b0d760b69da80da9dc5d569bc69385599c4c14e7de"
+  },
+  {
+   "excel_row": 139,
+   "reg_code": "MED154",
+   "db_user_id": null,
+   "action": "HOLD_NEEDS_ROLE",
+   "target_active": false,
+   "payload_sha256": "4007b763540aa8f9ebfaad8e39dd58941032a4668cddc55eab16aea9255335b7"
+  },
+  {
+   "excel_row": 140,
+   "reg_code": "MED159",
+   "db_user_id": null,
+   "action": "HOLD_NEEDS_ROLE",
+   "target_active": false,
+   "payload_sha256": "0196260ef74b100bdddf9c2721c8229e3f4e05f2e1ce8ef08aa845eb31dfa207"
+  },
+  {
+   "excel_row": 141,
+   "reg_code": "MED100",
+   "db_user_id": null,
+   "action": "HOLD_NEEDS_ROLE",
+   "target_active": false,
+   "payload_sha256": "1b71824726be6357d587ade5e5a2320143c4b64e3e596272ed44d5f89e96247d"
+  },
+  {
+   "excel_row": 142,
+   "reg_code": "MED54",
+   "db_user_id": null,
+   "action": "HOLD_NEEDS_ROLE",
+   "target_active": false,
+   "payload_sha256": "aa628609061191db8a8168a9ddf28188ec9fd71975212fa600f95f0f3484f96b"
+  },
+  {
+   "excel_row": 143,
+   "reg_code": "MED61",
+   "db_user_id": null,
+   "action": "HOLD_NEEDS_ROLE",
+   "target_active": false,
+   "payload_sha256": "27087f60ce04e604243b6fc2506580847db8b96dc3f065934ce0b26b89908870"
+  },
+  {
+   "excel_row": 144,
+   "reg_code": "MED14",
+   "db_user_id": 133,
+   "action": "HOLD_CONFLICT_CODE_EXISTS_WITH_DIFFERENT_MOBILE",
+   "target_active": false,
+   "payload_sha256": "af51798645ff1e96323322927f95a1e0f1702e2640a8d4270fa6ee3dd4f0ea73"
+  },
+  {
+   "excel_row": 145,
+   "reg_code": "MED85",
+   "db_user_id": null,
+   "action": "HOLD_NEEDS_ROLE",
+   "target_active": false,
+   "payload_sha256": "44a21bfd50c34e40d5874487e9d3aeffb5b293169ac1f142e68c8b1291107b63"
+  },
+  {
+   "excel_row": 146,
+   "reg_code": "MED16",
+   "db_user_id": 135,
+   "action": "HOLD_CONFLICT_CODE_EXISTS_WITH_DIFFERENT_MOBILE",
+   "target_active": false,
+   "payload_sha256": "ae1d02d1d805781d11dc1f872c8b0d86cc258be35f3e4fe163fe7c938f2a1da2"
+  },
+  {
+   "excel_row": 147,
+   "reg_code": "MED134",
+   "db_user_id": null,
+   "action": "HOLD_NEEDS_ROLE",
+   "target_active": false,
+   "payload_sha256": "c395dbf873c055ec416b019a4f6c505e36b3ce8dbba545071ec00c2b18d56c59"
+  },
+  {
+   "excel_row": 148,
+   "reg_code": "MED170",
+   "db_user_id": null,
+   "action": "HOLD_NEEDS_ROLE",
+   "target_active": false,
+   "payload_sha256": "ab0190042858c44e0de6edcb55bf318aa4d7e814f8098a6631ab2164d71ee390"
+  },
+  {
+   "excel_row": 149,
+   "reg_code": "MED68",
+   "db_user_id": null,
+   "action": "HOLD_NEEDS_ROLE",
+   "target_active": false,
+   "payload_sha256": "a890840287219785c0696476ed8d7a25ce8de346f69402ef9af97c3233045814"
+  },
+  {
+   "excel_row": 150,
+   "reg_code": "MED173",
+   "db_user_id": null,
+   "action": "HOLD_NEEDS_ROLE",
+   "target_active": false,
+   "payload_sha256": "93f6728c4d2d970ea803e89d91abd7d38282e12c04eb1639d31128c236f8f546"
+  },
+  {
+   "excel_row": 151,
+   "reg_code": "MED90",
+   "db_user_id": null,
+   "action": "HOLD_NEEDS_ROLE",
+   "target_active": false,
+   "payload_sha256": "177ec8eaab9201997b6fcc66808bcdcb76f1f323adacca39f63361eda1b14799"
+  },
+  {
+   "excel_row": 152,
+   "reg_code": "MED103",
+   "db_user_id": null,
+   "action": "HOLD_NEEDS_ROLE",
+   "target_active": false,
+   "payload_sha256": "d31f7b83e65bd4899c651dfd26a3b755ef1a87aa9c45623e7646856cc0e63d96"
+  },
+  {
+   "excel_row": 153,
+   "reg_code": "MED45",
+   "db_user_id": null,
+   "action": "HOLD_NEEDS_ROLE",
+   "target_active": false,
+   "payload_sha256": "214da01581049e9b9d5f243c1a2e79cae217a18820a258b92d798484a18976b4"
+  },
+  {
+   "excel_row": 154,
+   "reg_code": "MED143",
+   "db_user_id": null,
+   "action": "HOLD_NEEDS_ROLE",
+   "target_active": false,
+   "payload_sha256": "1b6e72dde3796d8d9ef0681eda73767377fe397b2a7fd71c501ba5dd0bdbe7fd"
+  },
+  {
+   "excel_row": 155,
+   "reg_code": "MED23",
+   "db_user_id": null,
+   "action": "HOLD_NEEDS_ROLE",
+   "target_active": false,
+   "payload_sha256": "7085b203f2f0945fd946a99a74241bfbd98c4edfd0b3a22b9ef3b961d641c5e4"
+  },
+  {
+   "excel_row": 156,
+   "reg_code": "MED79",
+   "db_user_id": null,
+   "action": "HOLD_NEEDS_ROLE",
+   "target_active": false,
+   "payload_sha256": "2b8cb047df7016ee77f91a56289c1097f5e5e7c8410b81a1c6349d34738a5426"
+  },
+  {
+   "excel_row": 157,
+   "reg_code": "MED95",
+   "db_user_id": null,
+   "action": "HOLD_NEEDS_ROLE",
+   "target_active": false,
+   "payload_sha256": "a6a08e350c4821b65fd194eb0d65ea3c0379b7f5a1eab2f8a290581deab6f0ef"
+  },
+  {
+   "excel_row": 158,
+   "reg_code": "MED71",
+   "db_user_id": null,
+   "action": "HOLD_NEEDS_ROLE",
+   "target_active": false,
+   "payload_sha256": "b09e2a51898db1835f419508d17c86e01a6eb37a5a22340f9277bb9524292be0"
+  },
+  {
+   "excel_row": 159,
+   "reg_code": "MED166",
+   "db_user_id": null,
+   "action": "HOLD_NEEDS_ROLE",
+   "target_active": false,
+   "payload_sha256": "224270e99cbb971d60c4b4723ee02a8dc9ccb2c91c69c623c5418233f4c4c75b"
+  },
+  {
+   "excel_row": 160,
+   "reg_code": "MED17",
+   "db_user_id": null,
+   "action": "HOLD_NEEDS_ROLE",
+   "target_active": false,
+   "payload_sha256": "257e3a9d1b85c6250d3f37fd6e4eef851e40100a7807d4f9c24ef2e04986ee9e"
+  },
+  {
+   "excel_row": 161,
+   "reg_code": "MED40",
+   "db_user_id": null,
+   "action": "HOLD_NEEDS_ROLE",
+   "target_active": false,
+   "payload_sha256": "b22ede25f98df1b45cb214c195fb9db81262a1b48de193583c50fac969e30092"
+  },
+  {
+   "excel_row": 162,
+   "reg_code": "MED121",
+   "db_user_id": null,
+   "action": "HOLD_NEEDS_ROLE",
+   "target_active": false,
+   "payload_sha256": "892aacc10ce518889e67b99c07b19063f17c98ca7018efc033b7c4ae2344c6da"
+  },
+  {
+   "excel_row": 163,
+   "reg_code": "MED122",
+   "db_user_id": null,
+   "action": "HOLD_NEEDS_ROLE",
+   "target_active": false,
+   "payload_sha256": "8a0859be9de4b001cb8642771b97c3ee36a06c18951a3d1c0f73688b121793ca"
+  },
+  {
+   "excel_row": 164,
+   "reg_code": "MED18",
+   "db_user_id": null,
+   "action": "HOLD_NEEDS_ROLE",
+   "target_active": false,
+   "payload_sha256": "2e7c3467f380f08af0cd5a4d909a40753b91354642dd46f2cb317c58b9eac929"
+  },
+  {
+   "excel_row": 165,
+   "reg_code": "MED53",
+   "db_user_id": null,
+   "action": "HOLD_NEEDS_ROLE",
+   "target_active": false,
+   "payload_sha256": "c801758c9cfcd08b141b561ab32be7e2d28bd72a36fa4192de53dce327966aec"
+  },
+  {
+   "excel_row": 166,
+   "reg_code": "MED55",
+   "db_user_id": null,
+   "action": "HOLD_NEEDS_ROLE",
+   "target_active": false,
+   "payload_sha256": "e1cf731d96ad838e0cd10c730f9b2cfee92b14d74825388a331aa2cca536b285"
+  },
+  {
+   "excel_row": 167,
+   "reg_code": "MED92",
+   "db_user_id": null,
+   "action": "HOLD_NEEDS_ROLE",
+   "target_active": false,
+   "payload_sha256": "280c0b578af974c5069f37b99ced505069e472d926e09d41c576f6c8a1f9cb8f"
+  },
+  {
+   "excel_row": 168,
+   "reg_code": "MED43",
+   "db_user_id": null,
+   "action": "HOLD_NEEDS_ROLE",
+   "target_active": false,
+   "payload_sha256": "33b622b73791e84968c354976b9ed063142e6f33b0865414b94ea68db035520b"
+  },
+  {
+   "excel_row": 169,
+   "reg_code": "MED37",
+   "db_user_id": null,
+   "action": "HOLD_NEEDS_ROLE",
+   "target_active": false,
+   "payload_sha256": "dcf3e7d7ca21de869322c9558a9ddeb2171bb6fa750046899b580a0640d64525"
+  },
+  {
+   "excel_row": 170,
+   "reg_code": "MED19",
+   "db_user_id": null,
+   "action": "HOLD_NEEDS_ROLE",
+   "target_active": false,
+   "payload_sha256": "fbafb0253402e4045b82bb2796d6b4e7f31187727d041ba30cfd509806bd5e46"
+  },
+  {
+   "excel_row": 171,
+   "reg_code": "MED49",
+   "db_user_id": null,
+   "action": "HOLD_NEEDS_ROLE",
+   "target_active": false,
+   "payload_sha256": "5123bdf0aca5379aa7b35fac3bd11aee3054b1a742d99caa6293e4f3b957efe4"
+  },
+  {
+   "excel_row": 172,
+   "reg_code": "MED186",
+   "db_user_id": null,
+   "action": "HOLD_NEEDS_ROLE",
+   "target_active": false,
+   "payload_sha256": "214bfef92c57fee12faa15e07baf9a3eafc571beaba9bc1c4f1714465cd93312"
+  },
+  {
+   "excel_row": 173,
+   "reg_code": "MED151",
+   "db_user_id": null,
+   "action": "HOLD_NEEDS_ROLE",
+   "target_active": false,
+   "payload_sha256": "a81e73f7c16a3296fe2829859c3ff4f04dd67d1702857b3af1c3638c70241969"
+  },
+  {
+   "excel_row": 174,
+   "reg_code": "MED91",
+   "db_user_id": null,
+   "action": "HOLD_NEEDS_ROLE",
+   "target_active": false,
+   "payload_sha256": "ff71c56053fdb4f7efea15c43a7708d43eae57641eae0478c1f90da68b4fb2c4"
+  },
+  {
+   "excel_row": 175,
+   "reg_code": "MED181",
+   "db_user_id": null,
+   "action": "HOLD_NEEDS_ROLE",
+   "target_active": false,
+   "payload_sha256": "0c9b9a8996c2b49049666ac2e91bd13d95ddc62b473269f725f508817c750ab0"
+  },
+  {
+   "excel_row": 176,
+   "reg_code": "MED199",
+   "db_user_id": null,
+   "action": "HOLD_NEEDS_ROLE",
+   "target_active": false,
+   "payload_sha256": "a082469a7029f8c1345050bb63d0c79af64faf7876d4d8d4bf8b8e1d50120c6d"
+  },
+  {
+   "excel_row": 177,
+   "reg_code": "MED136",
+   "db_user_id": null,
+   "action": "HOLD_NEEDS_ROLE",
+   "target_active": false,
+   "payload_sha256": "4bc99feda2790e9bd46dddc91932425eec03c16213b33d9cff9e9def04096626"
+  },
+  {
+   "excel_row": 178,
+   "reg_code": "MED168",
+   "db_user_id": null,
+   "action": "HOLD_NEEDS_ROLE",
+   "target_active": false,
+   "payload_sha256": "ce14957ecb3e430eb6987bc3f8a86935a5e28208632527fd9949ea040d7c8501"
+  },
+  {
+   "excel_row": 179,
+   "reg_code": "MED32",
+   "db_user_id": null,
+   "action": "HOLD_NEEDS_ROLE",
+   "target_active": false,
+   "payload_sha256": "98c779df6bf5e3dc91435c4df8618a9b03a1f998baaaf9fe52e28028fb512d56"
+  },
+  {
+   "excel_row": 180,
+   "reg_code": "MED41",
+   "db_user_id": null,
+   "action": "HOLD_NEEDS_ROLE",
+   "target_active": false,
+   "payload_sha256": "3675e204cdd3d47a82ba9d0986910989d83db17a4e44bf1b509757602f5ab3f5"
+  },
+  {
+   "excel_row": 181,
+   "reg_code": "MED149",
+   "db_user_id": null,
+   "action": "HOLD_NEEDS_ROLE",
+   "target_active": false,
+   "payload_sha256": "fc6e9cbf673911e7ee3851743728824cb4973e480293c0737216a900a98ced4c"
+  },
+  {
+   "excel_row": 182,
+   "reg_code": "MED86",
+   "db_user_id": null,
+   "action": "HOLD_NEEDS_ROLE",
+   "target_active": false,
+   "payload_sha256": "c716896e9657321223f99ec08544b72d842a15752c1c6901b76247489a1efba7"
+  },
+  {
+   "excel_row": 183,
+   "reg_code": "MED64",
+   "db_user_id": null,
+   "action": "HOLD_NEEDS_ROLE",
+   "target_active": false,
+   "payload_sha256": "5270b809e40f45410322d9817aa5185589b5dd6481c536c770f394d2543133a8"
+  },
+  {
+   "excel_row": 184,
+   "reg_code": "MED74",
+   "db_user_id": null,
+   "action": "HOLD_NEEDS_ROLE",
+   "target_active": false,
+   "payload_sha256": "d72660548f8b124baa7c586bbc84bb8d6597c2e35caa473247e7ec86d68d9074"
+  },
+  {
+   "excel_row": 185,
+   "reg_code": "MED67",
+   "db_user_id": null,
+   "action": "HOLD_NEEDS_ROLE",
+   "target_active": false,
+   "payload_sha256": "5f7c4f6b1bedfaefe876b0abff1a3cfae49f6fbcb5983d82be2051d2d4c8a521"
+  },
+  {
+   "excel_row": 186,
+   "reg_code": "MED76",
+   "db_user_id": null,
+   "action": "HOLD_NEEDS_ROLE",
+   "target_active": false,
+   "payload_sha256": "02fee759f686cfe260fc04fd739d3e0aa4d0167daca6b9e62fee85dd8d4319aa"
+  },
+  {
+   "excel_row": 187,
+   "reg_code": "MED140",
+   "db_user_id": null,
+   "action": "HOLD_NEEDS_ROLE",
+   "target_active": false,
+   "payload_sha256": "61946e4fe4fe2f11e2676ea92962355848aeea0b8b7668478bf0ab8b09445f9f"
+  },
+  {
+   "excel_row": 188,
+   "reg_code": "MED99",
+   "db_user_id": null,
+   "action": "HOLD_NEEDS_ROLE",
+   "target_active": false,
+   "payload_sha256": "28eaefc098082cc9d700c04f314f09a4aee47da1a28c4434e0b5b9afe3524a5d"
+  },
+  {
+   "excel_row": 189,
+   "reg_code": "MED36",
+   "db_user_id": null,
+   "action": "HOLD_NEEDS_ROLE",
+   "target_active": false,
+   "payload_sha256": "8d871bc2fa7ebc2ca2703156b33ea0da92a4cf7a39f97e50ab34c610c5ae11eb"
+  },
+  {
+   "excel_row": 190,
+   "reg_code": "MED176",
+   "db_user_id": null,
+   "action": "HOLD_NEEDS_ROLE",
+   "target_active": false,
+   "payload_sha256": "8484813f3ce5b24ce1a1c686e7c62818abcc9e0ab889539dbf7e6aed94de37b9"
+  },
+  {
+   "excel_row": 191,
+   "reg_code": "MED69",
+   "db_user_id": null,
+   "action": "HOLD_NEEDS_ROLE",
+   "target_active": false,
+   "payload_sha256": "79288a47f5ffbe35943bca5a3ada239c938574db9b6a4c17940d172526985e37"
+  },
+  {
+   "excel_row": 192,
+   "reg_code": "MED116",
+   "db_user_id": null,
+   "action": "HOLD_NEEDS_ROLE",
+   "target_active": false,
+   "payload_sha256": "857d646c0804e174951343dadbfc87304031c3802f7e93b72bda302005e712c2"
+  },
+  {
+   "excel_row": 193,
+   "reg_code": "MED145",
+   "db_user_id": null,
+   "action": "HOLD_NEEDS_ROLE",
+   "target_active": false,
+   "payload_sha256": "8c8ee5493c4c35ec6899f7fe4cdf7114ba5ad09f01664d7619c07345c3ecfda0"
+  },
+  {
+   "excel_row": 194,
+   "reg_code": "MED102",
+   "db_user_id": null,
+   "action": "HOLD_NEEDS_ROLE",
+   "target_active": false,
+   "payload_sha256": "7b775ec4324166b2e618ec1ef513718c052b08959f0d6dce23bd6e7241e70845"
+  },
+  {
+   "excel_row": 195,
+   "reg_code": "MED139",
+   "db_user_id": null,
+   "action": "HOLD_NEEDS_ROLE",
+   "target_active": false,
+   "payload_sha256": "c26dc0e70f9fa9cdbb48720082806f2777ff42b225b3072ca89d75cb20fb0d44"
+  },
+  {
+   "excel_row": 196,
+   "reg_code": "MED120",
+   "db_user_id": null,
+   "action": "HOLD_NEEDS_ROLE",
+   "target_active": false,
+   "payload_sha256": "9910dd72abccf1aee6c314f05d0d46a132f37b0a12a624cd95fffda83beb881c"
+  },
+  {
+   "excel_row": 197,
+   "reg_code": "MED21",
+   "db_user_id": null,
+   "action": "HOLD_NEEDS_ROLE",
+   "target_active": false,
+   "payload_sha256": "51d40fa2a4051f58179c7a93fc6bf9eb5e7f3ecf179b22fc6a408d684c5f40f0"
+  },
+  {
+   "excel_row": 198,
+   "reg_code": "MED78",
+   "db_user_id": null,
+   "action": "HOLD_NEEDS_ROLE",
+   "target_active": false,
+   "payload_sha256": "fbf7539b07023d2873500892891226ff40f93d5c8ffbd81619c92169faa32406"
+  },
+  {
+   "excel_row": 199,
+   "reg_code": "MED137",
+   "db_user_id": null,
+   "action": "HOLD_NEEDS_ROLE",
+   "target_active": false,
+   "payload_sha256": "19818f4509558a5248815fd0296e451ecde4bf1d3f19cc3c2ab9c4e2264cc3a0"
+  },
+  {
+   "excel_row": 200,
+   "reg_code": "MED182",
+   "db_user_id": null,
+   "action": "HOLD_NEEDS_ROLE",
+   "target_active": false,
+   "payload_sha256": "af299c8d14fde1c36d9ed31267db07682c1d55812c250afe76dead896df5a775"
+  },
+  {
+   "excel_row": 201,
+   "reg_code": "MED146",
+   "db_user_id": null,
+   "action": "HOLD_NEEDS_ROLE",
+   "target_active": false,
+   "payload_sha256": "be71c522ca63f084b0ffa562e575ff0d07acc657ca1eb93e1b22f43f6193904a"
+  },
+  {
+   "excel_row": 202,
+   "reg_code": "MED141",
+   "db_user_id": null,
+   "action": "HOLD_NEEDS_ROLE",
+   "target_active": false,
+   "payload_sha256": "472b4e4171e88291e24e4d66620df8ae01b004d4c058eda1ce3930931fa07601"
+  },
+  {
+   "excel_row": 203,
+   "reg_code": "MED117",
+   "db_user_id": null,
+   "action": "HOLD_NEEDS_ROLE",
+   "target_active": false,
+   "payload_sha256": "6b757c7622e91e7a7144ddd47d06b1717c284aa72f11fde5ca33800190ed7ea7"
+  },
+  {
+   "excel_row": 204,
+   "reg_code": "MED135",
+   "db_user_id": null,
+   "action": "HOLD_NEEDS_ROLE",
+   "target_active": false,
+   "payload_sha256": "8124a4254b22f7233211512324dbca1b48145ca1f8e3487d808f8922b37d299d"
+  },
+  {
+   "excel_row": 205,
+   "reg_code": "MED31",
+   "db_user_id": null,
+   "action": "HOLD_NEEDS_ROLE",
+   "target_active": false,
+   "payload_sha256": "922a49f04a9f19857f449d705da6b1ac03a8dcd2cf1143fdffbc4f102545f74a"
+  },
+  {
+   "excel_row": 206,
+   "reg_code": "MED58",
+   "db_user_id": null,
+   "action": "HOLD_NEEDS_ROLE",
+   "target_active": false,
+   "payload_sha256": "4c5700cec6d9049973b482904aecd52793208243d43e5ee3f7859b3028fa40f1"
+  },
+  {
+   "excel_row": 207,
+   "reg_code": "MED128",
+   "db_user_id": null,
+   "action": "HOLD_NEEDS_ROLE",
+   "target_active": false,
+   "payload_sha256": "b94553e9a13b1ad6e9c41cee3096085c9c0cb2b53d37698cbe0d72b5ba046e73"
+  },
+  {
+   "excel_row": 208,
+   "reg_code": "MED56",
+   "db_user_id": null,
+   "action": "HOLD_NEEDS_ROLE",
+   "target_active": false,
+   "payload_sha256": "f7484c9644a6218410fec09e2d11a2b36149362ec9a3e5a1a32e32d25680cbdc"
+  },
+  {
+   "excel_row": 209,
+   "reg_code": "MED22",
+   "db_user_id": null,
+   "action": "HOLD_NEEDS_ROLE",
+   "target_active": false,
+   "payload_sha256": "d73a08f93c47ba7d501177e504f7cd07481a5e8c34b920153409c1c019ca56ac"
+  },
+  {
+   "excel_row": 210,
+   "reg_code": "MED187",
+   "db_user_id": null,
+   "action": "HOLD_NEEDS_ROLE",
+   "target_active": false,
+   "payload_sha256": "20aeef0f9c9796d080e544f47b6f72226c811703d2bc5b85a4c14d35eeb1474d"
+  },
+  {
+   "excel_row": 211,
+   "reg_code": "MED184",
+   "db_user_id": null,
+   "action": "HOLD_NEEDS_ROLE",
+   "target_active": false,
+   "payload_sha256": "7b3a39ddfca591283708f21d6b3ce77172341e59eff10cd9d8474f1f8ff6cacb"
+  }
+ ],
+ "existing_user_proposals": [
+  {
+   "user_id": 1,
+   "category": "C_ADMIN_MED01",
+   "proposal": "keep as ADMIN"
+  },
+  {
+   "user_id": 2,
+   "category": "B_NOT_IN_CLIENT_EXCEL_WITH_HISTORY",
+   "proposal": "soft-deactivate, keep all history, never delete"
+  },
+  {
+   "user_id": 3,
+   "category": "B_NOT_IN_CLIENT_EXCEL_WITH_HISTORY",
+   "proposal": "soft-deactivate, keep all history, never delete"
+  },
+  {
+   "user_id": 4,
+   "category": "B_NOT_IN_CLIENT_EXCEL_WITH_HISTORY",
+   "proposal": "soft-deactivate, keep all history, never delete"
+  },
+  {
+   "user_id": 5,
+   "category": "B_NOT_IN_CLIENT_EXCEL_WITH_HISTORY",
+   "proposal": "soft-deactivate, keep all history, never delete"
+  },
+  {
+   "user_id": 6,
+   "category": "B_NOT_IN_CLIENT_EXCEL_WITH_HISTORY",
+   "proposal": "soft-deactivate, keep all history, never delete"
+  },
+  {
+   "user_id": 7,
+   "category": "B_NOT_IN_CLIENT_EXCEL_WITH_HISTORY",
+   "proposal": "soft-deactivate, keep all history, never delete"
+  },
+  {
+   "user_id": 8,
+   "category": "B_NOT_IN_CLIENT_EXCEL_WITH_HISTORY",
+   "proposal": "soft-deactivate, keep all history, never delete"
+  },
+  {
+   "user_id": 9,
+   "category": "B_NOT_IN_CLIENT_EXCEL_WITH_HISTORY",
+   "proposal": "soft-deactivate, keep all history, never delete"
+  },
+  {
+   "user_id": 10,
+   "category": "B_NOT_IN_CLIENT_EXCEL_WITH_HISTORY",
+   "proposal": "soft-deactivate, keep all history, never delete"
+  },
+  {
+   "user_id": 11,
+   "category": "B_NOT_IN_CLIENT_EXCEL_WITH_HISTORY",
+   "proposal": "soft-deactivate, keep all history, never delete"
+  },
+  {
+   "user_id": 12,
+   "category": "B_NOT_IN_CLIENT_EXCEL_WITH_HISTORY",
+   "proposal": "soft-deactivate, keep all history, never delete"
+  },
+  {
+   "user_id": 13,
+   "category": "B_NOT_IN_CLIENT_EXCEL_WITH_HISTORY",
+   "proposal": "soft-deactivate, keep all history, never delete"
+  },
+  {
+   "user_id": 14,
+   "category": "B_NOT_IN_CLIENT_EXCEL_WITH_HISTORY",
+   "proposal": "soft-deactivate, keep all history, never delete"
+  },
+  {
+   "user_id": 15,
+   "category": "B_NOT_IN_CLIENT_EXCEL_WITH_HISTORY",
+   "proposal": "soft-deactivate, keep all history, never delete"
+  },
+  {
+   "user_id": 16,
+   "category": "B_NOT_IN_CLIENT_EXCEL_WITH_HISTORY",
+   "proposal": "soft-deactivate, keep all history, never delete"
+  },
+  {
+   "user_id": 17,
+   "category": "B_NOT_IN_CLIENT_EXCEL_WITH_HISTORY",
+   "proposal": "soft-deactivate, keep all history, never delete"
+  },
+  {
+   "user_id": 18,
+   "category": "B_NOT_IN_CLIENT_EXCEL_WITH_HISTORY",
+   "proposal": "soft-deactivate, keep all history, never delete"
+  },
+  {
+   "user_id": 19,
+   "category": "B_NOT_IN_CLIENT_EXCEL_WITH_HISTORY",
+   "proposal": "soft-deactivate, keep all history, never delete"
+  },
+  {
+   "user_id": 20,
+   "category": "B_NOT_IN_CLIENT_EXCEL_WITH_HISTORY",
+   "proposal": "soft-deactivate, keep all history, never delete"
+  },
+  {
+   "user_id": 21,
+   "category": "B_NOT_IN_CLIENT_EXCEL_WITH_HISTORY",
+   "proposal": "soft-deactivate, keep all history, never delete"
+  },
+  {
+   "user_id": 22,
+   "category": "B_NOT_IN_CLIENT_EXCEL_WITH_HISTORY",
+   "proposal": "soft-deactivate, keep all history, never delete"
+  },
+  {
+   "user_id": 23,
+   "category": "B_NOT_IN_CLIENT_EXCEL_WITH_HISTORY",
+   "proposal": "soft-deactivate, keep all history, never delete"
+  },
+  {
+   "user_id": 24,
+   "category": "B_NOT_IN_CLIENT_EXCEL_WITH_HISTORY",
+   "proposal": "soft-deactivate, keep all history, never delete"
+  },
+  {
+   "user_id": 25,
+   "category": "B_NOT_IN_CLIENT_EXCEL_WITH_HISTORY",
+   "proposal": "soft-deactivate, keep all history, never delete"
+  },
+  {
+   "user_id": 26,
+   "category": "B_NOT_IN_CLIENT_EXCEL_WITH_HISTORY",
+   "proposal": "soft-deactivate, keep all history, never delete"
+  },
+  {
+   "user_id": 27,
+   "category": "B_NOT_IN_CLIENT_EXCEL_WITH_HISTORY",
+   "proposal": "soft-deactivate, keep all history, never delete"
+  },
+  {
+   "user_id": 28,
+   "category": "B_NOT_IN_CLIENT_EXCEL_WITH_HISTORY",
+   "proposal": "soft-deactivate, keep all history, never delete"
+  },
+  {
+   "user_id": 29,
+   "category": "B_NOT_IN_CLIENT_EXCEL_WITH_HISTORY",
+   "proposal": "soft-deactivate, keep all history, never delete"
+  },
+  {
+   "user_id": 30,
+   "category": "B_NOT_IN_CLIENT_EXCEL_WITH_HISTORY",
+   "proposal": "soft-deactivate, keep all history, never delete"
+  },
+  {
+   "user_id": 31,
+   "category": "B_NOT_IN_CLIENT_EXCEL_WITH_HISTORY",
+   "proposal": "soft-deactivate, keep all history, never delete"
+  },
+  {
+   "user_id": 32,
+   "category": "B_NOT_IN_CLIENT_EXCEL_WITH_HISTORY",
+   "proposal": "soft-deactivate, keep all history, never delete"
+  },
+  {
+   "user_id": 33,
+   "category": "B_NOT_IN_CLIENT_EXCEL_WITH_HISTORY",
+   "proposal": "soft-deactivate, keep all history, never delete"
+  },
+  {
+   "user_id": 34,
+   "category": "B_NOT_IN_CLIENT_EXCEL_WITH_HISTORY",
+   "proposal": "soft-deactivate, keep all history, never delete"
+  },
+  {
+   "user_id": 35,
+   "category": "B_NOT_IN_CLIENT_EXCEL_WITH_HISTORY",
+   "proposal": "soft-deactivate, keep all history, never delete"
+  },
+  {
+   "user_id": 36,
+   "category": "B_NOT_IN_CLIENT_EXCEL_WITH_HISTORY",
+   "proposal": "soft-deactivate, keep all history, never delete"
+  },
+  {
+   "user_id": 37,
+   "category": "B_NOT_IN_CLIENT_EXCEL_WITH_HISTORY",
+   "proposal": "soft-deactivate, keep all history, never delete"
+  },
+  {
+   "user_id": 38,
+   "category": "B_NOT_IN_CLIENT_EXCEL_WITH_HISTORY",
+   "proposal": "soft-deactivate, keep all history, never delete"
+  },
+  {
+   "user_id": 39,
+   "category": "B_NOT_IN_CLIENT_EXCEL_WITH_HISTORY",
+   "proposal": "soft-deactivate, keep all history, never delete"
+  },
+  {
+   "user_id": 40,
+   "category": "B_NOT_IN_CLIENT_EXCEL_WITH_HISTORY",
+   "proposal": "soft-deactivate, keep all history, never delete"
+  },
+  {
+   "user_id": 41,
+   "category": "B_NOT_IN_CLIENT_EXCEL_WITH_HISTORY",
+   "proposal": "soft-deactivate, keep all history, never delete"
+  },
+  {
+   "user_id": 42,
+   "category": "B_NOT_IN_CLIENT_EXCEL_WITH_HISTORY",
+   "proposal": "soft-deactivate, keep all history, never delete"
+  },
+  {
+   "user_id": 43,
+   "category": "B_NOT_IN_CLIENT_EXCEL_WITH_HISTORY",
+   "proposal": "soft-deactivate, keep all history, never delete"
+  },
+  {
+   "user_id": 44,
+   "category": "B_NOT_IN_CLIENT_EXCEL_WITH_HISTORY",
+   "proposal": "soft-deactivate, keep all history, never delete"
+  },
+  {
+   "user_id": 45,
+   "category": "B_NOT_IN_CLIENT_EXCEL_WITH_HISTORY",
+   "proposal": "soft-deactivate, keep all history, never delete"
+  },
+  {
+   "user_id": 46,
+   "category": "B_NOT_IN_CLIENT_EXCEL_WITH_HISTORY",
+   "proposal": "soft-deactivate, keep all history, never delete"
+  },
+  {
+   "user_id": 47,
+   "category": "B_NOT_IN_CLIENT_EXCEL_WITH_HISTORY",
+   "proposal": "soft-deactivate, keep all history, never delete"
+  },
+  {
+   "user_id": 48,
+   "category": "B_NOT_IN_CLIENT_EXCEL_WITH_HISTORY",
+   "proposal": "soft-deactivate, keep all history, never delete"
+  },
+  {
+   "user_id": 49,
+   "category": "B_NOT_IN_CLIENT_EXCEL_WITH_HISTORY",
+   "proposal": "soft-deactivate, keep all history, never delete"
+  },
+  {
+   "user_id": 50,
+   "category": "B_NOT_IN_CLIENT_EXCEL_WITH_HISTORY",
+   "proposal": "soft-deactivate, keep all history, never delete"
+  },
+  {
+   "user_id": 51,
+   "category": "B_NOT_IN_CLIENT_EXCEL_WITH_HISTORY",
+   "proposal": "soft-deactivate, keep all history, never delete"
+  },
+  {
+   "user_id": 121,
+   "category": "B2_DEMO_USER_HOLDING_A_CLIENT_CODE_WITH_HISTORY",
+   "proposal": "free the client code for the real employee, then soft-deactivate; keep all history"
+  },
+  {
+   "user_id": 122,
+   "category": "B2_DEMO_USER_HOLDING_A_CLIENT_CODE_WITH_HISTORY",
+   "proposal": "free the client code for the real employee, then soft-deactivate; keep all history"
+  },
+  {
+   "user_id": 123,
+   "category": "B2_DEMO_USER_HOLDING_A_CLIENT_CODE_WITH_HISTORY",
+   "proposal": "free the client code for the real employee, then soft-deactivate; keep all history"
+  },
+  {
+   "user_id": 124,
+   "category": "B2_DEMO_USER_HOLDING_A_CLIENT_CODE_WITH_HISTORY",
+   "proposal": "free the client code for the real employee, then soft-deactivate; keep all history"
+  },
+  {
+   "user_id": 125,
+   "category": "B2_DEMO_USER_HOLDING_A_CLIENT_CODE_WITH_HISTORY",
+   "proposal": "free the client code for the real employee, then soft-deactivate; keep all history"
+  },
+  {
+   "user_id": 126,
+   "category": "B2_DEMO_USER_HOLDING_A_CLIENT_CODE_WITH_HISTORY",
+   "proposal": "free the client code for the real employee, then soft-deactivate; keep all history"
+  },
+  {
+   "user_id": 127,
+   "category": "B2_DEMO_USER_HOLDING_A_CLIENT_CODE_WITH_HISTORY",
+   "proposal": "free the client code for the real employee, then soft-deactivate; keep all history"
+  },
+  {
+   "user_id": 128,
+   "category": "B2_DEMO_USER_HOLDING_A_CLIENT_CODE_WITH_HISTORY",
+   "proposal": "free the client code for the real employee, then soft-deactivate; keep all history"
+  },
+  {
+   "user_id": 129,
+   "category": "B2_DEMO_USER_HOLDING_A_CLIENT_CODE_WITH_HISTORY",
+   "proposal": "free the client code for the real employee, then soft-deactivate; keep all history"
+  },
+  {
+   "user_id": 130,
+   "category": "B2_DEMO_USER_HOLDING_A_CLIENT_CODE_WITH_HISTORY",
+   "proposal": "free the client code for the real employee, then soft-deactivate; keep all history"
+  },
+  {
+   "user_id": 131,
+   "category": "B2_DEMO_USER_HOLDING_A_CLIENT_CODE_WITH_HISTORY",
+   "proposal": "free the client code for the real employee, then soft-deactivate; keep all history"
+  },
+  {
+   "user_id": 132,
+   "category": "B2_DEMO_USER_HOLDING_A_CLIENT_CODE_WITH_HISTORY",
+   "proposal": "free the client code for the real employee, then soft-deactivate; keep all history"
+  },
+  {
+   "user_id": 133,
+   "category": "B2_DEMO_USER_HOLDING_A_CLIENT_CODE_WITH_HISTORY",
+   "proposal": "free the client code for the real employee, then soft-deactivate; keep all history"
+  },
+  {
+   "user_id": 134,
+   "category": "B2_DEMO_USER_HOLDING_A_CLIENT_CODE_WITH_HISTORY",
+   "proposal": "free the client code for the real employee, then soft-deactivate; keep all history"
+  },
+  {
+   "user_id": 135,
+   "category": "B2_DEMO_USER_HOLDING_A_CLIENT_CODE_WITH_HISTORY",
+   "proposal": "free the client code for the real employee, then soft-deactivate; keep all history"
+  }
+ ],
+ "plan_sha256": "3d752593384af95590af515cd2a648612295a9429aaddca7518d1125b2ffce7b",
+ "db": {
+  "dialect": "mssql",
+  "host": "127.0.0.1",
+  "database": "mediate_mr_db"
+ },
+ "status": "PROPOSAL ONLY - nothing executed"
+}
