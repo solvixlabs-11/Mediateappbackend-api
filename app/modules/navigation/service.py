@@ -30,7 +30,7 @@ GROUP_METADATA: list[dict[str, Any]] = [
     },
     {
         "key": "parameters",
-        "label": "Parameters",
+        "label": "Parameter",
         "iconName": "EnvironmentOutlined",
         "subgroups": [],
     },

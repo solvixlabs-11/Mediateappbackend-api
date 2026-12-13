@@ -32,3 +32,37 @@ dist/
 *.db
 *.sqlite
 *.sqlite3
+
+# Environment variants (keep the template tracked)
+.env.*
+!.env.example
+
+# Secrets, keys, certificates
+secrets.json
+credentials.json
+*.pem
+*.key
+*.jks
+*.keystore
+*.p12
+*.pfx
+
+# Logs
+*.log
+logs/
+
+# Database dumps and backups (never commit data)
+*.bak
+*.mdf
+*.ldf
+dump.sql
+backup*.sql
+
+# Build outputs, coverage, mobile binaries
+coverage/
+*.apk
+*.aab
+
+# OS files
+.DS_Store
+Thumbs.db
