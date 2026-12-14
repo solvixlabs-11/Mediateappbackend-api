@@ -29,10 +29,11 @@ class Settings(BaseSettings):
     # Resolved in _production_guards: unset => True in development, False elsewhere.
     DEBUG: bool = False
     # Who may see/use a Doctor, Chemist or Stockist.
-    #   "creator"    - the customers a user created (current behaviour; the safe default).
-    #   "assignment" - the customers actively assigned in ``customer_assignments`` (MR + current Manager).
-    # Switch to "assignment" only after Admin has assigned the customers that should stay visible.
-    CUSTOMER_ACCESS_MODE: Literal["creator", "assignment"] = "creator"
+    #   "both"       - the customers a user created PLUS the ones assigned to them in ``customer_assignments``
+    #                  (default; Admin sees all).
+    #   "creator"    - only the customers a user created (the rule before assignments existed).
+    #   "assignment" - only the customers actively assigned (MR + current Manager).
+    CUSTOMER_ACCESS_MODE: Literal["both", "creator", "assignment"] = "both"
 
     # Server binding
     HOST: str = "0.0.0.0"

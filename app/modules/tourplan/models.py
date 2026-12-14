@@ -30,7 +30,9 @@ from app.db.mixins import StandardAuditMixin, utc_now
 
 PLAN_STATUSES = ("DRAFT", "SUBMITTED", "APPROVED", "REJECTED", "RETURNED")
 REQUEST_STATUSES = ("PENDING", "APPROVED", "REJECTED", "WITHDRAWN")
-DAY_TYPES = ("WORKING", "WEEKLY_OFF", "HOLIDAY")
+DAY_TYPES = ("WORKING", "WEEKLY_OFF", "HOLIDAY", "LEAVE", "MEETING")
+MAX_AREAS_PER_DAY = 5
+MAX_WORKING_WITH_PER_DAY = 5
 REJECTION_REASONS = (
     "NO_APPROVED_PLAN",
     "NOT_WORKING_DAY",
@@ -83,6 +85,10 @@ class TpMonthlyPlan(Base, StandardAuditMixin):
     decided_by: Mapped[int | None] = mapped_column(BigInteger, ForeignKey("users.id"), nullable=True)
     decision_remarks: Mapped[str | None] = mapped_column(String(500), nullable=True)
     submission_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    # Admin allowed this plan to be submitted after the submission cutoff (setting tour_plan.submission_cutoff_day)
+    cutoff_override_by: Mapped[int | None] = mapped_column(BigInteger, ForeignKey("users.id"), nullable=True)
+    cutoff_override_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    cutoff_override_reason: Mapped[str | None] = mapped_column(String(500), nullable=True)
 
 
 class TpAreaRequest(Base, StandardAuditMixin):
@@ -155,6 +161,40 @@ class TpPlanEntry(Base, StandardAuditMixin):
     area_request_id: Mapped[int | None] = mapped_column(BigInteger, ForeignKey("tp_area_requests.id"), nullable=True)
     working_with_user_id: Mapped[int | None] = mapped_column(BigInteger, ForeignKey("users.id"), nullable=True)
     remarks: Mapped[str | None] = mapped_column(String(255), nullable=True)
+
+
+class TpEntryArea(Base, StandardAuditMixin):
+    """Every area of a working day (several per day). The first one is also kept on ``tp_plan_entries``
+    (``area_id`` / ``area_request_id``) so older clients, reports and checks still see the day's main area."""
+
+    __tablename__ = "tp_entry_areas"
+    __table_args__ = (
+        CheckConstraint(
+            "(area_id IS NOT NULL AND area_request_id IS NULL) OR (area_id IS NULL AND area_request_id IS NOT NULL)",
+            name="CK_tpea_one_source",
+        ),
+        Index("UX_tpea_entry_area", "entry_id", "area_id", unique=True,
+              sqlite_where=text("area_id IS NOT NULL"), mssql_where=text("area_id IS NOT NULL")),
+        Index("UX_tpea_entry_request", "entry_id", "area_request_id", unique=True,
+              sqlite_where=text("area_request_id IS NOT NULL"), mssql_where=text("area_request_id IS NOT NULL")),
+        Index("IX_tpea_area", "area_id"),
+    )
+
+    entry_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("tp_plan_entries.id"), nullable=False, index=True)
+    area_id: Mapped[int | None] = mapped_column(BigInteger, ForeignKey("areas.id"), nullable=True)
+    area_request_id: Mapped[int | None] = mapped_column(BigInteger, ForeignKey("tp_area_requests.id"), nullable=True)
+    sort_order: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+
+
+class TpEntryWorkingWith(Base, StandardAuditMixin):
+    """Every Working With person of a working day (several per day); the first is also on the entry."""
+
+    __tablename__ = "tp_entry_working_with"
+    __table_args__ = (Index("UX_tpew_entry_user", "entry_id", "user_id", unique=True),)
+
+    entry_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("tp_plan_entries.id"), nullable=False, index=True)
+    user_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("users.id"), nullable=False)
+    sort_order: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
 
 
 class TpChangeRequest(Base, StandardAuditMixin):

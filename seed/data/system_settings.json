@@ -228,6 +228,42 @@
     "is_provisional": false
   },
   {
+    "key": "tour_plan.weekly_off_days",
+    "group": "TOUR_PLAN",
+    "value": "SUN",
+    "value_type": "SELECT",
+    "unit": null,
+    "min_value": null,
+    "max_value": null,
+    "allowed_options": "[\"SUN\", \"SAT,SUN\", \"NONE\"]",
+    "help_text": "Weekly off days pre-filled in the monthly Tour Plan",
+    "is_provisional": false
+  },
+  {
+    "key": "tour_plan.alternate_saturday_offs",
+    "group": "TOUR_PLAN",
+    "value": "NONE",
+    "value_type": "SELECT",
+    "unit": null,
+    "min_value": null,
+    "max_value": null,
+    "allowed_options": "[\"NONE\", \"2,4\", \"1,3\"]",
+    "help_text": "Saturdays of the month that are also weekly offs (e.g. 2,4 = second and fourth Saturday)",
+    "is_provisional": false
+  },
+  {
+    "key": "tour_plan.submission_cutoff_day",
+    "group": "TOUR_PLAN",
+    "value": "0",
+    "value_type": "INTEGER",
+    "unit": "day",
+    "min_value": 0,
+    "max_value": 28,
+    "allowed_options": null,
+    "help_text": "Day of the previous month by which the Tour Plan must be submitted (0 = no deadline). Admin can allow a late submission",
+    "is_provisional": false
+  },
+  {
     "key": "notifications.push_enabled",
     "group": "NOTIFICATIONS",
     "value": "OFF",

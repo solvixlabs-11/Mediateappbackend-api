@@ -22,6 +22,7 @@ from app.modules.territories.models import Territory, UserTerritoryAssignment
 from app.modules.tours.models import TourPlanLock, TourProgram
 from app.modules.users.models import EmployeeProfile, Role, User
 from tests.auth_helpers import sign_in
+from tests.legacy_tours import legacy_tour
 
 MONTH, YEAR = 3, 2031
 OTHER_PWD = "Other@12345"
@@ -112,8 +113,16 @@ def _admin_id(db: Session) -> int:
     return db.query(User).filter(User.email == "admin@mediatehealthcare.com").one().id
 
 
+def test_mr_and_manager_can_no_longer_create_old_tours(
+    client: TestClient, mr_headers: dict[str, str], mgr_headers: dict[str, str], ctx: Ctx
+) -> None:
+    """Retired for the Monthly Tour Plan (/tour-plans); the lock rules below still guard the service."""
+    assert client.post("/api/v1/tours", json=_payload(), headers=mr_headers).status_code == 403
+    assert client.post("/api/v1/tours", json=_payload(), headers=mgr_headers).status_code == 403
+
+
 def test_submission_without_any_lock(client: TestClient, mr_headers: dict[str, str], ctx: Ctx) -> None:
-    res = client.post("/api/v1/tours", json=_payload(), headers=mr_headers)
+    res = legacy_tour(client, mr_headers, _payload())
     assert res.status_code == 201, res.text
     assert res.json()["user_id"] == ctx.mr.id
 
@@ -122,7 +131,7 @@ def test_territory_lock_on_assigned_territory_blocks_mr(
     client: TestClient, mr_headers: dict[str, str], ctx: Ctx, db_session: Session
 ) -> None:
     _add_lock(db_session, "TERRITORY", ctx.own_territory.id, _admin_id(db_session))
-    res = client.post("/api/v1/tours", json=_payload(), headers=mr_headers)
+    res = legacy_tour(client, mr_headers, _payload())
     assert res.status_code == 400, res.text
     assert "TOUR_PLAN_LOCKED" in res.json()["detail"]
 
@@ -131,7 +140,7 @@ def test_territory_lock_on_other_territory_does_not_block(
     client: TestClient, mr_headers: dict[str, str], ctx: Ctx, db_session: Session
 ) -> None:
     _add_lock(db_session, "TERRITORY", ctx.other_territory.id, _admin_id(db_session))
-    res = client.post("/api/v1/tours", json=_payload(), headers=mr_headers)
+    res = legacy_tour(client, mr_headers, _payload())
     assert res.status_code == 201, res.text
 
 
@@ -141,7 +150,7 @@ def test_territory_lock_ignored_after_unassignment(
     _add_lock(db_session, "TERRITORY", ctx.own_territory.id, _admin_id(db_session))
     ctx.assignment.unassigned_at = utc_now()
     db_session.commit()
-    res = client.post("/api/v1/tours", json=_payload(), headers=mr_headers)
+    res = legacy_tour(client, mr_headers, _payload())
     assert res.status_code == 201, res.text
 
 
@@ -182,7 +191,7 @@ def test_mr_and_manager_cannot_manage_locks(
 def test_tour_ownership_scoping(
     client: TestClient, mr_headers: dict[str, str], mgr_headers: dict[str, str], ctx: Ctx
 ) -> None:
-    created = client.post("/api/v1/tours", json=_payload(day=10), headers=mr_headers)
+    created = legacy_tour(client, mr_headers, _payload(day=10))
     assert created.status_code == 201, created.text
     tour_id = created.json()["id"]
 

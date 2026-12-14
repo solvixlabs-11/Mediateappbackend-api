@@ -77,9 +77,9 @@
   },
   {
     "key": "mr_wise_visit_detail",
-    "name": "MR Wise Visit Detail / MR Wise Visits",
+    "name": "MR Wise Visit Detail",
     "group": "Field Activity",
-    "description": "Every visit with its details, grouped by employee and date.",
+    "description": "Customers assigned to each employee against those visited in the month; shows who was missed.",
     "sort_order": 2,
     "status": "AVAILABLE",
     "unavailable_reason": null,
@@ -90,8 +90,7 @@
     ],
     "allowed_roles": [
       "ADMIN",
-      "MANAGER",
-      "MR"
+      "MANAGER"
     ],
     "data_as_of_source": null,
     "filter_schema": {
@@ -106,15 +105,26 @@
           "name": "financial_year",
           "label": "Financial Year",
           "type": "financial_year",
-          "required": true
+          "required": true,
+          "source": "financial_years"
         },
         {
           "name": "employees",
           "label": "Employees",
           "type": "multi_select",
           "source": "employees",
-          "at_least_one": true,
-          "required": true
+          "helper_text": "By default all are considered as selected"
+        },
+        {
+          "name": "filter",
+          "label": "Filter",
+          "type": "select",
+          "options": [
+            "ALL",
+            "ACTIVE",
+            "INACTIVE"
+          ],
+          "default": "ACTIVE"
         }
       ]
     }
@@ -310,55 +320,6 @@
     }
   },
   {
-    "key": "promotional_call",
-    "name": "MR Wise PromotionalCall",
-    "group": "Field Activity",
-    "description": "Calls of the promotional call type.",
-    "sort_order": 8,
-    "status": "AVAILABLE",
-    "unavailable_reason": null,
-    "formats": [
-      "screen",
-      "xlsx",
-      "pdf"
-    ],
-    "allowed_roles": [
-      "ADMIN",
-      "MANAGER",
-      "MR"
-    ],
-    "data_as_of_source": null,
-    "filter_schema": {
-      "fields": [
-        {
-          "name": "date_range",
-          "label": "From-To Date",
-          "type": "date_range",
-          "required": true
-        },
-        {
-          "name": "employees",
-          "label": "Employees",
-          "type": "multi_select",
-          "source": "employees",
-          "helper_text": "By default all are considered as selected"
-        },
-        {
-          "name": "visit_type",
-          "label": "Visit Type",
-          "type": "select",
-          "options": [
-            "ALL",
-            "REGULAR SAMPLE CALL",
-            "GROUP PROMOTIONAL CALL",
-            "REMINDER"
-          ],
-          "default": "ALL"
-        }
-      ]
-    }
-  },
-  {
     "key": "deviation_report",
     "name": "MR_Deviation_Report",
     "group": "Field Activity",
@@ -428,38 +389,6 @@
           "type": "multi_select",
           "source": "employees",
           "helper_text": "By default all are considered as selected"
-        }
-      ]
-    }
-  },
-  {
-    "key": "mr_wise_details",
-    "name": "MR_Wise_Details",
-    "group": "Field Activity",
-    "description": "Unclear (employee wise details).",
-    "sort_order": 11,
-    "status": "COMING_SOON",
-    "unavailable_reason": "Awaiting definition and sample output screenshot from stakeholder",
-    "formats": [],
-    "allowed_roles": [
-      "ADMIN",
-      "MANAGER"
-    ],
-    "data_as_of_source": null,
-    "filter_schema": {
-      "fields": [
-        {
-          "name": "date_range",
-          "label": "From-To Date",
-          "type": "date_range",
-          "required": true
-        },
-        {
-          "name": "employee",
-          "label": "Employee",
-          "type": "select",
-          "source": "employees",
-          "required": true
         }
       ]
     }
@@ -678,7 +607,8 @@
           "name": "financial_year",
           "label": "Financial Year",
           "type": "financial_year",
-          "required": true
+          "required": true,
+          "source": "financial_years"
         },
         {
           "name": "employees",
@@ -1204,7 +1134,8 @@
           "name": "financial_year",
           "label": "Financial Year",
           "type": "financial_year",
-          "required": true
+          "required": true,
+          "source": "financial_years"
         },
         {
           "name": "states",
@@ -1338,6 +1269,159 @@
           "type": "multi_select",
           "source": "employees",
           "helper_text": "By default all are considered as selected"
+        }
+      ]
+    }
+  },
+  {
+    "key": "visit_list",
+    "name": "Visit List",
+    "group": "Field Activity",
+    "description": "Every visit with its details, grouped by employee and date.",
+    "sort_order": 2,
+    "status": "AVAILABLE",
+    "unavailable_reason": null,
+    "formats": [
+      "screen",
+      "xlsx",
+      "pdf"
+    ],
+    "allowed_roles": [
+      "ADMIN",
+      "MANAGER",
+      "MR"
+    ],
+    "data_as_of_source": null,
+    "filter_schema": {
+      "fields": [
+        {
+          "name": "month",
+          "label": "Month",
+          "type": "month",
+          "required": true
+        },
+        {
+          "name": "financial_year",
+          "label": "Financial Year",
+          "type": "financial_year",
+          "required": true,
+          "source": "financial_years"
+        },
+        {
+          "name": "employees",
+          "label": "Employees",
+          "type": "multi_select",
+          "source": "employees",
+          "at_least_one": true,
+          "required": true
+        }
+      ]
+    }
+  },
+  {
+    "unavailable_reason": null,
+    "status": "AVAILABLE",
+    "formats": [
+      "screen",
+      "xlsx",
+      "pdf"
+    ],
+    "data_as_of_source": null,
+    "key": "planned_vs_actual",
+    "name": "Planned vs Actual",
+    "group": "Plans & HR",
+    "sort_order": 32,
+    "description": "Approved tour plan day by day against the visits made: on-plan, off-plan and deviations.",
+    "allowed_roles": [
+      "ADMIN",
+      "MANAGER"
+    ],
+    "filter_schema": {
+      "fields": [
+        {
+          "name": "month",
+          "label": "Month",
+          "type": "month",
+          "required": true
+        },
+        {
+          "name": "financial_year",
+          "label": "Financial Year",
+          "type": "financial_year",
+          "required": true,
+          "source": "financial_years"
+        },
+        {
+          "name": "employees",
+          "label": "Employees",
+          "type": "multi_select",
+          "source": "employees",
+          "helper_text": "By default all are considered as selected"
+        },
+        {
+          "name": "filter",
+          "label": "Filter",
+          "type": "select",
+          "options": [
+            "ALL",
+            "ACTIVE",
+            "INACTIVE"
+          ],
+          "default": "ACTIVE"
+        }
+      ]
+    }
+  },
+  {
+    "unavailable_reason": null,
+    "status": "AVAILABLE",
+    "formats": [
+      "screen",
+      "xlsx",
+      "pdf"
+    ],
+    "data_as_of_source": null,
+    "key": "field_force_health",
+    "name": "Field Force Health",
+    "group": "Plans & HR",
+    "sort_order": 33,
+    "description": "Per employee for the month: plan status, attendance, visits per day, off-plan share, refused visits.",
+    "allowed_roles": [
+      "ADMIN",
+      "MANAGER"
+    ],
+    "filter_schema": {
+      "fields": [
+        {
+          "name": "month",
+          "label": "Month",
+          "type": "month",
+          "required": true
+        },
+        {
+          "name": "financial_year",
+          "label": "Financial Year",
+          "type": "financial_year",
+          "required": true,
+          "source": "financial_years"
+        },
+        {
+          "name": "employees",
+          "label": "Employees",
+          "type": "multi_select",
+          "source": "employees",
+          "helper_text": "By default all are considered as selected"
+        },
+        {
+          "name": "filter",
+          "label": "Filter",
+          "type": "select",
+          "options": [
+            "ALL",
+            "ACTIVE",
+            "INACTIVE"
+          ],
+          "default": "ACTIVE"
         }
       ]
     }

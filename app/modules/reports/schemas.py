@@ -97,6 +97,7 @@ class ReportMeta(BaseModel):
     columns: list[ReportColumn] = Field(default_factory=list)
     total_records: int = 0
     landscape: bool = False
+    footer: str = ""  # what the report counts; printed under the table in exports
 
 
 class ReportResponse(BaseModel):

@@ -25,6 +25,7 @@ from app.modules.dcr.models import DcrVisit
 from app.modules.hierarchy.models import EmployeeTerritoryMapping
 from app.modules.masters.models import TerritoryMaster
 from tests.conftest import TestingSessionLocal
+from tests.legacy_tours import legacy_tour
 from tests.test_customer_scope import SPOT, _give, _territory
 from tests.test_rbac_policy import _assign
 from tests.test_security_phase1 import _create_user
@@ -376,7 +377,7 @@ def test_reassigned_mr_leaves_the_old_manager_and_joins_the_new(client: TestClie
 
 def test_old_manager_loses_the_reassigned_mrs_approvals(client: TestClient, team: Team) -> None:
     start = dt.date.today() + dt.timedelta(days=400 + team.id_a)
-    tour = client.post("/api/v1/tours", headers=team.mr_a, json={
+    tour = legacy_tour(client, team.mr_a, {  # an existing old tour still pending approval
         "title": "Iso tour", "start_date": start.isoformat(), "end_date": (start + dt.timedelta(days=1)).isoformat(),
     })
     assert tour.status_code == 201, tour.text

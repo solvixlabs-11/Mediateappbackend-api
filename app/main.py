@@ -36,6 +36,7 @@ from app.modules.employee_areas.router import router as employee_areas_router
 from app.modules.files.router import router as files_router
 from app.modules.health.router import router as health_router
 from app.modules.hierarchy.router import router as hierarchy_router
+from app.modules.holidays.router import router as holidays_router
 from app.modules.leaves.router import router as leaves_router
 from app.modules.mappings.router import router as mappings_router
 from app.modules.masters.router import router as masters_router
@@ -179,6 +180,7 @@ app.include_router(mappings_router, prefix=settings.API_V1_PREFIX, dependencies=
 app.include_router(company_profile_router, prefix=settings.API_V1_PREFIX, dependencies=_RBAC)
 app.include_router(meetings_router, prefix=settings.API_V1_PREFIX, dependencies=_RBAC)
 app.include_router(deviations_router, prefix=settings.API_V1_PREFIX, dependencies=_RBAC)
+app.include_router(holidays_router, prefix=settings.API_V1_PREFIX, dependencies=_RBAC)
 app.include_router(admin_visits_router, prefix=settings.API_V1_PREFIX, dependencies=_RBAC)
 app.include_router(releases_router, prefix=settings.API_V1_PREFIX, dependencies=_RBAC)
 app.include_router(security_router, prefix=settings.API_V1_PREFIX, dependencies=_RBAC)

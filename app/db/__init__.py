@@ -10,6 +10,8 @@ import app.modules.dcr.models  # noqa: F401
 import app.modules.deviations.models  # noqa: F401
 import app.modules.employee_areas.models  # noqa: F401
 import app.modules.files.models  # noqa: F401
+import app.modules.hierarchy.models  # noqa: F401
+import app.modules.holidays.models  # noqa: F401
 import app.modules.leaves.models  # noqa: F401
 import app.modules.mappings.models  # noqa: F401
 import app.modules.masters.models  # noqa: F401

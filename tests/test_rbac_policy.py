@@ -20,6 +20,7 @@ from sqlalchemy.orm import Session
 from app.core import rbac
 from app.main import app
 from app.modules.common.models import AuditLog
+from tests.legacy_tours import legacy_tour
 from tests.test_security_phase1 import _create_user, _submit_leave
 
 PUNE = {"latitude": 18.5204, "longitude": 73.8567, "accuracy": 12.0}
@@ -127,8 +128,12 @@ def test_policy_table_matches_the_final_rules() -> None:
     for method, path in [("POST", "/api/v1/attendance/check-in"), ("POST", "/api/v1/attendance/check-out"),
                          ("POST", "/api/v1/dcr/visits"), ("POST", "/api/v1/customers/doctors"),
                          ("POST", "/api/v1/customers/chemists"), ("POST", "/api/v1/customers/stockists"),
-                         ("POST", "/api/v1/meetings"), ("POST", "/api/v1/leaves"), ("POST", "/api/v1/tours")]:
+                         ("POST", "/api/v1/meetings"), ("POST", "/api/v1/leaves")]:
         assert rbac.is_allowed("MANAGER", method, path), (method, path)
+    # The old Tour Program is retired for MR and Manager: plans go through the Monthly Tour Plan (/tour-plans)
+    for role in ("MR", "MANAGER"):
+        assert not rbac.is_allowed(role, "POST", "/api/v1/tours"), role
+        assert rbac.is_allowed(role, "PUT", "/api/v1/tour-plans/me/{y}/{m}"), role
     assert rbac.is_allowed("MANAGER", "POST", "/api/v1/approvals/{id}/decision")
     assert rbac.is_allowed("MANAGER", "POST", "/api/v1/approvals/reviews/{t}/{id}/decision")
     # MRs: submit only
@@ -441,7 +446,7 @@ def test_denied_attempts_are_recorded_as_security_events(client: TestClient, org
 
 def test_other_modules_do_not_leak_objects_by_id(client: TestClient, org: Org) -> None:
     start = dt.date.today() + dt.timedelta(days=40)
-    tour = client.post("/api/v1/tours", headers=org.mr_b, json={
+    tour = legacy_tour(client, org.mr_b, {  # an existing old tour of MR B
         "title": "B tour", "start_date": start.isoformat(), "end_date": (start + dt.timedelta(days=1)).isoformat()})
     assert tour.status_code == 201, tour.text
     tour_id = tour.json()["id"]

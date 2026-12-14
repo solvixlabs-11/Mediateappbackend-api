@@ -8607,110 +8607,6 @@
         }
       }
     },
-    "/api/v1/standard-route-charts": {
-      "post": {
-        "tags": [
-          "Tour Programs"
-        ],
-        "summary": "Create a Standard Route Chart (Draft or Applied)",
-        "description": "Create a new standard route chart.",
-        "operationId": "create_standard_route_chart_api_v1_standard_route_charts_post",
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/StandardRouteChartCreateRequest"
-              }
-            }
-          }
-        },
-        "responses": {
-          "201": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/StandardRouteChartResponse"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      },
-      "get": {
-        "tags": [
-          "Tour Programs"
-        ],
-        "summary": "List Standard Route Charts",
-        "description": "Fetch all standard route charts.",
-        "operationId": "list_standard_route_charts_api_v1_standard_route_charts_get",
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ],
-        "parameters": [
-          {
-            "name": "status",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Status"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/StandardRouteChartResponse"
-                  },
-                  "title": "Response List Standard Route Charts Api V1 Standard Route Charts Get"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/api/v1/employee-area-assignments": {
       "get": {
         "tags": [
@@ -9603,7 +9499,7 @@
         "tags": [
           "Tour Plan"
         ],
-        "summary": "Ask Admin to change an approved day's area",
+        "summary": "Ask to change an approved day's area (MR: their Manager decides)",
         "operationId": "create_change_request_api_v1_tour_plans_entries__entry_id__change_requests_post",
         "security": [
           {
@@ -9757,7 +9653,7 @@
         "tags": [
           "Tour Plan"
         ],
-        "summary": "Decide an area change (Admin)",
+        "summary": "Decide an area change (Admin, or the MR's current Manager)",
         "operationId": "decide_change_request_api_v1_tour_plans_change_requests__change_id__decide_post",
         "security": [
           {
@@ -10328,6 +10224,208 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/PlanHistoryList"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/tour-plans/me/{year}/{month}/prefill": {
+      "get": {
+        "tags": [
+          "Tour Plan"
+        ],
+        "summary": "Suggested holidays, weekly offs, approved leave and meetings for my month (saves nothing)",
+        "operationId": "my_prefill_api_v1_tour_plans_me__year___month__prefill_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "year",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Year"
+            }
+          },
+          {
+            "name": "month",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "maximum": 12,
+              "minimum": 1,
+              "title": "Month"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PrefillOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/tour-plans/admin/{employee_id}/{year}/{month}/prefill": {
+      "get": {
+        "tags": [
+          "Tour Plan"
+        ],
+        "summary": "Admin: suggested non-working days of an employee's month (saves nothing)",
+        "operationId": "admin_prefill_api_v1_tour_plans_admin__employee_id___year___month__prefill_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "employee_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Employee Id"
+            }
+          },
+          {
+            "name": "year",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Year"
+            }
+          },
+          {
+            "name": "month",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "maximum": 12,
+              "minimum": 1,
+              "title": "Month"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PrefillOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/tour-plans/admin/{employee_id}/{year}/{month}/cutoff-override": {
+      "post": {
+        "tags": [
+          "Tour Plan"
+        ],
+        "summary": "Admin: allow a plan to be submitted after the submission deadline (reason required)",
+        "operationId": "admin_cutoff_override_api_v1_tour_plans_admin__employee_id___year___month__cutoff_override_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "employee_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Employee Id"
+            }
+          },
+          {
+            "name": "year",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Year"
+            }
+          },
+          {
+            "name": "month",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "maximum": 12,
+              "minimum": 1,
+              "title": "Month"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CutoffOverride"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlanOut"
                 }
               }
             }
@@ -14870,6 +14968,269 @@
         }
       }
     },
+    "/api/v1/holidays": {
+      "get": {
+        "tags": [
+          "Holidays"
+        ],
+        "summary": "List holidays (national ones plus the given state's)",
+        "operationId": "list_holidays_api_v1_holidays_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "year",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "maximum": 2100,
+                  "minimum": 2000
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Year"
+            }
+          },
+          {
+            "name": "month",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "maximum": 12,
+                  "minimum": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Month"
+            }
+          },
+          {
+            "name": "state_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "State Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/HolidayOut"
+                  },
+                  "title": "Response List Holidays Api V1 Holidays Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Holidays"
+        ],
+        "summary": "Add a holiday (Admin)",
+        "operationId": "create_holiday_api_v1_holidays_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HolidayIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HolidayOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/holidays/types": {
+      "get": {
+        "tags": [
+          "Holidays"
+        ],
+        "summary": "Holiday types for pickers",
+        "operationId": "holiday_types_api_v1_holidays_types_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/HolidayTypeOption"
+                  },
+                  "type": "array",
+                  "title": "Response Holiday Types Api V1 Holidays Types Get"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/holidays/{holiday_id}": {
+      "put": {
+        "tags": [
+          "Holidays"
+        ],
+        "summary": "Change a holiday (Admin)",
+        "operationId": "update_holiday_api_v1_holidays__holiday_id__put",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "holiday_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Holiday Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HolidayIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HolidayOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Holidays"
+        ],
+        "summary": "Remove a holiday (Admin)",
+        "operationId": "delete_holiday_api_v1_holidays__holiday_id__delete",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "holiday_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Holiday Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/admin/visits/delete-preview": {
       "post": {
         "tags": [
@@ -18904,6 +19265,17 @@
             "type": "integer",
             "title": "To Area Id"
           },
+          "from_area_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "From Area Id"
+          },
           "reason": {
             "type": "string",
             "maxLength": 500,
@@ -19054,6 +19426,11 @@
               }
             ],
             "title": "Decision Remarks"
+          },
+          "can_decide": {
+            "type": "boolean",
+            "title": "Can Decide",
+            "default": false
           }
         },
         "type": "object",
@@ -20035,6 +20412,21 @@
           "customer_type"
         ],
         "title": "CustomerCoverageReportItem"
+      },
+      "CutoffOverride": {
+        "properties": {
+          "remarks": {
+            "type": "string",
+            "maxLength": 500,
+            "minLength": 3,
+            "title": "Remarks"
+          }
+        },
+        "type": "object",
+        "required": [
+          "remarks"
+        ],
+        "title": "CutoffOverride"
       },
       "DcrDailySummary": {
         "properties": {
@@ -21189,6 +21581,17 @@
             "type": "string",
             "format": "date-time",
             "title": "Created At"
+          },
+          "plan_entry_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Plan Entry Id"
           }
         },
         "type": "object",
@@ -22527,6 +22930,79 @@
         "title": "EmployeeVisitSummaryItem",
         "description": "Dynamic visits summary card metrics per employee (Admin Inventory Section 3.2)."
       },
+      "EntryAreaOut": {
+        "properties": {
+          "area": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AreaRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "area_kind": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "ASSIGNED",
+                  "REQUEST_PENDING",
+                  "REQUEST_APPROVED",
+                  "REQUEST_REJECTED",
+                  "REQUEST_WITHDRAWN"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Area Kind"
+          },
+          "area_request_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Area Request Id"
+          },
+          "area_request_status": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "PENDING",
+                  "APPROVED",
+                  "REJECTED",
+                  "WITHDRAWN"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Area Request Status"
+          },
+          "requested_area_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Requested Area Name"
+          }
+        },
+        "type": "object",
+        "title": "EntryAreaOut"
+      },
       "EntryInput": {
         "properties": {
           "work_date": {
@@ -22539,7 +23015,9 @@
             "enum": [
               "WORKING",
               "WEEKLY_OFF",
-              "HOLIDAY"
+              "HOLIDAY",
+              "LEAVE",
+              "MEETING"
             ],
             "title": "Day Type",
             "default": "WORKING"
@@ -22577,6 +23055,30 @@
             ],
             "title": "Working With User Id"
           },
+          "area_ids": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "maxItems": 10,
+            "title": "Area Ids"
+          },
+          "area_request_ids": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "maxItems": 10,
+            "title": "Area Request Ids"
+          },
+          "working_with_user_ids": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "maxItems": 10,
+            "title": "Working With User Ids"
+          },
           "remarks": {
             "anyOf": [
               {
@@ -22594,7 +23096,8 @@
         "required": [
           "work_date"
         ],
-        "title": "EntryInput"
+        "title": "EntryInput",
+        "description": "One plan day. A working day has one or more areas (assigned areas and/or new-area requests) and zero or more\nWorking With people. The single ``area_id`` / ``area_request_id`` / ``working_with_user_id`` fields are still\naccepted (older clients); they are merged with the lists, in front of them."
       },
       "EntryOut": {
         "properties": {
@@ -22612,7 +23115,9 @@
             "enum": [
               "WORKING",
               "WEEKLY_OFF",
-              "HOLIDAY"
+              "HOLIDAY",
+              "LEAVE",
+              "MEETING"
             ],
             "title": "Day Type"
           },
@@ -22693,6 +23198,20 @@
               }
             ]
           },
+          "areas": {
+            "items": {
+              "$ref": "#/components/schemas/EntryAreaOut"
+            },
+            "type": "array",
+            "title": "Areas"
+          },
+          "working_with_people": {
+            "items": {
+              "$ref": "#/components/schemas/TourPlanPersonRef"
+            },
+            "type": "array",
+            "title": "Working With People"
+          },
           "remarks": {
             "anyOf": [
               {
@@ -22714,6 +23233,11 @@
               }
             ],
             "title": "Pending Change Request Id"
+          },
+          "deviations": {
+            "type": "integer",
+            "title": "Deviations",
+            "default": 0
           }
         },
         "type": "object",
@@ -22722,7 +23246,8 @@
           "work_date",
           "day_type"
         ],
-        "title": "EntryOut"
+        "title": "EntryOut",
+        "description": "``area`` / ``area_kind`` / ``working_with`` describe the day's FIRST area and person (older clients);\n``areas`` and ``working_with_people`` are the full lists."
       },
       "FileResponse": {
         "properties": {
@@ -23587,6 +24112,149 @@
           "occurred_at"
         ],
         "title": "HistoryOut"
+      },
+      "HolidayIn": {
+        "properties": {
+          "holiday_date": {
+            "type": "string",
+            "format": "date",
+            "title": "Holiday Date"
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 2,
+            "title": "Name"
+          },
+          "holiday_type": {
+            "type": "string",
+            "enum": [
+              "NATIONAL",
+              "GAZETTED",
+              "STATE",
+              "COMPANY",
+              "OPTIONAL"
+            ],
+            "title": "Holiday Type",
+            "default": "NATIONAL"
+          },
+          "state_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "State Id",
+            "description": "NULL = applies in every state"
+          },
+          "remarks": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 255
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Remarks"
+          }
+        },
+        "type": "object",
+        "required": [
+          "holiday_date",
+          "name"
+        ],
+        "title": "HolidayIn"
+      },
+      "HolidayOut": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "holiday_date": {
+            "type": "string",
+            "format": "date",
+            "title": "Holiday Date"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "holiday_type": {
+            "type": "string",
+            "title": "Holiday Type"
+          },
+          "state_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "State Id"
+          },
+          "state_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "State Name"
+          },
+          "remarks": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Remarks"
+          },
+          "is_active": {
+            "type": "boolean",
+            "title": "Is Active"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "holiday_date",
+          "name",
+          "holiday_type",
+          "is_active"
+        ],
+        "title": "HolidayOut"
+      },
+      "HolidayTypeOption": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "title": "Code"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          }
+        },
+        "type": "object",
+        "required": [
+          "code",
+          "name"
+        ],
+        "title": "HolidayTypeOption",
+        "description": "One holiday type for pickers (a plain list so generic option loaders can read it)."
       },
       "HospitalCreate": {
         "properties": {
@@ -28905,6 +29573,16 @@
             "title": "Holidays",
             "default": 0
           },
+          "leaves": {
+            "type": "integer",
+            "title": "Leaves",
+            "default": 0
+          },
+          "meetings": {
+            "type": "integer",
+            "title": "Meetings",
+            "default": 0
+          },
           "can_decide": {
             "type": "boolean",
             "title": "Can Decide",
@@ -28980,6 +29658,51 @@
             "type": "integer",
             "title": "Row Version",
             "default": 1
+          },
+          "working_with_options": {
+            "items": {
+              "$ref": "#/components/schemas/TourPlanPersonRef"
+            },
+            "type": "array",
+            "title": "Working With Options"
+          },
+          "submission_deadline": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Submission Deadline"
+          },
+          "cutoff_passed": {
+            "type": "boolean",
+            "title": "Cutoff Passed",
+            "default": false
+          },
+          "cutoff_override": {
+            "type": "boolean",
+            "title": "Cutoff Override",
+            "default": false
+          },
+          "cutoff_override_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cutoff Override Reason"
+          },
+          "can_override_cutoff": {
+            "type": "boolean",
+            "title": "Can Override Cutoff",
+            "default": false
           }
         },
         "type": "object",
@@ -29142,6 +29865,16 @@
           "holidays": {
             "type": "integer",
             "title": "Holidays",
+            "default": 0
+          },
+          "leaves": {
+            "type": "integer",
+            "title": "Leaves",
+            "default": 0
+          },
+          "meetings": {
+            "type": "integer",
+            "title": "Meetings",
             "default": 0
           },
           "can_decide": {
@@ -29520,6 +30253,75 @@
         ],
         "title": "PlannedVisitResponse",
         "description": "Planned visit details response."
+      },
+      "PrefillDay": {
+        "properties": {
+          "work_date": {
+            "type": "string",
+            "format": "date",
+            "title": "Work Date"
+          },
+          "day_type": {
+            "type": "string",
+            "enum": [
+              "WORKING",
+              "WEEKLY_OFF",
+              "HOLIDAY",
+              "LEAVE",
+              "MEETING"
+            ],
+            "title": "Day Type"
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "HOLIDAY",
+              "WEEKLY_OFF",
+              "LEAVE",
+              "MEETING"
+            ],
+            "title": "Source"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          }
+        },
+        "type": "object",
+        "required": [
+          "work_date",
+          "day_type",
+          "source",
+          "label"
+        ],
+        "title": "PrefillDay"
+      },
+      "PrefillOut": {
+        "properties": {
+          "year": {
+            "type": "integer",
+            "title": "Year"
+          },
+          "month": {
+            "type": "integer",
+            "title": "Month"
+          },
+          "days": {
+            "items": {
+              "$ref": "#/components/schemas/PrefillDay"
+            },
+            "type": "array",
+            "title": "Days"
+          }
+        },
+        "type": "object",
+        "required": [
+          "year",
+          "month",
+          "days"
+        ],
+        "title": "PrefillOut",
+        "description": "Suggested non-working days for a month. Nothing is saved: the client merges them into the draft."
       },
       "ProfileUpdateRequest": {
         "properties": {
@@ -31000,207 +31802,6 @@
         ],
         "title": "SettingUpdateRequest",
         "description": "Payload to update a single setting."
-      },
-      "StandardRouteChartCreateRequest": {
-        "properties": {
-          "emp_id": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Emp Id"
-          },
-          "territory_id": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Territory Id"
-          },
-          "name": {
-            "type": "string",
-            "maxLength": 150,
-            "title": "Name",
-            "description": "Route name"
-          },
-          "city": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "City"
-          },
-          "allowance": {
-            "type": "string",
-            "title": "Allowance",
-            "description": "HEAD QUARTERS, EX-STATION, OUT-STATION",
-            "default": "HEAD QUARTERS"
-          },
-          "mode": {
-            "type": "string",
-            "title": "Mode",
-            "description": "Bike, Car, Bus, Train, Flight",
-            "default": "Bike"
-          },
-          "field_type": {
-            "type": "string",
-            "title": "Field Type",
-            "description": "Field Work, Meeting, Transit, Holiday, Sunday",
-            "default": "Field Work"
-          },
-          "status": {
-            "type": "string",
-            "title": "Status",
-            "description": "DRAFT, APPLIED",
-            "default": "DRAFT"
-          },
-          "details": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Details"
-          }
-        },
-        "type": "object",
-        "required": [
-          "name"
-        ],
-        "title": "StandardRouteChartCreateRequest",
-        "description": "Payload to create a Standard Route Chart (Draft or Applied)."
-      },
-      "StandardRouteChartResponse": {
-        "properties": {
-          "id": {
-            "type": "integer",
-            "title": "Id"
-          },
-          "emp_id": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Emp Id"
-          },
-          "emp_name": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Emp Name"
-          },
-          "territory_id": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Territory Id"
-          },
-          "territory_name": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Territory Name"
-          },
-          "name": {
-            "type": "string",
-            "title": "Name"
-          },
-          "city": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "City"
-          },
-          "allowance": {
-            "type": "string",
-            "title": "Allowance"
-          },
-          "mode": {
-            "type": "string",
-            "title": "Mode"
-          },
-          "field_type": {
-            "type": "string",
-            "title": "Field Type"
-          },
-          "status": {
-            "type": "string",
-            "title": "Status"
-          },
-          "details": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Details"
-          },
-          "created_at": {
-            "type": "string",
-            "format": "date-time",
-            "title": "Created At"
-          },
-          "updated_at": {
-            "type": "string",
-            "format": "date-time",
-            "title": "Updated At"
-          }
-        },
-        "type": "object",
-        "required": [
-          "id",
-          "name",
-          "allowance",
-          "mode",
-          "field_type",
-          "status",
-          "created_at",
-          "updated_at"
-        ],
-        "title": "StandardRouteChartResponse",
-        "description": "Standard Route Chart details response."
       },
       "StateCreate": {
         "properties": {

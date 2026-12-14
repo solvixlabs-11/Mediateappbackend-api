@@ -1,7 +1,9 @@
 """Who may see and use which doctors, chemists, stockists and hospitals.
 
-Two modes, selected by ``CUSTOMER_ACCESS_MODE`` (default ``creator``):
+Three modes, selected by ``CUSTOMER_ACCESS_MODE`` (default ``both``):
 
+* ``both``       - the union of the two rules below: a user sees the customers they created AND the customers
+                   assigned to them on the web, whoever created those. Admin sees everything.
 * ``creator``    - the customers a user created (the rule in force before assignments existed).
 * ``assignment`` - the customers *actively assigned* in ``customer_assignments``:
     MR       - customers assigned to that MR.
@@ -20,7 +22,7 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 from typing import Any
 
-from sqlalchemy import ColumnElement, false, select, true
+from sqlalchemy import ColumnElement, false, or_, select, true
 from sqlalchemy.orm import Session, object_session
 
 from app.core.config import get_settings
@@ -37,7 +39,7 @@ _ASSIGNABLE = {
 
 
 def access_mode() -> str:
-    """``creator`` or ``assignment`` (kept as a function so tests can switch it)."""
+    """``both``, ``creator`` or ``assignment`` (kept as a function so tests can switch it)."""
     return get_settings().CUSTOMER_ACCESS_MODE
 
 
@@ -62,7 +64,7 @@ def scope_for_user(db: Session, current_user: User) -> CustomerScope | None:
 
 def _assignment_column(model: Any) -> tuple[str, Any] | None:
     name = getattr(model, "__tablename__", None)
-    if name in _ASSIGNABLE and access_mode() == "assignment":
+    if name in _ASSIGNABLE and access_mode() in ("assignment", "both"):
         ctype, col = _ASSIGNABLE[name]
         return ctype, getattr(CustomerAssignment, col)
     return None
@@ -78,13 +80,16 @@ def scope_filter(model: Any, scope: CustomerScope | None) -> ColumnElement[bool]
     if assigned is None:
         return model.created_by.in_(scope.creator_ids)
     _, column = assigned
-    return model.id.in_(
+    by_assignment = model.id.in_(
         select(column).where(
             column.isnot(None),
             CustomerAssignment.is_active == true(),
             CustomerAssignment.employee_id.in_(scope.creator_ids),
         )
     )
+    if access_mode() == "both":
+        return or_(model.created_by.in_(scope.creator_ids), by_assignment)
+    return by_assignment
 
 
 def in_scope(customer: Any, scope: CustomerScope | None) -> bool:
@@ -95,6 +100,8 @@ def in_scope(customer: Any, scope: CustomerScope | None) -> bool:
     if assigned is None:
         return customer.created_by is not None and customer.created_by in scope.creator_ids
     _, column = assigned
+    if access_mode() == "both" and customer.created_by is not None and customer.created_by in scope.creator_ids:
+        return True
     db = object_session(customer)
     if db is None or not scope.creator_ids:
         return False
@@ -122,7 +129,7 @@ def owned_pairs(db: Session, model: Any, user_ids: Iterable[int]) -> list[tuple[
             )
         ]
     _, column = assigned
-    return [
+    pairs = [
         (r[0], r[1])
         for r in db.query(column, CustomerAssignment.employee_id)
         .join(model, model.id == column)
@@ -133,3 +140,10 @@ def owned_pairs(db: Session, model: Any, user_ids: Iterable[int]) -> list[tuple[
             model.is_deleted == false(),
         )
     ]
+    if access_mode() == "both":
+        created = db.query(model.id, model.created_by).filter(
+            model.created_by.in_(ids), model.is_active == true(), model.is_deleted == false()
+        )
+        seen = set(pairs)
+        pairs += [(r[0], r[1]) for r in created if (r[0], r[1]) not in seen]
+    return pairs

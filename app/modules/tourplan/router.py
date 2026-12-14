@@ -20,6 +20,7 @@ from app.modules.tourplan.schemas import (
     ChangeRequestCreate,
     ChangeRequestDecision,
     ChangeRequestOut,
+    CutoffOverride,
     HistoryOut,
     MyAreasOut,
     PlanHistoryList,
@@ -27,6 +28,7 @@ from app.modules.tourplan.schemas import (
     PlanOut,
     PlanSave,
     PlanSummaryStats,
+    PrefillOut,
     ReviewerOut,
     TourPlanDecision,
     TourPlanPersonRef,
@@ -103,7 +105,7 @@ def decide_area_request(request_id: int, payload: AreaRequestDecision, db: Sessi
 
 
 @router.post("/entries/{entry_id}/change-requests", response_model=ChangeRequestOut, status_code=201,
-             summary="Ask Admin to change an approved day's area")
+             summary="Ask to change an approved day's area (MR: their Manager decides)")
 def create_change_request(entry_id: int, payload: ChangeRequestCreate, db: Session = Db, user: User = Me) -> ChangeRequestOut:
     return TourPlanService(db).create_change_request(user, entry_id, payload)
 
@@ -117,7 +119,7 @@ def list_change_requests(
         user, status_filter=status, employee_id=employee_id, skip=skip, limit=limit)
 
 
-@router.post("/change-requests/{change_id}/decide", response_model=ChangeRequestOut, summary="Decide an area change (Admin)")
+@router.post("/change-requests/{change_id}/decide", response_model=ChangeRequestOut, summary="Decide an area change (Admin, or the MR's current Manager)")
 def decide_change_request(change_id: int, payload: ChangeRequestDecision, db: Session = Db, user: User = Me) -> ChangeRequestOut:
     return TourPlanService(db).decide_change_request(user, change_id, payload)
 
@@ -163,6 +165,26 @@ def all_history(
 ) -> PlanHistoryList:
     return TourPlanService(db).all_history(user, employee_id=employee_id, action=action, year=year, month=month,
                                            skip=skip, limit=limit)
+
+
+@router.get("/me/{year}/{month}/prefill", response_model=PrefillOut,
+            summary="Suggested holidays, weekly offs, approved leave and meetings for my month (saves nothing)")
+def my_prefill(year: int, month: int = Path(..., ge=1, le=12), db: Session = Db, user: User = Me) -> PrefillOut:
+    return TourPlanService(db).prefill(user, year, month)
+
+
+@router.get("/admin/{employee_id}/{year}/{month}/prefill", response_model=PrefillOut,
+            summary="Admin: suggested non-working days of an employee's month (saves nothing)")
+def admin_prefill(employee_id: int, year: int, month: int = Path(..., ge=1, le=12), db: Session = Db,
+                  user: User = Me) -> PrefillOut:
+    return TourPlanService(db).prefill(user, year, month, employee_id)
+
+
+@router.post("/admin/{employee_id}/{year}/{month}/cutoff-override", response_model=PlanOut,
+             summary="Admin: allow a plan to be submitted after the submission deadline (reason required)")
+def admin_cutoff_override(employee_id: int, year: int, payload: CutoffOverride, month: int = Path(..., ge=1, le=12),
+                          db: Session = Db, user: User = Me) -> PlanOut:
+    return TourPlanService(db).override_cutoff(user, employee_id, year, month, payload)
 
 
 @router.get("/admin/{employee_id}/{year}/{month}", response_model=PlanOut,

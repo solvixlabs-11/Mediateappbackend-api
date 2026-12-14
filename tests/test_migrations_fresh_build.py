@@ -20,6 +20,14 @@ ROOT = Path(__file__).resolve().parents[1]
 # a few unique indexes and FK `ondelete` options differ from the models; fixing them means altering existing
 # constraints, which needs a separate, reviewed migration.
 STRICT = {"add_table", "add_column"}
+# The reverse direction too: a table or column the migrations create must have a model. This caught
+# ``employee_territory_mappings``, whose model module was not imported by ``app.db`` (so Alembic could not see it).
+REVERSE = {"remove_table", "remove_column"}
+# Known legacy columns kept in the database on purpose (data history), with no model attribute any more.
+LEGACY_COLUMNS = {("employee_profiles", "reg_code")}  # replaced by users.registration_code
+# Tables created by old migrations whose feature was retired. History is never edited, and no live
+# database is altered by this change, so the table stays in the chain but has no model.
+LEGACY_TABLES = {"standard_route_charts"}  # Std. Route Chart retired (replaced by Monthly Tour Plan)
 
 
 def test_fresh_database_builds_from_migrations_and_matches_models(tmp_path: Path) -> None:
@@ -48,3 +56,12 @@ def test_fresh_database_builds_from_migrations_and_matches_models(tmp_path: Path
 
     missing = [d for d in diffs if kinds(d) & STRICT]
     assert not missing, f"models define objects that migrations do not create: {missing[:5]}"
+
+    def legacy(d: object) -> bool:
+        return isinstance(d, tuple) and d[0] == "remove_column" and (d[2], d[3].name) in LEGACY_COLUMNS
+
+    def retired_table(d: object) -> bool:
+        return isinstance(d, tuple) and d[0] == "remove_table" and d[1].name in LEGACY_TABLES
+
+    orphans = [d for d in diffs if kinds(d) & REVERSE and not legacy(d) and not retired_table(d)]
+    assert not orphans, f"migrations create objects no registered model defines: {orphans[:5]}"

@@ -30,6 +30,8 @@ class BaseReport(ABC):
     is_ready: bool = True
     coming_soon_reason: str | None = None
     report_number: int | None = None
+    # What this report counts (shown under the table and added to exports). Reports override it where it matters.
+    footer: str = "Counts only records that are not deleted, within your access scope."
 
     @abstractmethod
     def get_columns(self) -> list[ReportColumn]:

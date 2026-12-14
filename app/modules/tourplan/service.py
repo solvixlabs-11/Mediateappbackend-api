@@ -6,7 +6,10 @@ Who does what
   MR's plan (override). Nobody decides their own.
 * Admin can create / edit / submit a plan ON BEHALF of an MR or Manager (recorded in the history), return a plan for
   correction and reopen an approved / rejected / returned plan with a mandatory reason.
-* New-area requests and emergency change requests are decided by Admin only.
+* New-area requests are decided by Admin only. An emergency change request of an MR is decided by the MR's current
+  Manager (owner decision D3, 2026-12-14); Admin may also decide it, and decides a Manager's own requests.
+* A working day may have several areas and several Working With people (``tp_entry_areas`` /
+  ``tp_entry_working_with``, decision D2); the first of each is also kept on ``tp_plan_entries`` for older clients.
 * An area is selectable only through an open row in ``employee_area_assignments`` (see ``active_assigned_area_ids``).
 """
 
@@ -14,6 +17,7 @@ from __future__ import annotations
 
 import calendar
 import json
+from collections import defaultdict
 from datetime import date
 
 from fastapi import HTTPException, status
@@ -26,6 +30,8 @@ from app.core.visibility import ADMIN_CODES, active_team_mr_ids, is_active_team_
 from app.db.mixins import utc_now
 from app.modules.audit.service import AuditService
 from app.modules.customers.models import Chemist, Doctor, Stockist
+from app.modules.dcr.models import DcrVisit
+from app.modules.deviations.models import RouteDeviation
 from app.modules.employee_areas.schemas import AreaAssignmentCreate
 from app.modules.employee_areas.service import (
     EmployeeAreaService,
@@ -34,9 +40,14 @@ from app.modules.employee_areas.service import (
     usable_area,
 )
 from app.modules.masters.models import Area, City, District, State
+from app.modules.tourplan import calendar_rules
 from app.modules.tourplan.models import (
+    MAX_AREAS_PER_DAY,
+    MAX_WORKING_WITH_PER_DAY,
     TpAreaRequest,
     TpChangeRequest,
+    TpEntryArea,
+    TpEntryWorkingWith,
     TpHistory,
     TpMonthlyPlan,
     TpPlanEntry,
@@ -50,6 +61,9 @@ from app.modules.tourplan.schemas import (
     ChangeRequestCreate,
     ChangeRequestDecision,
     ChangeRequestOut,
+    CutoffOverride,
+    EntryAreaOut,
+    EntryInput,
     EntryOut,
     HistoryOut,
     MyAreasOut,
@@ -60,6 +74,7 @@ from app.modules.tourplan.schemas import (
     PlanSave,
     PlanSummary,
     PlanSummaryStats,
+    PrefillOut,
     ReviewerOut,
     TourPlanPersonRef,
     VisitRejectionOut,
@@ -71,6 +86,13 @@ EDITABLE = ("DRAFT", "REJECTED", "RETURNED")
 ADMIN_EDITABLE = (*EDITABLE, "SUBMITTED")
 REOPENABLE = ("APPROVED", "REJECTED", "RETURNED")
 MONTHS = [calendar.month_name[i] for i in range(13)]
+
+# One plan day as validated and stored: (date, day type, area ids, new-area request ids, Working With user ids)
+Day = tuple[date, str, list[int], list[int], list[int]]
+
+
+def _day_from_input(e: EntryInput) -> Day:
+    return (e.work_date, e.day_type, e.all_area_ids(), e.all_request_ids(), e.all_working_with())
 
 
 def _err(code: int, detail: str) -> HTTPException:
@@ -222,6 +244,91 @@ class TourPlanService:
         self.db.expire(plan)
         return changed == 1
 
+    # ================================================================== a day's areas and Working With people
+    def _children(self, entry_ids: list[int]) -> tuple[dict[int, list[TpEntryArea]], dict[int, list[int]]]:
+        areas: dict[int, list[TpEntryArea]] = defaultdict(list)
+        people: dict[int, list[int]] = defaultdict(list)
+        if entry_ids:
+            for a in (self.db.query(TpEntryArea).filter(TpEntryArea.entry_id.in_(entry_ids))
+                      .order_by(TpEntryArea.sort_order, TpEntryArea.id)):
+                areas[a.entry_id].append(a)
+            for w in (self.db.query(TpEntryWorkingWith).filter(TpEntryWorkingWith.entry_id.in_(entry_ids))
+                      .order_by(TpEntryWorkingWith.sort_order, TpEntryWorkingWith.id)):
+                people[w.entry_id].append(w.user_id)
+        return areas, people
+
+    @staticmethod
+    def _day_of(entry: TpPlanEntry, areas: dict[int, list[TpEntryArea]], people: dict[int, list[int]]) -> Day:
+        """The stored day. Rows written before the child tables existed fall back to the entry's single fields."""
+        rows = areas.get(entry.id)
+        if rows:
+            area_ids = [r.area_id for r in rows if r.area_id]
+            request_ids = [r.area_request_id for r in rows if r.area_request_id]
+        else:
+            area_ids = [entry.area_id] if entry.area_id else []
+            request_ids = [entry.area_request_id] if entry.area_request_id and not entry.area_id else []
+        with_ids = people.get(entry.id) or ([entry.working_with_user_id] if entry.working_with_user_id else [])
+        return (entry.work_date, entry.day_type, area_ids, request_ids, with_ids)
+
+    def _stored_days(self, entries: list[TpPlanEntry]) -> list[Day]:
+        areas, people = self._children([e.id for e in entries])
+        return [self._day_of(e, areas, people) for e in entries]
+
+    def _write_day(self, row: TpPlanEntry, day: Day, actor_id: int) -> None:
+        """Store a day on the entry (first area / person) and in the child tables (all of them)."""
+        _, day_type, area_ids, request_ids, with_ids = day
+        working = day_type == "WORKING"
+        area_ids, request_ids, with_ids = (area_ids, request_ids, with_ids) if working else ([], [], [])
+        row.day_type = day_type
+        row.area_id = area_ids[0] if area_ids else None
+        row.area_request_id = request_ids[0] if request_ids and not area_ids else None
+        row.working_with_user_id = with_ids[0] if with_ids else None
+        self.db.flush()  # a new entry gets its id here
+        self.db.query(TpEntryArea).filter(TpEntryArea.entry_id == row.id).delete(synchronize_session=False)
+        self.db.query(TpEntryWorkingWith).filter(TpEntryWorkingWith.entry_id == row.id).delete(synchronize_session=False)
+        self.db.flush()
+        order = 0
+        for area_id in area_ids:
+            self.db.add(TpEntryArea(entry_id=row.id, area_id=area_id, sort_order=order, created_by=actor_id))
+            order += 1
+        for request_id in request_ids:
+            self.db.add(TpEntryArea(entry_id=row.id, area_request_id=request_id, sort_order=order, created_by=actor_id))
+            order += 1
+        for i, user_id in enumerate(with_ids):
+            self.db.add(TpEntryWorkingWith(entry_id=row.id, user_id=user_id, sort_order=i, created_by=actor_id))
+
+    def _effective_areas(self, entry: TpPlanEntry) -> list[int]:
+        """Master areas the day really authorises: assigned areas plus areas of APPROVED new-area requests."""
+        areas, people = self._children([entry.id])
+        _, _, area_ids, request_ids, _ = self._day_of(entry, areas, people)
+        out = list(area_ids)
+        for req in self.db.query(TpAreaRequest).filter(TpAreaRequest.id.in_(request_ids or [0])):
+            if req.status == "APPROVED" and req.area_id and req.area_id not in out:
+                out.append(req.area_id)
+        return out
+
+    def working_with_options(self, owner_role: str, owner_id: int) -> list[int]:
+        """MR: their current Manager and the other MRs of that Manager's team. Manager: their own team's MRs."""
+        if owner_role == "MR":
+            manager = self.active_manager(owner_id)
+            if manager is None:
+                return []
+            return [manager.id, *[i for i in active_team_mr_ids(self.db, manager.id) if i != owner_id]]
+        if owner_role == "MANAGER":
+            return list(active_team_mr_ids(self.db, owner_id))
+        return []
+
+    def _cutoff_fields(self, plan: TpMonthlyPlan | None, owner: User, year: int, month: int, viewer: User) -> dict:
+        deadline = calendar_rules.submission_deadline(self.db, year, month)
+        passed = calendar_rules.cutoff_passed(self.db, year, month)
+        override = plan is not None and plan.cutoff_override_at is not None
+        return {
+            "submission_deadline": deadline, "cutoff_passed": passed, "cutoff_override": override,
+            "cutoff_override_reason": plan.cutoff_override_reason if override else None,
+            "can_override_cutoff": _is_admin(viewer) and passed and not override and _role(owner) in OWNER_ROLES
+            and (plan is None or plan.status in EDITABLE),
+        }
+
     # ================================================================== lookups for the UI
     def my_areas(self, user: User, employee_id: int | None) -> MyAreasOut:
         target = user
@@ -288,9 +395,9 @@ class TourPlanService:
             ))
         return out
 
-    def _summary(self, plan: TpMonthlyPlan, users: dict[int, User], counts: dict[int, tuple[int, int, int]],
+    def _summary(self, plan: TpMonthlyPlan, users: dict[int, User], counts: dict[int, tuple[int, ...]],
                  viewer: User, team: set[int] | None) -> PlanSummary:
-        entries, working, pending, weekly, holidays = counts.get(plan.id, (0, 0, 0, 0, 0))
+        entries, working, pending, weekly, holidays, leaves, meetings = counts.get(plan.id, (0, 0, 0, 0, 0, 0, 0))
         decidable = self._can_decide(viewer, plan, team)
         return PlanSummary(
             id=plan.id, employee=_person(users.get(plan.employee_id)), owner_role=plan.owner_role,
@@ -299,7 +406,7 @@ class TourPlanService:
             decided_at=plan.decided_at, decided_by=_person(users.get(plan.decided_by)),
             decision_remarks=plan.decision_remarks, submission_count=plan.submission_count,
             entry_count=entries, working_days=working, pending_area_requests=pending,
-            weekly_offs=weekly, holidays=holidays,
+            weekly_offs=weekly, holidays=holidays, leaves=leaves, meetings=meetings,
             can_decide=decidable, can_return=decidable,
             can_reopen=_is_admin(viewer) and plan.status in REOPENABLE,
             can_admin_edit=_is_admin(viewer) and plan.status in ADMIN_EDITABLE,
@@ -307,86 +414,99 @@ class TourPlanService:
             updated_at=plan.updated_at,
         )
 
-    def _counts(self, plan_ids: list[int]) -> dict[int, tuple[int, int, int, int, int]]:
+    def _counts(self, plan_ids: list[int]) -> dict[int, tuple[int, ...]]:
+        """(entries, working, pending area requests, weekly offs, holidays, leaves, meetings) per plan."""
         if not plan_ids:
             return {}
-        entry_rows = (
-            self.db.query(TpPlanEntry.plan_id, func.count(TpPlanEntry.id))
+        by_type: dict[int, dict[str, int]] = defaultdict(dict)
+        for pid, day_type, n in (
+            self.db.query(TpPlanEntry.plan_id, TpPlanEntry.day_type, func.count(TpPlanEntry.id))
             .filter(TpPlanEntry.plan_id.in_(plan_ids))
-            .group_by(TpPlanEntry.plan_id)
-            .all()
-        )
-        working = dict(
-            self.db.query(TpPlanEntry.plan_id, func.count(TpPlanEntry.id))
-            .filter(TpPlanEntry.plan_id.in_(plan_ids), TpPlanEntry.day_type == "WORKING")
-            .group_by(TpPlanEntry.plan_id).all()
-        )
+            .group_by(TpPlanEntry.plan_id, TpPlanEntry.day_type)
+        ):
+            by_type[pid][day_type] = n
         pending = dict(
             self.db.query(TpAreaRequest.plan_id, func.count(TpAreaRequest.id))
             .filter(TpAreaRequest.plan_id.in_(plan_ids), TpAreaRequest.status == "PENDING")
             .group_by(TpAreaRequest.plan_id).all()
         )
-        weekly = dict(
-            self.db.query(TpPlanEntry.plan_id, func.count(TpPlanEntry.id))
-            .filter(TpPlanEntry.plan_id.in_(plan_ids), TpPlanEntry.day_type == "WEEKLY_OFF")
-            .group_by(TpPlanEntry.plan_id).all()
-        )
-        holidays = dict(
-            self.db.query(TpPlanEntry.plan_id, func.count(TpPlanEntry.id))
-            .filter(TpPlanEntry.plan_id.in_(plan_ids), TpPlanEntry.day_type == "HOLIDAY")
-            .group_by(TpPlanEntry.plan_id).all()
-        )
-        counted = dict(entry_rows)
-        return {pid: (counted.get(pid, 0), working.get(pid, 0), pending.get(pid, 0), weekly.get(pid, 0),
-                      holidays.get(pid, 0)) for pid in plan_ids}
+        out = {}
+        for pid in plan_ids:
+            t = by_type.get(pid, {})
+            out[pid] = (sum(t.values()), t.get("WORKING", 0), pending.get(pid, 0), t.get("WEEKLY_OFF", 0),
+                        t.get("HOLIDAY", 0), t.get("LEAVE", 0), t.get("MEETING", 0))
+        return out
 
     def _plan_out(self, plan: TpMonthlyPlan, viewer: User) -> PlanOut:
         entries = (
             self.db.query(TpPlanEntry).filter(TpPlanEntry.plan_id == plan.id).order_by(TpPlanEntry.work_date).all()
         )
+        child_areas, child_people = self._children([e.id for e in entries])
+        days = {e.id: self._day_of(e, child_areas, child_people) for e in entries}
         reqs = self.db.query(TpAreaRequest).filter(TpAreaRequest.plan_id == plan.id).order_by(TpAreaRequest.id).all()
         req_by_id = {r.id: r for r in reqs}
+        options = self.working_with_options(plan.owner_role, plan.employee_id)
         users = self._users({plan.employee_id, plan.reviewer_manager_id, plan.decided_by, plan.created_by,
-                             plan.updated_by} | {e.working_with_user_id for e in entries})
+                             plan.updated_by, *options} | {u for d in days.values() for u in d[4]})
         pending_changes = {
             c.entry_id: c.id
             for c in self.db.query(TpChangeRequest).filter(
                 TpChangeRequest.entry_id.in_([e.id for e in entries] or [0]), TpChangeRequest.status == "PENDING")
         }
-        area_ids = {e.area_id for e in entries} | {r.area_id for r in reqs}
-        refs = area_refs(self.db, area_ids)
+        deviations = dict(
+            self.db.query(RouteDeviation.plan_entry_id, func.count(RouteDeviation.id))
+            .filter(RouteDeviation.plan_entry_id.in_([e.id for e in entries] or [0]),
+                    RouteDeviation.status.in_(("SUBMITTED", "APPROVED")), RouteDeviation.is_deleted == False)  # noqa: E712
+            .group_by(RouteDeviation.plan_entry_id).all()
+        )
+        refs = area_refs(self.db, {a for d in days.values() for a in d[2]} | {r.area_id for r in reqs})
+
+        def area_out(area_id: int | None, request_id: int | None) -> EntryAreaOut:
+            if area_id:
+                return EntryAreaOut(area=refs.get(area_id), area_kind="ASSIGNED")
+            req = req_by_id.get(request_id)
+            return EntryAreaOut(
+                area=refs.get(req.area_id) if req and req.area_id else None,
+                area_kind=f"REQUEST_{req.status}" if req else None, area_request_id=request_id,
+                area_request_status=req.status if req else None,
+                requested_area_name=req.requested_area_name if req else None,
+            )
+
         entry_out: list[EntryOut] = []
         for e in entries:
-            req = req_by_id.get(e.area_request_id) if e.area_request_id else None
-            kind = None
-            area = None
-            if e.area_id:
-                kind, area = "ASSIGNED", refs.get(e.area_id)
-            elif req is not None:
-                kind = f"REQUEST_{req.status}"
-                area = refs.get(req.area_id) if req.area_id else None
+            _, _, area_ids, request_ids, with_ids = days[e.id]
+            areas = [area_out(a, None) for a in area_ids] + [area_out(None, r) for r in request_ids]
+            first = areas[0] if areas else EntryAreaOut()
+            people = [_person(users.get(u)) for u in with_ids if users.get(u)]
             entry_out.append(EntryOut(
-                id=e.id, work_date=e.work_date, day_type=e.day_type, area=area, area_kind=kind,
-                area_request_id=e.area_request_id, area_request_status=req.status if req else None,
-                requested_area_name=req.requested_area_name if req else None,
-                working_with=_person(users.get(e.working_with_user_id)), remarks=e.remarks,
-                pending_change_request_id=pending_changes.get(e.id),
+                id=e.id, work_date=e.work_date, day_type=e.day_type, area=first.area, area_kind=first.area_kind,
+                area_request_id=first.area_request_id, area_request_status=first.area_request_status,
+                requested_area_name=first.requested_area_name, working_with=people[0] if people else None,
+                areas=areas, working_with_people=people, remarks=e.remarks,
+                pending_change_request_id=pending_changes.get(e.id), deviations=deviations.get(e.id, 0),
             ))
         team = set(active_team_mr_ids(self.db, viewer.id)) if _role(viewer) == "MANAGER" else None
+        kinds = [e.day_type for e in entries]
         base = self._summary(plan, users, {plan.id: (
-            len(entries), sum(e.day_type == "WORKING" for e in entries), sum(r.status == "PENDING" for r in reqs),
-            sum(e.day_type == "WEEKLY_OFF" for e in entries), sum(e.day_type == "HOLIDAY" for e in entries))},
-            viewer, team)
+            len(entries), kinds.count("WORKING"), sum(r.status == "PENDING" for r in reqs), kinds.count("WEEKLY_OFF"),
+            kinds.count("HOLIDAY"), kinds.count("LEAVE"), kinds.count("MEETING"))}, viewer, team)
+        owner = users.get(plan.employee_id) or self.db.get(User, plan.employee_id)
         return PlanOut(
             **base.model_dump(), entries=entry_out, area_requests=self._area_requests_out(reqs),
             can_edit=plan.employee_id == viewer.id and plan.status in EDITABLE, row_version=plan.row_version,
+            working_with_options=[_person(users[u]) for u in options if u in users],
+            **self._cutoff_fields(plan, owner, plan.plan_year, plan.plan_month, viewer),
         )
 
-    def _empty_plan(self, user: User, year: int, month: int) -> PlanOut:
+    def _empty_plan(self, user: User, year: int, month: int, viewer: User | None = None) -> PlanOut:
         manager = self.active_manager(user.id) if _role(user) == "MR" else None
+        options = self.working_with_options(_role(user), user.id)
+        people = self._users(set(options))
         return PlanOut(
             id=None, employee=_person(user), owner_role=_role(user), year=year, month=month, status="NOT_CREATED",
             reviewer=_person(manager), can_edit=True,
+            working_with_options=[_person(people[u]) for u in options if u in people],
+            **self._cutoff_fields(None, user, year, month, viewer or user),
         )
 
     # ================================================================== MR / Manager: own plan
@@ -404,13 +524,14 @@ class TourPlanService:
         )
         return self._plan_out(plan, user) if plan else self._empty_plan(user, year, month)
 
-    def _entry_problems(self, plan: TpMonthlyPlan, owner: User, entries: list[tuple[date, str, int | None, int | None, int | None]],
-                        held: set[int], manager_id: int | None) -> list[str]:
+    def _entry_problems(self, plan: TpMonthlyPlan, owner: User, days: list[Day], held: set[int],
+                        options: list[int]) -> list[str]:
         problems: list[str] = []
         first = date(plan.plan_year, plan.plan_month, 1)
         last = date(plan.plan_year, plan.plan_month, calendar.monthrange(plan.plan_year, plan.plan_month)[1])
         seen: set[date] = set()
-        for work_date, day_type, area_id, request_id, working_with in entries:
+        allowed_with = set(options)
+        for work_date, day_type, area_ids, request_ids, with_ids in days:
             tag = work_date.isoformat()
             if not first <= work_date <= last:
                 problems.append(f"{tag}: the date is outside {_label(plan.plan_year, plan.plan_month)}")
@@ -420,24 +541,40 @@ class TourPlanService:
                 continue
             seen.add(work_date)
             if day_type != "WORKING":
-                if area_id or request_id or working_with:
+                if area_ids or request_ids or with_ids:
                     problems.append(f"{tag}: a {day_type.replace('_', ' ').lower()} cannot have an area or Working With")
                 continue
-            if bool(area_id) == bool(request_id):
-                problems.append(f"{tag}: choose exactly one working area (assigned area or new-area request)")
-            elif area_id and area_id not in held:
+            if not area_ids and not request_ids:
+                problems.append(f"{tag}: choose at least one working area (assigned area or new-area request)")
+            elif len(area_ids) + len(request_ids) > MAX_AREAS_PER_DAY:
+                problems.append(f"{tag}: choose at most {MAX_AREAS_PER_DAY} areas for a day")
+            if any(a not in held for a in area_ids):
                 problems.append(f"{tag}: the selected area is not assigned to you")
-            elif request_id:
+            for request_id in request_ids:
                 req = self.db.get(TpAreaRequest, request_id)
                 if (req is None or req.plan_id != plan.id or req.employee_id != owner.id
                         or req.status not in ("PENDING", "APPROVED") or req.planned_date != work_date):
                     problems.append(f"{tag}: the new-area request is not valid for this date")
-            if working_with is not None:
-                if plan.owner_role != "MR":
-                    problems.append(f"{tag}: Working With is not available on a Manager's plan")
-                elif manager_id is None or working_with != manager_id:
-                    problems.append(f"{tag}: Working With must be your own current Manager")
+            if len(with_ids) > MAX_WORKING_WITH_PER_DAY:
+                problems.append(f"{tag}: choose at most {MAX_WORKING_WITH_PER_DAY} Working With people")
+            elif owner.id in with_ids:
+                problems.append(f"{tag}: you cannot choose yourself as Working With")
+            elif any(w not in allowed_with for w in with_ids):
+                problems.append(
+                    f"{tag}: Working With must be your own current Manager or a colleague in your Manager's team"
+                    if plan.owner_role == "MR" else f"{tag}: Working With must be an MR in your own team"
+                )
         return problems
+
+    def _dates_with_history(self, entry_ids: list[int]) -> set[date]:
+        """Dates whose entry is referenced by change requests or history rows (those keep their entry for good)."""
+        if not entry_ids:
+            return set()
+        ids = {r[0] for r in self.db.query(TpChangeRequest.entry_id).filter(TpChangeRequest.entry_id.in_(entry_ids))}
+        ids |= {r[0] for r in self.db.query(TpHistory.entry_id).filter(TpHistory.entry_id.in_(entry_ids))}
+        if not ids:
+            return set()
+        return {r[0] for r in self.db.query(TpPlanEntry.work_date).filter(TpPlanEntry.id.in_(ids))}
 
     def save_my_plan(self, user: User, year: int, month: int, payload: PlanSave) -> PlanOut:
         self._require_owner(user)
@@ -470,7 +607,7 @@ class TourPlanService:
         )
         if plan:
             return self._plan_out(plan, admin)
-        shell = self._empty_plan(owner, year, month)
+        shell = self._empty_plan(owner, year, month, admin)
         shell.can_admin_edit = True
         shell.can_edit = False
         return shell
@@ -497,38 +634,49 @@ class TourPlanService:
         if payload.row_version is not None and payload.row_version != plan.row_version:
             self.db.rollback()
             raise _err(status.HTTP_409_CONFLICT, "This plan was changed by someone else. Reload it and try again.")
-        manager = self.active_manager(user.id) if plan.owner_role == "MR" else None
+        days = [_day_from_input(e) for e in payload.entries]
         problems = self._entry_problems(
-            plan, user,
-            [(e.work_date, e.day_type, e.area_id, e.area_request_id, e.working_with_user_id) for e in payload.entries],
-            active_assigned_area_ids(self.db, user.id), manager.id if manager else None,
+            plan, user, days, active_assigned_area_ids(self.db, user.id),
+            self.working_with_options(plan.owner_role, user.id),
         )
         if problems:
             self.db.rollback()
             raise _err(status.HTTP_422_UNPROCESSABLE_ENTITY, "; ".join(problems))
         existing = {e.work_date: e for e in self.db.query(TpPlanEntry).filter(TpPlanEntry.plan_id == plan.id)}
-        before = {d: (r.day_type, r.area_id, r.area_request_id, r.working_with_user_id, r.remarks)
-                  for d, r in existing.items()}
-        keep: set[date] = set()
-        for e in payload.entries:
-            keep.add(e.work_date)
-            row = existing.get(e.work_date)
+        stored = dict(zip(existing, self._stored_days(list(existing.values())), strict=True))
+        before = {d: (*stored[d][1:], r.remarks) for d, r in existing.items()}
+        remarks_of = {e.work_date: (e.remarks or "").strip() or None for e in payload.entries}
+        dropped = [row for d, row in existing.items() if d not in remarks_of]
+        locked = self._dates_with_history([row.id for row in dropped])
+        if locked:
+            self.db.rollback()
+            raise _err(status.HTTP_422_UNPROCESSABLE_ENTITY,
+                       "These dates have area change requests and cannot be removed (mark them as a non-working day "
+                       "instead): " + ", ".join(sorted(d.isoformat() for d in locked)))
+        for day in days:
+            row = existing.get(day[0])
             if row is None:
-                row = TpPlanEntry(plan_id=plan.id, work_date=e.work_date, created_by=actor.id)
-                self.db.add(row)
-            row.day_type = e.day_type
-            row.area_id = e.area_id if e.day_type == "WORKING" else None
-            row.area_request_id = e.area_request_id if e.day_type == "WORKING" else None
-            row.working_with_user_id = e.working_with_user_id if e.day_type == "WORKING" else None
-            row.remarks = (e.remarks or "").strip() or None
+                row = TpPlanEntry(plan_id=plan.id, work_date=day[0], created_by=actor.id)
+                self.db.add(row)  # flushed by _write_day once the day's fields satisfy CK_tpe_area_source
+            self._write_day(row, day, actor.id)
+            row.remarks = remarks_of[day[0]]
             row.updated_by = actor.id
-        for d, row in existing.items():
-            if d not in keep:
+        if dropped:
+            # Visits, refusal records and deviations keep their history but lose the link to a date that no
+            # longer exists (the foreign keys have no ON DELETE action: SQL Server rejects multiple cascade paths).
+            ids = [row.id for row in dropped]
+            self.db.query(DcrVisit).filter(DcrVisit.plan_entry_id.in_(ids)).update(
+                {DcrVisit.plan_entry_id: None}, synchronize_session=False)
+            self.db.query(TpVisitRejection).filter(TpVisitRejection.plan_entry_id.in_(ids)).update(
+                {TpVisitRejection.plan_entry_id: None}, synchronize_session=False)
+            self.db.query(RouteDeviation).filter(RouteDeviation.plan_entry_id.in_(ids)).update(
+                {RouteDeviation.plan_entry_id: None}, synchronize_session=False)
+            self.db.query(TpEntryArea).filter(TpEntryArea.entry_id.in_(ids)).delete(synchronize_session=False)
+            self.db.query(TpEntryWorkingWith).filter(TpEntryWorkingWith.entry_id.in_(ids)).delete(
+                synchronize_session=False)
+            for row in dropped:
                 self.db.delete(row)
-        after = {e.work_date: (e.day_type, e.area_id if e.day_type == "WORKING" else None,
-                               e.area_request_id if e.day_type == "WORKING" else None,
-                               e.working_with_user_id if e.day_type == "WORKING" else None,
-                               (e.remarks or "").strip() or None) for e in payload.entries}
+        after = {d[0]: (*(d[1:] if d[1] == "WORKING" else (d[1], [], [], [])), remarks_of[d[0]]) for d in days}
         added = sorted(d.isoformat() for d in after if d not in before)
         removed = sorted(d.isoformat() for d in before if d not in after)
         changed = sorted(d.isoformat() for d in after if d in before and after[d] != before[d])
@@ -567,6 +715,11 @@ class TourPlanService:
             raise _err(status.HTTP_409_CONFLICT, "This plan is already approved.")
         if not on_behalf:
             self._check_month_open(year, month)
+            if calendar_rules.cutoff_passed(self.db, year, month) and plan.cutoff_override_at is None:
+                deadline = calendar_rules.submission_deadline(self.db, year, month)
+                raise _err(status.HTTP_422_UNPROCESSABLE_ENTITY,
+                           f"The submission deadline for the {_label(year, month)} Tour Plan was "
+                           f"{deadline:%d %b %Y}. Ask your Admin to allow a late submission.")
         manager = self.active_manager(user.id) if plan.owner_role == "MR" else None
         if plan.owner_role == "MR" and manager is None:
             raise _err(status.HTTP_422_UNPROCESSABLE_ENTITY,
@@ -575,8 +728,8 @@ class TourPlanService:
         if not entries:
             raise _err(status.HTTP_422_UNPROCESSABLE_ENTITY, "Add at least one date before submitting the plan.")
         problems = self._entry_problems(
-            plan, user, [(e.work_date, e.day_type, e.area_id, e.area_request_id, e.working_with_user_id) for e in entries],
-            active_assigned_area_ids(self.db, user.id), manager.id if manager else None,
+            plan, user, self._stored_days(entries), active_assigned_area_ids(self.db, user.id),
+            self.working_with_options(plan.owner_role, user.id),
         )
         if problems:
             raise _err(status.HTTP_422_UNPROCESSABLE_ENTITY, "; ".join(problems))
@@ -592,7 +745,9 @@ class TourPlanService:
             return self._plan_out(self.db.get(TpMonthlyPlan, plan.id), actor)
         self._log(plan.id, "SUBMITTED", actor, from_status=previous, to_status="SUBMITTED",
                   detail={"submission": count, "reviewer_id": manager.id if manager else None,
-                          **({"on_behalf_of": user.id} if on_behalf else {})})
+                          **({"on_behalf_of": user.id} if on_behalf else {}),
+                          **({"late_submission_allowed_by": plan.cutoff_override_by}
+                             if plan.cutoff_override_at is not None else {})})
         label = _label(year, month)
         recipients = [manager.id] if manager else active_admin_ids(self.db)
         self.notifier.send(
@@ -640,8 +795,12 @@ class TourPlanService:
         if employee_id is not None:
             q = q.filter(TpMonthlyPlan.employee_id == employee_id)
         if area_id is not None:
-            q = q.filter(TpMonthlyPlan.id.in_(
-                self.db.query(TpPlanEntry.plan_id).filter(TpPlanEntry.area_id == area_id)))
+            q = q.filter(or_(
+                TpMonthlyPlan.id.in_(self.db.query(TpPlanEntry.plan_id).filter(TpPlanEntry.area_id == area_id)),
+                TpMonthlyPlan.id.in_(
+                    self.db.query(TpPlanEntry.plan_id).join(TpEntryArea, TpEntryArea.entry_id == TpPlanEntry.id)
+                    .filter(TpEntryArea.area_id == area_id)),
+            ))
         if manager_id is not None:
             q = q.filter(or_(
                 TpMonthlyPlan.reviewer_manager_id == manager_id,
@@ -704,9 +863,9 @@ class TourPlanService:
         if approve:
             held = active_assigned_area_ids(self.db, plan.employee_id)
             stale = sorted(
-                e.work_date.isoformat()
-                for e in self.db.query(TpPlanEntry).filter(TpPlanEntry.plan_id == plan.id, TpPlanEntry.area_id.isnot(None))
-                if e.area_id not in held
+                d[0].isoformat()
+                for d in self._stored_days(self.db.query(TpPlanEntry).filter(TpPlanEntry.plan_id == plan.id).all())
+                if any(a not in held for a in d[2])
             )
             if stale:
                 raise _err(status.HTTP_422_UNPROCESSABLE_ENTITY,
@@ -1043,14 +1202,13 @@ class TourPlanService:
         return self._area_requests_out(rows)
 
     # ================================================================== emergency change requests
-    def _effective_area_id(self, entry: TpPlanEntry) -> int | None:
-        if entry.area_id:
-            return entry.area_id
-        if entry.area_request_id:
-            req = self.db.get(TpAreaRequest, entry.area_request_id)
-            if req is not None and req.status == "APPROVED":
-                return req.area_id
-        return None
+    def _change_decider_ok(self, user: User, employee_id: int, owner_role: str) -> bool:
+        """Admin decides any request; an MR's request is also decided by the MR's current Manager (D3)."""
+        if user.id == employee_id:
+            return False
+        if _is_admin(user):
+            return True
+        return _role(user) == "MANAGER" and owner_role == "MR" and is_active_team_member(self.db, user.id, employee_id)
 
     def create_change_request(self, user: User, entry_id: int, payload: ChangeRequestCreate) -> ChangeRequestOut:
         self._require_owner(user)
@@ -1067,13 +1225,21 @@ class TourPlanService:
             raise _err(bad, "This date has already passed.")
         if usable_area(self.db, payload.to_area_id) is None:
             raise _err(bad, "The requested area does not exist or is inactive.")
-        current = self._effective_area_id(entry)
-        if current == payload.to_area_id:
-            raise _err(bad, "The requested area is the same as the approved area.")
+        current = self._effective_areas(entry)
+        if payload.to_area_id in current:
+            raise _err(bad, "The requested area is already in the approved plan for this date.")
+        if payload.from_area_id is not None:
+            if payload.from_area_id not in current:
+                raise _err(bad, "The area to replace is not in the approved plan for this date.")
+            from_area = payload.from_area_id
+        elif len(current) <= 1:
+            from_area = current[0] if current else None
+        else:
+            raise _err(bad, "This date has several areas. Choose which one to replace.")
         if (self.db.query(TpChangeRequest.id)
                 .filter(TpChangeRequest.entry_id == entry.id, TpChangeRequest.status == "PENDING").first()):
-            raise _err(status.HTTP_409_CONFLICT, "A change request for this date is already waiting for Admin.")
-        req = TpChangeRequest(entry_id=entry.id, employee_id=user.id, from_area_id=current,
+            raise _err(status.HTTP_409_CONFLICT, "A change request for this date is already waiting for a decision.")
+        req = TpChangeRequest(entry_id=entry.id, employee_id=user.id, from_area_id=from_area,
                               to_area_id=payload.to_area_id, reason=payload.reason.strip(), status="PENDING",
                               created_by=user.id)
         self.db.add(req)
@@ -1081,30 +1247,34 @@ class TourPlanService:
             self.db.flush()
         except IntegrityError:
             self.db.rollback()
-            raise _err(status.HTTP_409_CONFLICT, "A change request for this date is already waiting for Admin.") from None
+            raise _err(status.HTTP_409_CONFLICT,
+                       "A change request for this date is already waiting for a decision.") from None
         self._log(plan.id, "CHANGE_REQUESTED", user, entry_id=entry.id, change_request_id=req.id,
                   to_status="PENDING", remarks=req.reason,
-                  detail={"from_area_id": current, "to_area_id": payload.to_area_id, "date": entry.work_date})
+                  detail={"from_area_id": from_area, "to_area_id": payload.to_area_id, "date": entry.work_date})
+        manager = self.active_manager(user.id) if plan.owner_role == "MR" else None
         self.notifier.send(
-            active_admin_ids(self.db), title="Area change requested",
+            [manager.id] if manager else active_admin_ids(self.db), title="Area change requested",
             body=(f"{user.full_name} asked to change the approved area for {entry.work_date:%d %b %Y}. "
                   f"Reason: {req.reason}"),
             reference_id=f"tpcr:{req.id}:CREATED",
         )
         self.db.commit()
         self.notifier.flush_push()
-        return self._change_requests_out([req])[0]
+        return self._change_requests_out([req], user)[0]
 
-    def decide_change_request(self, admin: User, change_id: int, payload: ChangeRequestDecision) -> ChangeRequestOut:
-        if not _is_admin(admin):
-            raise _err(status.HTTP_403_FORBIDDEN, "Only an Admin can decide an area change request.")
+    def decide_change_request(self, user: User, change_id: int, payload: ChangeRequestDecision) -> ChangeRequestOut:
         req = self.db.get(TpChangeRequest, change_id)
         if req is None:
             raise _err(status.HTTP_404_NOT_FOUND, "Change request not found")
-        if req.status != "PENDING":
-            raise _err(status.HTTP_409_CONFLICT, f"This request is already {req.status.lower()}.")
         entry = self.db.get(TpPlanEntry, req.entry_id)
         plan = self.db.get(TpMonthlyPlan, entry.plan_id)
+        if not self._change_decider_ok(user, req.employee_id, plan.owner_role):
+            if _role(user) == "MANAGER" and plan.owner_role == "MR" and user.id != req.employee_id:
+                raise _err(status.HTTP_404_NOT_FOUND, "Change request not found")  # another team's request
+            raise _err(status.HTTP_403_FORBIDDEN, "You cannot decide this area change request.")
+        if req.status != "PENDING":
+            raise _err(status.HTTP_409_CONFLICT, f"This request is already {req.status.lower()}.")
         remarks = (payload.remarks or "").strip() or None
         bad = status.HTTP_422_UNPROCESSABLE_ENTITY
         if payload.decision == "REJECTED":
@@ -1118,55 +1288,83 @@ class TourPlanService:
             if usable_area(self.db, req.to_area_id) is None:
                 raise _err(bad, "The requested area no longer exists or is inactive.")
             if req.to_area_id not in active_assigned_area_ids(self.db, req.employee_id):
-                raise _err(bad, "Assign this area to the employee first (Employee Area Assignment), then approve.")
+                raise _err(bad, "The area is not assigned to the employee yet. Ask Admin to assign it "
+                                "(Employee Area Assignment), then approve.")
         changed = (
             self.db.query(TpChangeRequest)
             .filter(TpChangeRequest.id == req.id, TpChangeRequest.status == "PENDING")
-            .update({"status": payload.decision, "decided_by": admin.id, "decided_at": utc_now(),
-                     "decision_remarks": remarks, "updated_by": admin.id,
+            .update({"status": payload.decision, "decided_by": user.id, "decided_at": utc_now(),
+                     "decision_remarks": remarks, "updated_by": user.id,
                      "row_version": TpChangeRequest.row_version + 1}, synchronize_session=False)
         )
         if changed != 1:
             self.db.rollback()
             raise _err(status.HTTP_409_CONFLICT, "This request was already decided.")
-        if payload.decision == "APPROVED":  # one transaction: the request, the entry and the history together
-            entry.area_id = req.to_area_id
-            entry.area_request_id = None
-            entry.row_version += 1
-            entry.updated_by = admin.id
+        if payload.decision == "APPROVED":  # one transaction: the request, the day and the history together
+            self._apply_area_change(entry, req.from_area_id, req.to_area_id, user.id)
         self.db.expire(req)
-        self._log(plan.id, f"CHANGE_{payload.decision}", admin, entry_id=entry.id, change_request_id=req.id,
+        self._log(plan.id, f"CHANGE_{payload.decision}", user, entry_id=entry.id, change_request_id=req.id,
                   from_status="PENDING", to_status=payload.decision, remarks=remarks,
-                  detail={"from_area_id": req.from_area_id, "to_area_id": req.to_area_id, "date": entry.work_date})
+                  detail={"from_area_id": req.from_area_id, "to_area_id": req.to_area_id, "date": entry.work_date,
+                          "decided_as": "ADMIN" if _is_admin(user) else "MANAGER"})
         employee = self.db.get(User, req.employee_id)
+        manager = self.active_manager(req.employee_id) if plan.owner_role == "MR" else None
+        manager_id = manager.id if manager else None
         self.notifier.send(
-            [req.employee_id, plan.reviewer_manager_id if plan.owner_role == "MR" else None],
+            [req.employee_id, manager_id if manager_id != user.id else None],
             title=f"Area change {payload.decision.lower()}",
             body=(f"The area change for {entry.work_date:%d %b %Y} requested by {employee.full_name} was "
-                  f"{payload.decision.lower()} by Admin." + (f" Reason: {remarks}" if remarks else "")),
+                  f"{payload.decision.lower()} by {user.full_name}." + (f" Reason: {remarks}" if remarks else "")),
             reference_id=f"tpcr:{req.id}:{payload.decision}",
         )
         self.db.commit()
         self.notifier.flush_push()
-        return self._change_requests_out([req])[0]
+        return self._change_requests_out([req], user)[0]
 
-    def _change_requests_out(self, reqs: list[TpChangeRequest]) -> list[ChangeRequestOut]:
+    def _apply_area_change(self, entry: TpPlanEntry, from_area: int | None, to_area: int, actor_id: int) -> None:
+        """Replace ``from_area`` (an assigned area, or the area of an approved new-area request) by ``to_area``."""
+        areas, people = self._children([entry.id])
+        day = self._day_of(entry, areas, people)
+        area_ids, request_ids = list(day[2]), list(day[3])
+        if from_area in area_ids:
+            area_ids[area_ids.index(from_area)] = to_area
+        else:
+            replaced = False
+            for req in self.db.query(TpAreaRequest).filter(TpAreaRequest.id.in_(request_ids or [0])):
+                if req.area_id == from_area and req.status == "APPROVED":
+                    request_ids.remove(req.id)
+                    area_ids.insert(0, to_area)
+                    replaced = True
+                    break
+            if not replaced:
+                area_ids.insert(0, to_area)
+        self._write_day(entry, (day[0], day[1], list(dict.fromkeys(area_ids)), request_ids, day[4]), actor_id)
+        entry.row_version += 1
+        entry.updated_by = actor_id
+
+    def _change_requests_out(self, reqs: list[TpChangeRequest], viewer: User | None = None) -> list[ChangeRequestOut]:
         if not reqs:
             return []
         entries = {e.id: e for e in self.db.query(TpPlanEntry).filter(TpPlanEntry.id.in_({r.entry_id for r in reqs}))}
+        plans = {p.id: p for p in self.db.query(TpMonthlyPlan).filter(
+            TpMonthlyPlan.id.in_({e.plan_id for e in entries.values()} or {0}))}
         users = self._users({r.employee_id for r in reqs} | {r.decided_by for r in reqs})
         refs = area_refs(self.db, {r.from_area_id for r in reqs} | {r.to_area_id for r in reqs})
-        return [
-            ChangeRequestOut(
-                id=r.id, entry_id=r.entry_id, plan_id=entries[r.entry_id].plan_id if r.entry_id in entries else None,
-                work_date=entries[r.entry_id].work_date if r.entry_id in entries else None,
+        out = []
+        for r in reqs:
+            entry = entries.get(r.entry_id)
+            plan = plans.get(entry.plan_id) if entry else None
+            can = (viewer is not None and plan is not None and r.status == "PENDING"
+                   and self._change_decider_ok(viewer, r.employee_id, plan.owner_role))
+            out.append(ChangeRequestOut(
+                id=r.id, entry_id=r.entry_id, plan_id=entry.plan_id if entry else None,
+                work_date=entry.work_date if entry else None,
                 employee=_person(users.get(r.employee_id)), from_area=refs.get(r.from_area_id),
                 to_area=refs.get(r.to_area_id), reason=r.reason, status=r.status, created_at=r.created_at,
                 decided_by=_person(users.get(r.decided_by)), decided_at=r.decided_at,
-                decision_remarks=r.decision_remarks,
-            )
-            for r in reqs
-        ]
+                decision_remarks=r.decision_remarks, can_decide=can,
+            ))
+        return out
 
     def list_change_requests(self, user: User, *, status_filter: str | None, employee_id: int | None,
                              skip: int, limit: int) -> list[ChangeRequestOut]:
@@ -1178,7 +1376,59 @@ class TourPlanService:
             q = q.filter(TpChangeRequest.status == status_filter.upper())
         if employee_id is not None:
             q = q.filter(TpChangeRequest.employee_id == employee_id)
-        return self._change_requests_out(q.order_by(TpChangeRequest.id.desc()).offset(skip).limit(limit).all())
+        return self._change_requests_out(q.order_by(TpChangeRequest.id.desc()).offset(skip).limit(limit).all(), user)
+
+    # ================================================================== cutoff override and pre-fill
+    def override_cutoff(self, admin: User, employee_id: int, year: int, month: int, payload: CutoffOverride) -> PlanOut:
+        """Admin lets one plan be submitted after the submission cutoff. Logged in the plan history and audit."""
+        owner = self._admin_target(admin, employee_id)
+        if not calendar_rules.cutoff_passed(self.db, year, month):
+            raise _err(status.HTTP_409_CONFLICT, "The submission deadline has not passed; no override is needed.")
+        plan = self._get_or_create_plan(owner, year, month, admin)
+        if plan.status not in EDITABLE:
+            raise _err(status.HTTP_409_CONFLICT, f"This plan is {plan.status.lower()}; no override is needed.")
+        if plan.cutoff_override_at is not None:
+            return self._plan_out(plan, admin)
+        remarks = payload.remarks.strip()
+        plan.cutoff_override_by = admin.id
+        plan.cutoff_override_at = utc_now()
+        plan.cutoff_override_reason = remarks
+        plan.updated_by = admin.id
+        plan.row_version += 1
+        deadline = calendar_rules.submission_deadline(self.db, year, month)
+        self._log(plan.id, "CUTOFF_OVERRIDE", admin, from_status=plan.status, to_status=plan.status, remarks=remarks,
+                  detail={"deadline": deadline, "on_behalf_of": owner.id})
+        AuditService.record(self.db, user_id=admin.id, module="TOUR_PLAN", action="CUTOFF_OVERRIDE",
+                            entity_type="TpMonthlyPlan", entity_id=str(plan.id),
+                            summary=f"Allowed late submission of {owner.full_name}'s {_label(year, month)} Tour Plan")
+        self.notifier.send(
+            [owner.id], title="Late Tour Plan submission allowed",
+            body=(f"{admin.full_name} allowed you to submit the {_label(year, month)} Tour Plan after the deadline. "
+                  f"Reason: {remarks}"),
+            reference_id=f"tp:{plan.id}:CUTOFF_OVERRIDE",
+        )
+        self.db.commit()
+        self.notifier.flush_push()
+        self.db.refresh(plan)
+        return self._plan_out(plan, admin)
+
+    def prefill(self, user: User, year: int, month: int, employee_id: int | None = None) -> PrefillOut:
+        """Suggested holidays, weekly offs, approved leave and approved meetings of a month. Saves nothing."""
+        if employee_id is not None:
+            if not _is_admin(user):
+                raise _err(status.HTTP_403_FORBIDDEN, "Only Admin can manage a plan on behalf of an employee.")
+            target = self.db.get(User, employee_id)
+            if target is None or target.is_deleted:
+                raise _err(status.HTTP_404_NOT_FOUND, "Employee not found")
+        elif _is_admin(user):
+            target = None  # Admin has no plan of their own
+        else:
+            self._require_owner(user)
+            target = user
+        if target is None or _role(target) not in OWNER_ROLES:
+            return PrefillOut(year=year, month=month, days=[])
+        return PrefillOut(year=year, month=month,
+                          days=calendar_rules.prefill_days(self.db, target.id, year, month))
 
     # ================================================================== failed-visit log
     def list_visit_rejections(self, user: User, *, reason_code: str | None, employee_id: int | None,

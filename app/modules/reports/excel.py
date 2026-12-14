@@ -220,6 +220,10 @@ class ReportExcelGenerator:
             else:
                 ws.column_dimensions[letter].width = min(max_len + 4, 25)
 
+        if self.meta.footer:
+            note = ws.cell(row=ws.max_row + 2, column=1, value=self.meta.footer)
+            note.font = Font(italic=True, size=9, color="555555")
+
     def _populate_by_date_sheet(self, ws: Any, items: list[dict[str, Any]]) -> None:
         """R01 DCR Detailed: Daily Subtotals breakdown sheet."""
         ws.views.sheetView[0].showGridLines = True

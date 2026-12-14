@@ -151,6 +151,11 @@ class DcrRepository:
         remarks: str | None = None,
         status: str = "SUBMITTED",
         client_uuid: str | None = None,
+        plan_entry_id: int | None = None,
+        visit_area_id: int | None = None,
+        is_off_plan: bool | None = None,
+        off_plan_reason: str | None = None,
+        deviation_id: int | None = None,
     ) -> DcrVisit:
         """Create primary DCR visit row."""
         dcr = DcrVisit(
@@ -177,6 +182,11 @@ class DcrRepository:
             remarks=remarks,
             status=status,
             client_uuid=client_uuid or str(uuid.uuid4()),
+            plan_entry_id=plan_entry_id,
+            visit_area_id=visit_area_id,
+            is_off_plan=is_off_plan,
+            off_plan_reason=off_plan_reason,
+            deviation_id=deviation_id,
         )
         self.db.add(dcr)
         self.db.flush()

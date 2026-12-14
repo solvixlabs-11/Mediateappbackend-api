@@ -206,8 +206,10 @@ class DcrService:
             distance_meters = 0.0
             is_verified = True
 
-        # 4. Create DCR Visit
+        # 4. Create DCR Visit, tagged with the Monthly Tour Plan day / area (tagging never blocks the visit)
+        plan_tags = TourPlanEnforcement(self.db).plan_tags(current_user, payload.dcr_date, payload)
         dcr = self.repo.create_dcr_visit(
+            **plan_tags,
             user_id=current_user.id,
             dcr_date=payload.dcr_date,
             customer_type=payload.customer_type,

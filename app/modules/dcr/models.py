@@ -3,6 +3,7 @@
 from datetime import date, datetime
 
 from sqlalchemy import (
+    BigInteger,
     Boolean,
     Date,
     DateTime,
@@ -138,6 +139,23 @@ class DcrVisit(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
     updated_at: Mapped[datetime] = mapped_column(
         DateTime, default=datetime.utcnow, onupdate=datetime.utcnow
+    )
+
+    # Monthly Tour Plan tags, set when the visit is recorded (migration x8f9a0b1c2d3). All NULL on visits recorded
+    # before then. ``is_off_plan`` NULL = not evaluated (Admin, hospital, older visits); the reason uses the same
+    # codes as Tour Plan enforcement (NO_APPROVED_PLAN, NOT_WORKING_DAY, AREA_NOT_AUTHORISED,
+    # CUSTOMER_AREA_MISSING, TOUR_AREA_MISMATCH). Tagging never blocks a visit; only enforcement (setting) does.
+    plan_entry_id: Mapped[int | None] = mapped_column(
+        BigInteger, ForeignKey("tp_plan_entries.id", name="fk_dcr_visits_plan_entry_id"), nullable=True, index=True
+    )
+    visit_area_id: Mapped[int | None] = mapped_column(
+        BigInteger, ForeignKey("areas.id", name="fk_dcr_visits_visit_area_id"), nullable=True, index=True
+    )
+    is_off_plan: Mapped[bool | None] = mapped_column(Boolean, nullable=True)
+    off_plan_reason: Mapped[str | None] = mapped_column(String(30), nullable=True)
+    # An off-plan visit covered by the employee's deviation for that day (pending or approved), migration y9a0b1c2d3e4
+    deviation_id: Mapped[int | None] = mapped_column(
+        BigInteger, ForeignKey("route_deviations.id", name="fk_dcr_visits_deviation_id"), nullable=True, index=True
     )
 
     # Soft Delete Audit Columns (Wave W7)

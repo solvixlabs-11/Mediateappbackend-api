@@ -34,14 +34,15 @@ def test_navigation_menu_admin(client: TestClient) -> None:
     assert response.status_code == 200, response.text
     data = response.json()
 
-    # 61 inventory entries minus the four legacy Tour Plan screens replaced by "Monthly Tour Plans".
-    assert data["totalItems"] == 57
-    assert data["permittedItems"] == 57
+    # 61 inventory entries minus the five legacy Tour Plan screens replaced by "Monthly Tour Plans".
+    assert data["totalItems"] == 56
+    assert data["permittedItems"] == 56
     keys = {i["key"] for i in data["allItems"]}
     assert "utility-manage-routes-monthly-tour-plan" in keys
     for legacy in (
         "utility-manage-routes-tour-plan",
         "utility-manage-routes-tour-plan-lock",
+        "utility-manage-routes-std-route-chart",
         "utility-manage-routes-tour-plan-status",
         "detail-reports-tour-plan",
     ):

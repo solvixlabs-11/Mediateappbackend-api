@@ -172,14 +172,18 @@ def test_customer_created_by_mr_or_manager_is_assigned_to_the_creator(client: Te
     assert by_mr not in {r["customer_id"] for r in review if r["customer_type"] == ctype}
 
 
-# ------------------------------------------------------------------ default mode keeps today's lists
-def test_default_mode_is_creator_so_nothing_is_empty_before_assignment(client: TestClient, team: Team) -> None:
-    assert scope_module.access_mode() == "creator"
+# ------------------------------------------------------------------ creator-only mode (legacy switch)
+def test_creator_mode_ignores_assignments(client: TestClient, team: Team, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(scope_module, "access_mode", lambda: "creator")
     cid = _make(client, team.mr_a, "DOCTOR")
     assert cid in _listed(client, team.mr_a, "DOCTOR")
     admin_made = _make(client, team.admin, "DOCTOR")
     _assign_customer(client, team.admin, "DOCTOR", admin_made, team.id_a)
-    assert admin_made not in _listed(client, team.mr_a, "DOCTOR")  # creator rule still decides until the switch
+    assert admin_made not in _listed(client, team.mr_a, "DOCTOR")  # creator rule only, when asked for
+
+
+def test_default_mode_is_both(client: TestClient, team: Team) -> None:
+    assert scope_module.access_mode() == "both"
 
 
 # ------------------------------------------------------------------ assignment-mode visibility

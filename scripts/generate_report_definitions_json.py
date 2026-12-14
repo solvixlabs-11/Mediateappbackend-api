@@ -847,6 +847,45 @@ REPORTS = [
     }
 ]
 
+def _apply_phase3(reports):
+    """Phase 3: retire promotional_call (sample-based visit types) and MR_Wise_Details (never defined); rename the old
+    MR Wise Visit Detail to Visit List and add the coverage report under the old name; add Planned vs Actual and
+    Field Force Health."""
+    out = [r for r in reports if r["key"] not in ("promotional_call", "mr_wise_details", "visit_list",
+                                                  "planned_vs_actual", "field_force_health")]
+    month_fields = [
+        {"name": "month", "label": "Month", "type": "month", "required": True},
+        {"name": "financial_year", "label": "Financial Year", "type": "financial_year", "required": True},
+        {"name": "employees", "label": "Employees", "type": "multi_select", "source": "employees",
+         "helper_text": "By default all are considered as selected"},
+        {"name": "filter", "label": "Filter", "type": "select", "options": ["ALL", "ACTIVE", "INACTIVE"],
+         "default": "ACTIVE"},
+    ]
+    base = {"unavailable_reason": None, "status": "AVAILABLE", "formats": ["screen", "xlsx", "pdf"],
+            "data_as_of_source": None}
+    for r in out:
+        if r["key"] == "mr_wise_visit_detail":
+            visit_list = dict(r, key="visit_list", name="Visit List",
+                              description="Every visit with its details, grouped by employee and date.")
+            r.update(name="MR Wise Visit Detail", allowed_roles=["ADMIN", "MANAGER"],
+                     description="Customers assigned to each employee against those visited in the month; shows who was missed.",
+                     filter_schema={"fields": [dict(f) for f in month_fields]})
+    out.append(visit_list)
+    out.append(dict(base, key="planned_vs_actual", name="Planned vs Actual", group="Plans & HR", sort_order=32,
+                    description="Approved tour plan day by day against the visits made: on-plan, off-plan and deviations.",
+                    allowed_roles=["ADMIN", "MANAGER"], filter_schema={"fields": [dict(f) for f in month_fields]}))
+    out.append(dict(base, key="field_force_health", name="Field Force Health", group="Plans & HR", sort_order=33,
+                    description="Per employee for the month: plan status, attendance, visits per day, off-plan share, refused visits.",
+                    allowed_roles=["ADMIN", "MANAGER"], filter_schema={"fields": [dict(f) for f in month_fields]}))
+    for r in out:  # the Financial Year dropdown reads the FINANCIAL_YEAR master items
+        for f in r["filter_schema"].get("fields", []):
+            if f.get("type") == "financial_year":
+                f.setdefault("source", "financial_years")
+    return out
+
+
+REPORTS = _apply_phase3(REPORTS)
+
 if __name__ == "__main__":
     out_path = Path("E:/Mediate/Mediateappbackend-api/seed/data/report_definitions.json")
     out_path.parent.mkdir(parents=True, exist_ok=True)

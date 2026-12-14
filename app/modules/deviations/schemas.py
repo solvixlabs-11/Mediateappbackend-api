@@ -41,3 +41,4 @@ class DeviationResponse(BaseModel):
     decided_at: datetime | None = None
     decision_remarks: str | None = None
     created_at: datetime
+    plan_entry_id: int | None = None  # the approved Tour Plan day this deviation departs from

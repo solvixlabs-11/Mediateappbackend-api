@@ -160,6 +160,14 @@ class ReportPdfGenerator:
         else:
             story.append(self._build_data_table(items, printable_width))
 
+        if self.meta.footer:
+            story.append(Spacer(1, 8))
+            story.append(Paragraph(
+                self.meta.footer.replace("&", "&amp;").replace("<", "&lt;"),
+                ParagraphStyle("report_footer_note", fontName="Helvetica-Oblique", fontSize=8, leading=10,
+                               textColor=colors.HexColor("#555555")),
+            ))
+
         # Custom canvas with report key for footer
         def canvas_maker(*args: Any, **kwargs: Any) -> NumberedCanvas:
             canv = NumberedCanvas(*args, **kwargs)

@@ -10,6 +10,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from tests.auth_helpers import create_account, sign_in
+from tests.legacy_tours import legacy_tour
 
 PASSWORD = "Password@123"
 _day_offsets = itertools.count(500, 20)
@@ -42,15 +43,12 @@ def _create_user(
 
 def _submit_tour(client: TestClient, headers: dict[str, str]) -> int:
     start = dt.date.today() + dt.timedelta(days=next(_day_offsets))
-    res = client.post(
-        "/api/v1/tours",
-        headers=headers,
-        json={
-            "title": "Sec tour",
-            "start_date": start.isoformat(),
-            "end_date": (start + dt.timedelta(days=2)).isoformat(),
-        },
-    )
+    # MR/Manager can no longer POST /tours (retired for the Monthly Tour Plan); existing tours are still decided.
+    res = legacy_tour(client, headers, {
+        "title": "Sec tour",
+        "start_date": start.isoformat(),
+        "end_date": (start + dt.timedelta(days=2)).isoformat(),
+    })
     assert res.status_code == 201, res.text
     return int(res.json()["approval_request_id"])
 

@@ -14,7 +14,7 @@ from app.modules.customers.models import Chemist, Doctor, Stockist
 from app.modules.customers.scope import scope_filter, scope_for_user
 from app.modules.leaves.models import LeaveRequest
 from app.modules.territories.models import UserTerritoryAssignment
-from app.modules.tours.models import StandardRouteChart, TourProgram
+from app.modules.tours.models import TourProgram
 from app.modules.users.models import ManagerMRAssignment, User
 from app.modules.workflow.schemas import WorkflowItemResponse, WorkflowSummaryResponse
 
@@ -127,12 +127,6 @@ class WorkflowService:
             total_active = self._customers(Stockist, current_user).filter(Stockist.is_active == True).count()  # noqa: E712
             total_pending = self._customers(Stockist, current_user).filter(Stockist.is_active == False).count()  # noqa: E712
             return WorkflowSummaryResponse(module=module, drafts=0, applied=total_active, received=total_pending)
-
-        elif norm_mod in ("standard-route-charts", "standardroutecharts", "route-charts", "std-route-chart", "routes"):
-            drafts = self.db.query(StandardRouteChart).filter(StandardRouteChart.status == "DRAFT").count()
-            applied = self.db.query(StandardRouteChart).filter(StandardRouteChart.status == "APPLIED").count()
-            received = self.db.query(StandardRouteChart).filter(StandardRouteChart.status.in_(["APPLIED", "PENDING"])).count()
-            return WorkflowSummaryResponse(module=module, drafts=drafts, applied=applied, received=received)
 
         return WorkflowSummaryResponse(module=module, drafts=0, applied=0, received=0)
 
@@ -406,51 +400,6 @@ class WorkflowService:
                         resolved_by_emp_name=resolved_by_emp_name,
                         resolved_by_terr_name=resolved_by_terr_name,
                         resolved_by_terr_code=resolved_by_terr_code,
-                    )
-                )
-            return items
-
-        elif norm_mod in ("standard-route-charts", "standardroutecharts", "route-charts", "std-route-chart", "routes"):
-            q = (
-                self.db.query(StandardRouteChart)
-                .options(joinedload(StandardRouteChart.employee))
-            )
-            if norm_box == "drafts":
-                q = q.filter(StandardRouteChart.status == "DRAFT")
-            elif norm_box == "applied":
-                q = q.filter(StandardRouteChart.status.in_(["APPLIED", "APPROVED", "REJECTED"]))
-            else:  # received
-                q = q.filter(StandardRouteChart.status.in_(["APPLIED", "PENDING"]))
-
-            if search:
-                s = f"%{search.strip()}%"
-                q = q.join(StandardRouteChart.employee, isouter=True).filter(
-                    or_(
-                        StandardRouteChart.name.ilike(s),
-                        StandardRouteChart.city.ilike(s),
-                        User.full_name.ilike(s),
-                    )
-                )
-
-            records = q.order_by(StandardRouteChart.created_at.desc()).offset(skip).limit(limit).all()
-            for r in records:
-                items.append(
-                    WorkflowItemResponse(
-                        id=r.id,
-                        module="standard-route-charts",
-                        entity_type="ROUTE_CHART",
-                        entity_id=r.id,
-                        title=r.name,
-                        requester_id=r.emp_id or 0,
-                        requester_name=r.employee.full_name if r.employee else "Unassigned",
-                        details=f"City: {r.city or 'N/A'} | Allowance: {r.allowance} | Mode: {r.mode} | Field Type: {r.field_type}",
-                        status=r.status,
-                        created_at=r.created_at,
-                        updated_at=r.updated_at,
-                        actions=["view", "approve", "reject"] if is_approver else ["view"],
-                        description=r.name,
-                        from_emp_name=r.employee.full_name if r.employee else None,
-                        date=r.created_at.strftime("%d-%m-%Y") if r.created_at else None,
                     )
                 )
             return items

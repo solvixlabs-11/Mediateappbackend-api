@@ -1,4 +1,4 @@
-"""Report definitions loader importing all 32 NOW report definitions."""
+"""Report definitions loader importing all report definitions."""
 
 from app.modules.reports.definitions.chemist_list import ChemistListReport
 from app.modules.reports.definitions.daily_call_report import DailyCallReport
@@ -13,6 +13,7 @@ from app.modules.reports.definitions.doctor_list import DoctorListReport
 from app.modules.reports.definitions.doctor_monthly_summary import MrDoctorWiseMonthlySummaryReport
 from app.modules.reports.definitions.doctor_type_wise import DoctorTypeWiseReport
 from app.modules.reports.definitions.doctor_yearly_summary import MrDoctorWiseYearlySummaryReport
+from app.modules.reports.definitions.field_force_health import FieldForceHealthReport
 from app.modules.reports.definitions.km_report import KmReport
 from app.modules.reports.definitions.leave_report import LeaveReport
 from app.modules.reports.definitions.management_summary import ManagementSummaryReport
@@ -23,7 +24,7 @@ from app.modules.reports.definitions.mr_wise_visit_detail import MrWiseVisitDeta
 from app.modules.reports.definitions.not_login_web import MrWiseNotLoginWebReport
 from app.modules.reports.definitions.not_seen_doctor import MrWiseNotSeenDoctorReport
 from app.modules.reports.definitions.pending_dcr import PendingDcrReport
-from app.modules.reports.definitions.promotional_call import MrWisePromotionalCallReport
+from app.modules.reports.definitions.planned_vs_actual import PlannedVsActualReport
 from app.modules.reports.definitions.route_master import RouteMasterReport
 from app.modules.reports.definitions.territory_hierarchy_report import TerritoryHierarchyReport
 from app.modules.reports.definitions.tour_plan_report import TourPlanReport
@@ -34,8 +35,12 @@ from app.modules.reports.definitions.unassigned_customers_division import (
 from app.modules.reports.definitions.unassigned_mr_customer import UnassignedMrCustomerReport
 from app.modules.reports.definitions.unassigned_mr_division import UnassignedMrDivisionReport
 from app.modules.reports.definitions.visit_analysis import VisitAnalysisReport
+from app.modules.reports.definitions.visit_list import VisitListReport
 
 __all__ = [
+    "VisitListReport",
+    "PlannedVsActualReport",
+    "FieldForceHealthReport",
     "DailyCallReport",
     "MrWiseVisitDetailReport",
     "MrDailyPunchingReport",
@@ -43,7 +48,6 @@ __all__ = [
     "MrWiseVisitsAnalysisReport",
     "MrDesignationWiseVisitsAnalysisReport",
     "MrWiseDoctorChemistCallReport",
-    "MrWisePromotionalCallReport",
     "MrDeviationReport",
     "PendingDcrReport",
     "ManagementSummaryReport",

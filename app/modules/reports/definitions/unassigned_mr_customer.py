@@ -6,10 +6,10 @@ from typing import Any
 from sqlalchemy import select, true
 from sqlalchemy.orm import Session
 
+from app.modules.customers.models import CustomerAssignment
 from app.modules.reports.base import BaseReport
 from app.modules.reports.engine.registry import ReportEngineRegistry
 from app.modules.reports.schemas import ReportColumn
-from app.modules.territories.models import UserTerritoryAssignment
 from app.modules.users.models import Role, User
 
 
@@ -30,10 +30,8 @@ class UnassignedMrCustomerReport(BaseReport):
         ]
 
     def run_query(self, db: Session, filters: Any, user_ids: list[int] | None, start_utc: datetime | None, end_utc: datetime | None) -> list[dict[str, Any]]:
-        # MRs (role code) with no active territory assignment; User has no territory_id column.
-        assigned = select(UserTerritoryAssignment.user_id).where(
-            UserTerritoryAssignment.unassigned_at.is_(None)
-        )
+        # MRs with no active customer assignment (customer_assignments is the source of truth, not territories).
+        assigned = select(CustomerAssignment.employee_id).where(CustomerAssignment.is_active == true())
         users_q = (
             select(User)
             .join(Role, Role.id == User.role_id)
@@ -46,7 +44,7 @@ class UnassignedMrCustomerReport(BaseReport):
         for u in users:
             rows.append({
                 "employee": u.full_name,
-                "emp_code": u.employee_code,
+                "emp_code": u.registration_code or u.employee_code,
                 "designation": getattr(u, "designation", "MR") or "MR",
                 "status": "NO_CUSTOMERS",
             })

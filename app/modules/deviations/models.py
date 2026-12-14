@@ -34,6 +34,11 @@ class RouteDeviation(Base, StandardAuditMixin):
     )
     decided_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     decision_remarks: Mapped[str | None] = mapped_column(Text, nullable=True)
+    # The Monthly Tour Plan day this deviation departs from (the employee's approved entry for that date, if any)
+    plan_entry_id: Mapped[int | None] = mapped_column(
+        BigInteger, ForeignKey("tp_plan_entries.id", name="fk_route_deviations_plan_entry_id"), nullable=True,
+        index=True,
+    )
 
     user: Mapped[User] = relationship("User", foreign_keys=[user_id])  # type: ignore # noqa: F821
     decided_by: Mapped[User | None] = relationship(  # type: ignore # noqa: F821

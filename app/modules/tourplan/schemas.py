@@ -9,7 +9,7 @@ from pydantic import BaseModel, Field, field_validator
 
 from app.modules.employee_areas.schemas import AreaRef
 
-DayType = Literal["WORKING", "WEEKLY_OFF", "HOLIDAY"]
+DayType = Literal["WORKING", "WEEKLY_OFF", "HOLIDAY", "LEAVE", "MEETING"]
 PlanStatus = Literal["NOT_CREATED", "DRAFT", "SUBMITTED", "APPROVED", "REJECTED", "RETURNED"]
 RequestStatus = Literal["PENDING", "APPROVED", "REJECTED", "WITHDRAWN"]
 AreaKind = Literal["ASSIGNED", "REQUEST_PENDING", "REQUEST_APPROVED", "REQUEST_REJECTED", "REQUEST_WITHDRAWN"]
@@ -24,12 +24,29 @@ class TourPlanPersonRef(BaseModel):
 
 # ----------------------------------------------------------------------------------- requests
 class EntryInput(BaseModel):
+    """One plan day. A working day has one or more areas (assigned areas and/or new-area requests) and zero or more
+    Working With people. The single ``area_id`` / ``area_request_id`` / ``working_with_user_id`` fields are still
+    accepted (older clients); they are merged with the lists, in front of them."""
+
     work_date: date
     day_type: DayType = "WORKING"
     area_id: int | None = None
     area_request_id: int | None = None
     working_with_user_id: int | None = None
+    area_ids: list[int] = Field(default_factory=list, max_length=10)
+    area_request_ids: list[int] = Field(default_factory=list, max_length=10)
+    working_with_user_ids: list[int] = Field(default_factory=list, max_length=10)
     remarks: str | None = Field(default=None, max_length=255)
+
+    def all_area_ids(self) -> list[int]:
+        return list(dict.fromkeys([*([self.area_id] if self.area_id else []), *self.area_ids]))
+
+    def all_request_ids(self) -> list[int]:
+        return list(dict.fromkeys([*([self.area_request_id] if self.area_request_id else []), *self.area_request_ids]))
+
+    def all_working_with(self) -> list[int]:
+        return list(dict.fromkeys(
+            [*([self.working_with_user_id] if self.working_with_user_id else []), *self.working_with_user_ids]))
 
 
 class PlanSave(BaseModel):
@@ -80,7 +97,13 @@ class AreaRequestDecision(BaseModel):
 
 class ChangeRequestCreate(BaseModel):
     to_area_id: int
+    # Which of the day's areas to replace; may be left out when the day has only one area.
+    from_area_id: int | None = None
     reason: str = Field(min_length=3, max_length=500)
+
+
+class CutoffOverride(BaseModel):
+    remarks: str = Field(min_length=3, max_length=500)
 
 
 class ChangeRequestDecision(BaseModel):
@@ -89,7 +112,18 @@ class ChangeRequestDecision(BaseModel):
 
 
 # ----------------------------------------------------------------------------------- responses
+class EntryAreaOut(BaseModel):
+    area: AreaRef | None = None
+    area_kind: AreaKind | None = None
+    area_request_id: int | None = None
+    area_request_status: RequestStatus | None = None
+    requested_area_name: str | None = None
+
+
 class EntryOut(BaseModel):
+    """``area`` / ``area_kind`` / ``working_with`` describe the day's FIRST area and person (older clients);
+    ``areas`` and ``working_with_people`` are the full lists."""
+
     id: int
     work_date: date
     day_type: DayType
@@ -99,8 +133,11 @@ class EntryOut(BaseModel):
     area_request_status: RequestStatus | None = None
     requested_area_name: str | None = None
     working_with: TourPlanPersonRef | None = None
+    areas: list[EntryAreaOut] = Field(default_factory=list)
+    working_with_people: list[TourPlanPersonRef] = Field(default_factory=list)
     remarks: str | None = None
     pending_change_request_id: int | None = None
+    deviations: int = 0
 
 
 class AreaRequestOut(BaseModel):
@@ -143,6 +180,7 @@ class ChangeRequestOut(BaseModel):
     decided_by: TourPlanPersonRef | None = None
     decided_at: datetime | None = None
     decision_remarks: str | None = None
+    can_decide: bool = False
 
 
 class PlanSummary(BaseModel):
@@ -163,6 +201,8 @@ class PlanSummary(BaseModel):
     pending_area_requests: int = 0
     weekly_offs: int = 0
     holidays: int = 0
+    leaves: int = 0
+    meetings: int = 0
     can_decide: bool = False
     can_return: bool = False
     can_reopen: bool = False
@@ -177,6 +217,29 @@ class PlanOut(PlanSummary):
     area_requests: list[AreaRequestOut] = Field(default_factory=list)
     can_edit: bool = False
     row_version: int = 1
+    # who the owner may choose as Working With (MR: own Manager and team-mates; Manager: own team's MRs)
+    working_with_options: list[TourPlanPersonRef] = Field(default_factory=list)
+    # submission cutoff (setting tour_plan.submission_cutoff_day; None = no cutoff)
+    submission_deadline: date | None = None
+    cutoff_passed: bool = False
+    cutoff_override: bool = False
+    cutoff_override_reason: str | None = None
+    can_override_cutoff: bool = False
+
+
+class PrefillDay(BaseModel):
+    work_date: date
+    day_type: DayType
+    source: Literal["HOLIDAY", "WEEKLY_OFF", "LEAVE", "MEETING"]
+    label: str
+
+
+class PrefillOut(BaseModel):
+    """Suggested non-working days for a month. Nothing is saved: the client merges them into the draft."""
+
+    year: int
+    month: int
+    days: list[PrefillDay]
 
 
 class PlanList(BaseModel):

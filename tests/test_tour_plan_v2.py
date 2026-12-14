@@ -3,7 +3,8 @@
 Rules under test
 * Areas come only from ``employee_area_assignments`` (Admin controlled); a plan can never use another area.
 * An MR's plan is approved by the MR's CURRENT Manager, a Manager's plan by Admin; nobody decides their own.
-* New-area and area-change requests are decided by Admin only and never assign or change anything by themselves.
+* New-area requests are decided by Admin only; an MR's area-change request by the MR's current Manager (or Admin),
+  a Manager's by Admin (D3). Neither ever assigns an area by itself.
 * With ``tour_plan.enforcement`` ON a visit must follow today's approved plan (server date, customer area).
 """
 
@@ -235,7 +236,7 @@ def test_assignment_table_constraints(client: TestClient, team: Team) -> None:
         db.rollback()
 
 
-def test_working_with_is_limited_to_own_current_manager(client: TestClient, team: Team) -> None:
+def test_working_with_is_own_manager_or_a_team_colleague(client: TestClient, team: Team) -> None:
     year, month = _next_month()
     a1 = _areas(1)[0]
     _give(client, team.admin, team.id_a, a1)
@@ -247,7 +248,11 @@ def test_working_with_is_limited_to_own_current_manager(client: TestClient, team
     other = _save(client, team.mr_a, year, month, [_entry(_day(year, month, 1), a1, working_with_user_id=team.id_mgr_b)])
     assert other.status_code == 422 and "own current Manager" in other.text
     peer = _save(client, team.mr_a, year, month, [_entry(_day(year, month, 1), a1, working_with_user_id=team.id_b)])
-    assert peer.status_code == 422
+    assert peer.status_code == 200, peer.text  # D2: a colleague in the same Manager's team is allowed
+    outsider = _save(client, team.mr_a, year, month, [_entry(_day(year, month, 1), a1, working_with_user_id=team.id_c)])
+    assert outsider.status_code == 422 and "colleague in your Manager's team" in outsider.text
+    myself = _save(client, team.mr_a, year, month, [_entry(_day(year, month, 1), a1, working_with_user_id=team.id_a)])
+    assert myself.status_code == 422
 
 
 def test_mr_without_manager_cannot_submit(client: TestClient, admin_headers: dict) -> None:
@@ -357,7 +362,12 @@ def test_manager_plans_for_themselves_and_admin_approves(client: TestClient, tea
     assert mine["owner_role"] == "MANAGER" and mine["reviewer"] is None
     assert client.get(f"{API}/me/reviewer", headers=team.mgr_a).json()["required"] is False
     with_wk = _save(client, team.mgr_a, year, month, [_entry(_day(year, month, 1), a1, working_with_user_id=team.id_mgr_b)])
-    assert with_wk.status_code == 422 and "not available on a Manager" in with_wk.text
+    assert with_wk.status_code == 422 and "MR in your own team" in with_wk.text
+    other_team = _save(client, team.mgr_a, year, month, [_entry(_day(year, month, 1), a1, working_with_user_id=team.id_c)])
+    assert other_team.status_code == 422
+    own_mr = _save(client, team.mgr_a, year, month, [_entry(_day(year, month, 1), a1, working_with_user_ids=[team.id_a, team.id_b])])
+    assert own_mr.status_code == 200, own_mr.text  # D2: a Manager works with MRs of their own team
+    assert [p["id"] for p in own_mr.json()["entries"][0]["working_with_people"]] == [team.id_a, team.id_b]
     assert _save(client, team.mgr_a, year, month, [_entry(_day(year, month, 1), a1)]).status_code == 200
     sub = _submit(client, team.mgr_a, year, month)
     assert sub.status_code == 200 and sub.json()["reviewer"] is None
@@ -527,7 +537,7 @@ def _approved_plan_with_entry(client: TestClient, team: Team):
     return plan_id, entry_id, a1, a2, a3
 
 
-def test_change_request_flow_is_admin_only_and_keeps_history(client: TestClient, team: Team) -> None:
+def test_change_request_flow_is_decided_by_the_mrs_manager_and_keeps_history(client: TestClient, team: Team) -> None:
     plan_id, entry_id, a1, a2, a3 = _approved_plan_with_entry(client, team)
     url = f"{API}/entries/{entry_id}/change-requests"
     assert client.post(url, headers=team.mr_b, json={"to_area_id": a2, "reason": "urgent"}).status_code == 404
@@ -539,23 +549,25 @@ def test_change_request_flow_is_admin_only_and_keeps_history(client: TestClient,
     change = res.json()
     assert change["from_area"]["id"] == a1 and change["to_area"]["id"] == a2 and change["status"] == "PENDING"
     assert client.post(url, headers=team.mr_a, json={"to_area_id": a3, "reason": "again"}).status_code == 409
-    assert all(_notes(a) for a in _admin_ids())
+    assert _notes(team.id_mgr_a)  # D3: the MR's Manager is asked to decide
     decide = f"{API}/change-requests/{change['id']}/decide"
-    for headers in (team.mr_a, team.mgr_a):  # the Manager may view but never approve
-        assert client.post(decide, headers=headers, json={"decision": "APPROVED"}).status_code == 403
+    assert client.post(decide, headers=team.mr_a, json={"decision": "APPROVED"}).status_code == 403
+    assert client.post(decide, headers=team.mgr_b, json={"decision": "APPROVED"}).status_code == 404  # not their team
+    mine = {c["id"]: c for c in client.get(f"{API}/change-requests", headers=team.mgr_a).json()}
+    assert mine[change["id"]]["can_decide"] is True
     assert change["id"] in {c["id"] for c in client.get(f"{API}/change-requests", headers=team.mgr_a).json()}
     assert change["id"] not in {c["id"] for c in client.get(f"{API}/change-requests", headers=team.mgr_b).json()}
     area = lambda: client.get(f"{API}/{plan_id}", headers=team.mr_a).json()["entries"][0]["area"]["id"]  # noqa: E731
-    assert client.post(decide, headers=team.admin, json={"decision": "REJECTED"}).status_code == 422  # needs a reason
+    assert client.post(decide, headers=team.mgr_a, json={"decision": "REJECTED"}).status_code == 422  # needs a reason
     # the requested area is not (yet) assigned to this employee: approving must not make it valid
-    assert client.post(decide, headers=team.admin, json={"decision": "APPROVED"}).status_code == 422
+    assert client.post(decide, headers=team.mgr_a, json={"decision": "APPROVED"}).status_code == 422
     assert area() == a1
     _give(client, team.admin, team.id_a, a3)
     other = client.post(url, headers=team.mr_a, json={"to_area_id": a3, "reason": "second try"})
     assert other.status_code == 409, other.text  # a1->a2 is still pending
-    rej = client.post(decide, headers=team.admin, json={"decision": "REJECTED", "remarks": "No"})
+    rej = client.post(decide, headers=team.mgr_a, json={"decision": "REJECTED", "remarks": "No"})
     assert rej.status_code == 200 and area() == a1  # rejection leaves the approved area untouched
-    assert any("rejected" in n.body for n in _notes(team.id_a)) and any("rejected" in n.body for n in _notes(team.id_mgr_a))
+    assert any("rejected" in n.body for n in _notes(team.id_a))  # the deciding Manager is not notified of their own act
     new = client.post(url, headers=team.mr_a, json={"to_area_id": a3, "reason": "Different area"}).json()
     ok = client.post(f"{API}/change-requests/{new['id']}/decide", headers=team.admin,
                      json={"decision": "APPROVED", "remarks": "ok"})
@@ -563,8 +575,7 @@ def test_change_request_flow_is_admin_only_and_keeps_history(client: TestClient,
     assert area() == a3
     assert client.post(f"{API}/change-requests/{new['id']}/decide", headers=team.admin,
                        json={"decision": "REJECTED", "remarks": "x"}).status_code == 409
-    for uid in (team.id_a, team.id_mgr_a):
-        assert any("approved by Admin" in n.body for n in _notes(uid))
+    assert any("was approved by" in n.body for n in _notes(team.id_a))  # Admin can still decide or override
     history = client.get(f"{API}/{plan_id}/history", headers=team.mgr_a).json()
     kinds = [h["action"] for h in history]
     assert {"CHANGE_REQUESTED", "CHANGE_REJECTED", "CHANGE_APPROVED"} <= set(kinds)
@@ -764,9 +775,10 @@ def test_role_policy_for_new_routes(client: TestClient, team: Team) -> None:
         assert is_allowed(role, "POST", f"{API}/me/{{year}}/{{month}}/submit")
         assert is_allowed(role, "POST", f"{API}/area-requests")
         assert not is_allowed(role, "POST", f"{API}/area-requests/{{id}}/decide")
-        assert not is_allowed(role, "POST", f"{API}/change-requests/{{id}}/decide")
         assert not is_allowed(role, "POST", EAA)
         assert not is_allowed(role, "POST", f"{EAA}/{{id}}/unassign")
     assert not is_allowed("MR", "POST", f"{API}/{{id}}/approve")
+    assert not is_allowed("MR", "POST", f"{API}/change-requests/{{id}}/decide")
+    assert is_allowed("MANAGER", "POST", f"{API}/change-requests/{{id}}/decide")  # D3: own team only (service)
     assert is_allowed("MANAGER", "POST", f"{API}/{{id}}/approve") and is_allowed("MANAGER", "POST", f"{API}/{{id}}/reject")
     assert is_allowed("ADMIN", "POST", f"{API}/area-requests/{{id}}/decide")

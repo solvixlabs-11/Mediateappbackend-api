@@ -20,11 +20,13 @@ _INVENTORY_PATH = Path(__file__).parent / "navigation_items.json"
 with open(_INVENTORY_PATH, encoding="utf-8") as _f:
     _ALL_INVENTORY_ITEMS: list[dict[str, Any]] = json.load(_f)
 
-# Legacy Tour Plan screens are replaced by "Monthly Tour Plans". They are hidden from the menu only:
-# their routes, APIs and data stay in place and remain reachable by direct URL.
+# Legacy Tour Plan screens (old Tour Plan, Tour Plan Lock, Std. Route Chart) are replaced by "Monthly Tour
+# Plans" and Area Assignment. They are hidden from the menu; the web redirects their old URLs and the old
+# tables stay as read-only history.
 LEGACY_TOUR_PLAN_MENU_KEYS = frozenset({
     "utility-manage-routes-tour-plan",
     "utility-manage-routes-tour-plan-lock",
+    "utility-manage-routes-std-route-chart",
     "utility-manage-routes-tour-plan-status",
     "detail-reports-tour-plan",
 })

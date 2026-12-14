@@ -7,6 +7,7 @@ import datetime as dt
 from fastapi.testclient import TestClient
 
 from tests.auth_helpers import sign_in
+from tests.legacy_tours import legacy_tour
 
 
 def get_auth_token(client: TestClient, role: str) -> str:
@@ -30,11 +31,16 @@ def test_tour_program_and_approval_flow(client: TestClient) -> None:
     start = dt.date.today() + dt.timedelta(days=10)
     end = start + dt.timedelta(days=5)
 
-    # 1. MR creates Tour Program
-    resp = client.post(
-        "/api/v1/tours",
-        headers={"Authorization": f"Bearer {mr_token}"},
-        json={
+    mr_headers = {"Authorization": f"Bearer {mr_token}"}
+    new_tour = {"title": "Retired", "start_date": start.isoformat(), "end_date": end.isoformat()}
+    # 0. MR can no longer create an old Tour Program (retired for the Monthly Tour Plan, /tour-plans)
+    assert client.post("/api/v1/tours", headers=mr_headers, json=new_tour).status_code == 403
+
+    # 1. An existing old Tour Program of the MR (created as pre-existing data)
+    resp = legacy_tour(
+        client,
+        mr_headers,
+        {
             "title": "North Zone Doctor Tour",
             "start_date": start.isoformat(),
             "end_date": end.isoformat(),
@@ -51,10 +57,10 @@ def test_tour_program_and_approval_flow(client: TestClient) -> None:
     app_id = tour_data["approval_request_id"]
 
     # 2. BR-09: Overlapping tour must be rejected with 409
-    overlap_resp = client.post(
-        "/api/v1/tours",
-        headers={"Authorization": f"Bearer {mr_token}"},
-        json={
+    overlap_resp = legacy_tour(
+        client,
+        mr_headers,
+        {
             "title": "Conflicting Tour",
             "start_date": (start + dt.timedelta(days=2)).isoformat(),
             "end_date": (end + dt.timedelta(days=2)).isoformat(),

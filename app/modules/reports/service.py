@@ -194,6 +194,7 @@ class ReportService:
             columns=report.get_columns(),
             total_records=len(items),
             landscape=report.landscape,
+            footer=report.footer,
         )
 
         return report, items, summary, meta
@@ -693,6 +694,7 @@ class ReportService:
             "page": p,
             "page_size": ps,
             "filters": sanitized_filters,
+            "footer": report_inst.footer,
         }
 
         return ReportRunResponse(
@@ -760,6 +762,7 @@ class ReportService:
             columns=run_res.columns,
             total_records=len(items),
             landscape=report_inst.landscape,
+            footer=report_inst.footer,
         )
 
         filename = f"{key}_{datetime.utcnow().strftime('%Y%m%d_%H%M%S')}.{fmt}"

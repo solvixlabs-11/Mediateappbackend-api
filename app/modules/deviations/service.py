@@ -14,6 +14,7 @@ from app.modules.deviations.models import RouteDeviation
 from app.modules.deviations.schemas import DeviationCreateRequest, DeviationResponse
 from app.modules.masters.models import Area, City
 from app.modules.territories.models import Territory
+from app.modules.tourplan.models import TpMonthlyPlan, TpPlanEntry
 from app.modules.users.models import User
 
 ADMIN_CODES = ("ADMIN", "ERP ADMIN")
@@ -47,6 +48,7 @@ class DeviationService:
             decided_at=d.decided_at,
             decision_remarks=d.decision_remarks,
             created_at=d.created_at,
+            plan_entry_id=d.plan_entry_id,
         )
 
     def _query(self):
@@ -57,6 +59,17 @@ class DeviationService:
             joinedload(RouteDeviation.city),
             joinedload(RouteDeviation.area),
         ).filter(RouteDeviation.is_active == True)  # noqa: E712
+
+    def _plan_entry_id(self, user_id: int, day) -> int | None:
+        """The employee's APPROVED Tour Plan entry for the deviation's date, so the deviation is tied to the plan."""
+        entry = (
+            self.db.query(TpPlanEntry.id)
+            .join(TpMonthlyPlan, TpMonthlyPlan.id == TpPlanEntry.plan_id)
+            .filter(TpMonthlyPlan.employee_id == user_id, TpMonthlyPlan.status == "APPROVED",
+                    TpMonthlyPlan.is_deleted == False, TpPlanEntry.work_date == day)  # noqa: E712
+            .first()
+        )
+        return entry[0] if entry else None
 
     def create(self, payload: DeviationCreateRequest, user: User) -> DeviationResponse:
         lock_user(self.db, user.id)  # one open deviation per day even under parallel requests
@@ -94,6 +107,7 @@ class DeviationService:
             reason=(payload.reason or "").strip() or None,
             status="SUBMITTED",
             created_by=user.id,
+            plan_entry_id=self._plan_entry_id(user.id, payload.deviation_date),
         )
         self.db.add(row)
         AuditService.record(
