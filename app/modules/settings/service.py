@@ -34,6 +34,7 @@ GROUP_METADATA = {
     "SECURITY": {"title": "Access & Security", "description": "Authentication policies and session security rules"},
     "AUDIT": {"title": "Audit & Compliance", "description": "Audit retention policies and compliance archiving"},
     "EXPORT": {"title": "Data Export Rules", "description": "Row limits and date-range constraints for data exports"},
+    "TOUR_PLAN": {"title": "Monthly Tour Plan", "description": "Tour Plan visit enforcement switches"},
 }
 
 

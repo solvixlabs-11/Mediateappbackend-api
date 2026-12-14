@@ -25,7 +25,7 @@ def test_navigation_menu_unauthorized(client: TestClient) -> None:
 
 
 def test_navigation_menu_admin(client: TestClient) -> None:
-    """Admin user fetches all 59 dynamic inventory menu items across 7 groups."""
+    """Admin user fetches all 61 dynamic inventory menu items across 7 groups."""
     token = get_token(client, "admin")
     response = client.get(
         "/api/v1/navigation/menu",
@@ -34,8 +34,18 @@ def test_navigation_menu_admin(client: TestClient) -> None:
     assert response.status_code == 200, response.text
     data = response.json()
 
-    assert data["totalItems"] == 59
-    assert data["permittedItems"] == 59
+    # 61 inventory entries minus the four legacy Tour Plan screens replaced by "Monthly Tour Plans".
+    assert data["totalItems"] == 57
+    assert data["permittedItems"] == 57
+    keys = {i["key"] for i in data["allItems"]}
+    assert "utility-manage-routes-monthly-tour-plan" in keys
+    for legacy in (
+        "utility-manage-routes-tour-plan",
+        "utility-manage-routes-tour-plan-lock",
+        "utility-manage-routes-tour-plan-status",
+        "detail-reports-tour-plan",
+    ):
+        assert legacy not in keys
     assert len(data["groups"]) == 7
 
     group_keys = [g["key"] for g in data["groups"]]

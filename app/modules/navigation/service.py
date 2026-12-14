@@ -18,7 +18,19 @@ from app.modules.users.models import User
 # Load raw inventory data from verified JSON specification
 _INVENTORY_PATH = Path(__file__).parent / "navigation_items.json"
 with open(_INVENTORY_PATH, encoding="utf-8") as _f:
-    RAW_INVENTORY_ITEMS: list[dict[str, Any]] = json.load(_f)
+    _ALL_INVENTORY_ITEMS: list[dict[str, Any]] = json.load(_f)
+
+# Legacy Tour Plan screens are replaced by "Monthly Tour Plans". They are hidden from the menu only:
+# their routes, APIs and data stay in place and remain reachable by direct URL.
+LEGACY_TOUR_PLAN_MENU_KEYS = frozenset({
+    "utility-manage-routes-tour-plan",
+    "utility-manage-routes-tour-plan-lock",
+    "utility-manage-routes-tour-plan-status",
+    "detail-reports-tour-plan",
+})
+RAW_INVENTORY_ITEMS: list[dict[str, Any]] = [
+    i for i in _ALL_INVENTORY_ITEMS if i["key"] not in LEGACY_TOUR_PLAN_MENU_KEYS
+]
 
 # Group structure definitions matching MR Buddy reference specification
 GROUP_METADATA: list[dict[str, Any]] = [

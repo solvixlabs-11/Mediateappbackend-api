@@ -808,5 +808,33 @@
     "tier": "T2",
     "ourApp": "employee_profiles.resignation_date (read-only history)",
     "purpose": "Former employees kept as historical records: details only, no login."
+  },
+  {
+    "id": 595,
+    "key": "utility-manage-routes-monthly-tour-plan",
+    "label": "Monthly Tour Plan",
+    "path": "/utility/manage-routes/monthly-tour-plan",
+    "group": "utility",
+    "groupLabel": "Utility",
+    "subgroup": "Manage Routes",
+    "requiredPermission": "tours:read",
+    "status": "HAVE",
+    "tier": "T1",
+    "ourApp": "tp_monthly_plans",
+    "purpose": "Monthly Tour Plans of MRs and Managers: approval, new-area requests, area changes and history."
+  },
+  {
+    "id": 596,
+    "key": "utility-manage-routes-area-assignment",
+    "label": "Employee Area Assignment",
+    "path": "/utility/manage-routes/area-assignment",
+    "group": "utility",
+    "groupLabel": "Utility",
+    "subgroup": "Manage Routes",
+    "requiredPermission": "users:write",
+    "status": "HAVE",
+    "tier": "T1",
+    "ourApp": "employee_area_assignments",
+    "purpose": "Admin gives an MR or Manager the areas they may use in their Tour Plan, with full history."
   }
 ]

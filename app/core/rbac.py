@@ -63,6 +63,12 @@ MR_SUBMIT: frozenset[tuple[str, str]] = frozenset(
         ("POST", "/tours"),
         ("POST", "/meetings"),
         ("POST", "/deviations"),
+        # Monthly Tour Plan v2: an MR and a Manager each plan their OWN month (the service ties it to the caller)
+        ("PUT", "/tour-plans/me/{}/{}"),
+        ("POST", "/tour-plans/me/{}/{}/submit"),
+        ("POST", "/tour-plans/area-requests"),
+        ("POST", "/tour-plans/area-requests/{}/withdraw"),
+        ("POST", "/tour-plans/entries/{}/change-requests"),
         ("POST", "/meetings/{}/submit"),
         ("POST", "/tasks/{}/complete"),
         ("POST", "/tasks/{}/comments"),
@@ -84,6 +90,10 @@ MANAGER_DECIDE: frozenset[tuple[str, str]] = frozenset(
         ("POST", "/meetings/{}/reject"),
         ("POST", "/deviations/{}/approve"),
         ("POST", "/deviations/{}/reject"),
+        # a Manager decides their own team's MR plans (the service checks the active team and forbids self-approval)
+        ("POST", "/tour-plans/{}/approve"),
+        ("POST", "/tour-plans/{}/reject"),
+        ("POST", "/tour-plans/{}/return"),
     }
 )
 

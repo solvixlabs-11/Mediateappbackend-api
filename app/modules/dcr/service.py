@@ -33,6 +33,7 @@ from app.modules.dcr.schemas import (
 from app.modules.security.gps import GpsRiskEngine
 from app.modules.security.guard import enforce_device_posture
 from app.modules.settings.service import SettingsService
+from app.modules.tourplan.enforcement import TourPlanEnforcement
 from app.modules.users.models import User
 
 settings = get_settings()
@@ -147,6 +148,9 @@ class DcrService:
                     detail="Location could not be verified. Turn off mock/fake location apps and retry.",
                     headers={"X-Error-Code": "GPS_REJECTED"},
                 )
+
+        # 1c. Monthly Tour Plan: when enforcement is on the visit must follow today's approved plan (area, working day)
+        TourPlanEnforcement(self.db).check_visit(current_user, payload)
 
         # 2. Check-in validation rule (BR-03)
         today_att = self.attendance_repo.get_by_date(current_user.id, payload.dcr_date)

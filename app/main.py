@@ -32,6 +32,7 @@ from app.modules.dashboard.router import router as dashboard_router
 from app.modules.dcr.admin_visits_router import router as admin_visits_router
 from app.modules.dcr.router import router as dcr_router
 from app.modules.deviations.router import router as deviations_router
+from app.modules.employee_areas.router import router as employee_areas_router
 from app.modules.files.router import router as files_router
 from app.modules.health.router import router as health_router
 from app.modules.hierarchy.router import router as hierarchy_router
@@ -48,6 +49,7 @@ from app.modules.security.router import router as security_router
 from app.modules.settings.router import router as settings_router
 from app.modules.tasks.router import router as tasks_router
 from app.modules.territories.router import router as territories_router
+from app.modules.tourplan.router import router as tourplan_router
 from app.modules.tours.router import router as tours_router
 from app.modules.users.router import router as users_router
 from app.modules.workflow.router import router as workflow_router
@@ -164,6 +166,8 @@ app.include_router(dcr_router, prefix=settings.API_V1_PREFIX, dependencies=_RBAC
 app.include_router(reviews_router, prefix=settings.API_V1_PREFIX, dependencies=_RBAC)
 app.include_router(approvals_router, prefix=settings.API_V1_PREFIX, dependencies=_RBAC)
 app.include_router(tours_router, prefix=settings.API_V1_PREFIX, dependencies=_RBAC)
+app.include_router(employee_areas_router, prefix=settings.API_V1_PREFIX, dependencies=_RBAC)
+app.include_router(tourplan_router, prefix=settings.API_V1_PREFIX, dependencies=_RBAC)
 app.include_router(leaves_router, prefix=settings.API_V1_PREFIX, dependencies=_RBAC)
 app.include_router(tasks_router, prefix=settings.API_V1_PREFIX, dependencies=_RBAC)
 app.include_router(notifications_router, prefix=settings.API_V1_PREFIX, dependencies=_RBAC)

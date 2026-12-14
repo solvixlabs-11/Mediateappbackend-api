@@ -202,5 +202,41 @@
     "allowed_options": null,
     "help_text": "Maximum date range window permitted in interactive report generation",
     "is_provisional": false
+  },
+  {
+    "key": "tour_plan.enforcement",
+    "group": "TOUR_PLAN",
+    "value": "OFF",
+    "value_type": "SELECT",
+    "unit": null,
+    "min_value": null,
+    "max_value": null,
+    "allowed_options": "[\"OFF\", \"ON\"]",
+    "help_text": "When ON, a visit must follow the employee's approved monthly Tour Plan for today (area and working day)",
+    "is_provisional": false
+  },
+  {
+    "key": "tour_plan.enforcement_roles",
+    "group": "TOUR_PLAN",
+    "value": "MR",
+    "value_type": "SELECT",
+    "unit": null,
+    "min_value": null,
+    "max_value": null,
+    "allowed_options": "[\"MR\", \"MR,MANAGER\"]",
+    "help_text": "Which roles the Tour Plan visit check applies to when enforcement is ON (Admin is never restricted)",
+    "is_provisional": false
+  },
+  {
+    "key": "notifications.push_enabled",
+    "group": "NOTIFICATIONS",
+    "value": "OFF",
+    "value_type": "SELECT",
+    "unit": null,
+    "min_value": null,
+    "max_value": null,
+    "allowed_options": "[\"OFF\", \"ON\"]",
+    "help_text": "Send Expo push messages for Tour Plan events (sender prepared, not yet tested on a real device)",
+    "is_provisional": true
   }
 ]
