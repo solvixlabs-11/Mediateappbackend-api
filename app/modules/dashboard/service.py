@@ -14,6 +14,7 @@ from app.core.timezone import format_ist, ist_today, to_ist
 from app.modules.approvals.models import ApprovalRequest
 from app.modules.attendance.models import Attendance
 from app.modules.customers.models import Chemist, Doctor, Stockist
+from app.modules.customers.naming import doctor_display_name
 from app.modules.customers.scope import owned_pairs
 from app.modules.dashboard.metrics import MetricHandlerContext, metric_registry
 from app.modules.dashboard.metrics.call_average_base import (
@@ -180,7 +181,7 @@ class DashboardService:
                 latest_visit = user_visits[0]
                 cust_name = "Customer"
                 if latest_visit.doctor:
-                    cust_name = f"Dr. {latest_visit.doctor.full_name}"
+                    cust_name = doctor_display_name(latest_visit.doctor.full_name)
                 elif latest_visit.chemist:
                     cust_name = latest_visit.chemist.shop_name
                 elif latest_visit.hospital:

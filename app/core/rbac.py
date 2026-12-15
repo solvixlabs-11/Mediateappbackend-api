@@ -56,6 +56,7 @@ MR_SUBMIT: frozenset[tuple[str, str]] = frozenset(
         ("POST", "/attendance/check-in"),
         ("POST", "/attendance/check-out"),
         ("POST", "/dcr/visits"),
+        ("POST", "/dcr/visits/{}/photo"),
         ("POST", "/dcr/plans"),
         ("POST", "/dcr/follow-ups"),
         ("POST", "/dcr/follow-ups/{}/complete"),

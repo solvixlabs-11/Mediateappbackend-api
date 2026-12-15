@@ -11,6 +11,7 @@ from sqlalchemy import desc
 from sqlalchemy.orm import Session, joinedload
 
 from app.modules.audit.service import AuditService
+from app.modules.customers.naming import doctor_display_name
 from app.modules.dcr.admin_visits_schemas import (
     DeleteVisitsExecuteRequest,
     DeleteVisitsExecuteResponse,
@@ -79,7 +80,7 @@ class AdminVisitsService:
         for v in sample_rows:
             cust_name = None
             if v.doctor:
-                cust_name = f"Dr. {v.doctor.name}"
+                cust_name = doctor_display_name(v.doctor.full_name)
             elif v.chemist:
                 cust_name = v.chemist.name
             elif v.stockist:

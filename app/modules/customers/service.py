@@ -15,6 +15,7 @@ from app.modules.customers.models import (
     Hospital,
     Stockist,
 )
+from app.modules.customers.naming import doctor_display_name
 from app.modules.customers.repository import CustomerRepository
 from app.modules.customers.schemas import (
     ChemistCreate,
@@ -620,7 +621,7 @@ class CustomerService:
                         NearbyCustomerItem(
                             id=d.id,
                             customer_type="DOCTOR",
-                            name=f"Dr. {d.full_name}",
+                            name=doctor_display_name(d.full_name),
                             category_or_type=d.specialization or d.category,
                             address=d.clinic_name or d.address,
                             phone=d.phone,

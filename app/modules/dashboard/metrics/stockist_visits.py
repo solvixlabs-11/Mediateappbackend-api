@@ -8,7 +8,12 @@ from sqlalchemy.orm import selectinload
 
 from app.core.timezone import format_ist
 from app.modules.customers.models import Stockist
-from app.modules.dashboard.metrics.base import BaseMetricHandler, MetricHandlerContext
+from app.modules.dashboard.metrics.base import (
+    BaseMetricHandler,
+    MetricHandlerContext,
+    visit_ids_with_photo,
+    visit_row_link,
+)
 from app.modules.dashboard.schemas import MetricColumnItem, MetricDetailResponse
 from app.modules.dcr.models import DcrVisit
 
@@ -58,12 +63,14 @@ class StockistVisitsMetric(BaseMetricHandler):
             .all()
         )
 
+        with_photo = visit_ids_with_photo(ctx.db, [v.id for v in visits])
         rows = []
         for v in visits:
             st = v.stockist
             area_name = st.area.name if st and getattr(st, "area", None) else "-"
             rows.append({
                 "id": str(v.id),
+                **visit_row_link(v.id, with_photo),
                 "date": v.dcr_date.isoformat() if v.dcr_date else "-",
                 "time": format_ist(v.call_time, "%I:%M %p") if v.call_time else "-",
                 "stockist_name": st.agency_name if st else "Unknown Stockist",

@@ -8,7 +8,13 @@ from sqlalchemy.orm import selectinload
 
 from app.core.timezone import format_ist
 from app.modules.customers.models import Doctor
-from app.modules.dashboard.metrics.base import BaseMetricHandler, MetricHandlerContext
+from app.modules.customers.naming import doctor_display_name
+from app.modules.dashboard.metrics.base import (
+    BaseMetricHandler,
+    MetricHandlerContext,
+    visit_ids_with_photo,
+    visit_row_link,
+)
 from app.modules.dashboard.schemas import MetricColumnItem, MetricDetailResponse
 from app.modules.dcr.models import DcrVisit
 
@@ -61,6 +67,7 @@ class DoctorVisitsMetric(BaseMetricHandler):
             .all()
         )
 
+        with_photo = visit_ids_with_photo(ctx.db, [v.id for v in visits])
         rows = []
         for v in visits:
             doc = v.doctor
@@ -69,9 +76,10 @@ class DoctorVisitsMetric(BaseMetricHandler):
             area_name = doc.area.name if doc and getattr(doc, "area", None) else "-"
             rows.append({
                 "id": str(v.id),
+                **visit_row_link(v.id, with_photo),
                 "date": v.dcr_date.isoformat() if v.dcr_date else "-",
                 "time": format_ist(v.call_time, "%I:%M %p") if v.call_time else "-",
-                "doctor_name": f"Dr. {doc.full_name}" if doc else "Unknown Doctor",
+                "doctor_name": doctor_display_name(doc.full_name) if doc else "Unknown Doctor",
                 "speciality": spec or "-",
                 "category": cat or "-",
                 "area": area_name,

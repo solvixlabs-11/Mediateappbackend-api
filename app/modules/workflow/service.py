@@ -11,6 +11,7 @@ from sqlalchemy.orm import Session, joinedload
 
 from app.modules.approvals.models import ApprovalHistory, ApprovalRequest
 from app.modules.customers.models import Chemist, Doctor, Stockist
+from app.modules.customers.naming import doctor_display_name
 from app.modules.customers.scope import scope_filter, scope_for_user
 from app.modules.leaves.models import LeaveRequest
 from app.modules.territories.models import UserTerritoryAssignment
@@ -430,7 +431,7 @@ class WorkflowService:
                         module="new-doctors",
                         entity_type="DOCTOR",
                         entity_id=d.id,
-                        title=f"Dr. {d.full_name} ({d.specialization or d.category})",
+                        title=f"{doctor_display_name(d.full_name)} ({d.specialization or d.category})",
                         requester_id=d.created_by or 0,
                         requester_name=d.clinic_name or "Field Registration",
                         details=f"Code: {d.code} | Phone: {d.phone or 'N/A'} | Territory: {d.territory.name if d.territory else 'Unassigned'}",

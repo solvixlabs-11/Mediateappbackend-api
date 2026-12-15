@@ -10,6 +10,7 @@ from sqlalchemy.orm import selectinload
 
 from app.core.config import get_settings
 from app.modules.customers.models import Doctor
+from app.modules.customers.naming import doctor_display_name
 from app.modules.customers.scope import scope_filter, scope_for_user_ids
 from app.modules.dashboard.metrics.base import BaseMetricHandler, MetricHandlerContext
 from app.modules.dashboard.schemas import MetricColumnItem, MetricDetailResponse
@@ -109,7 +110,7 @@ class MissingDoctorMetric(BaseMetricHandler):
             area_name = d.area.name if d.area else "-"
             rows.append({
                 "id": str(d.id),
-                "doctor_name": f"Dr. {d.full_name}",
+                "doctor_name": doctor_display_name(d.full_name),
                 "category": getattr(d, "category", "-") or "-",
                 "speciality": spec or "-",
                 "city": area_name,

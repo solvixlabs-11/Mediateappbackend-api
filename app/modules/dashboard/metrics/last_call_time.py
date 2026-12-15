@@ -7,6 +7,7 @@ from typing import Any
 from sqlalchemy.orm import selectinload
 
 from app.core.timezone import format_ist
+from app.modules.customers.naming import doctor_display_name
 from app.modules.dashboard.metrics.base import BaseMetricHandler, MetricHandlerContext
 from app.modules.dashboard.schemas import (
     MetricDetailResponse,
@@ -62,7 +63,7 @@ class LastCallTimeMetric(BaseMetricHandler):
             customer_name = "Customer"
             cust_addr = "-"
             if v.doctor:
-                customer_name = f"Dr. {v.doctor.full_name}"
+                customer_name = doctor_display_name(v.doctor.full_name)
                 cust_addr = v.doctor.address
             elif v.chemist:
                 customer_name = v.chemist.shop_name

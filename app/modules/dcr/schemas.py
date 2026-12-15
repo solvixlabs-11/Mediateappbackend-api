@@ -135,6 +135,20 @@ class DcrVisitCreate(BaseModel):
         return data
 
 
+class VisitPhotoSummary(BaseModel):
+    """The photo attached to a visit. Fetch the picture with ``GET /files/{file_id}/download`` (same access rules)."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    file_id: int
+    file_url: str
+    captured_at: datetime | None = None
+    latitude: float | None = None
+    longitude: float | None = None
+    location_accuracy: float | None = None
+    address_text: str | None = None
+
+
 class DcrVisitResponse(BaseModel):
     """DCR visit response with calculated geofence status."""
 
@@ -177,6 +191,7 @@ class DcrVisitResponse(BaseModel):
     created_at: datetime
 
     post_call_analysis: DcrPostCallAnalysisResponse | None = None
+    photo: VisitPhotoSummary | None = None
     # Historical, read-only: always empty for visits submitted after the removal.
 
 

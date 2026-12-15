@@ -12,6 +12,7 @@ from sqlalchemy import (
     Integer,
     String,
     Text,
+    UniqueConstraint,
 )
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -178,6 +179,33 @@ class DcrVisit(Base):
         uselist=False,
         cascade="all, delete-orphan",
     )
+    photo: Mapped["DcrVisitPhoto | None"] = relationship("DcrVisitPhoto", uselist=False, lazy="select")
+
+
+class DcrVisitPhoto(Base):
+    """The one photo taken during a visit. The picture itself is a normal ``files`` row (same storage and access
+    rules as every other upload); this row only links it to its visit and keeps where/when it was taken."""
+
+    __tablename__ = "dcr_visit_photos"
+    __table_args__ = (
+        UniqueConstraint("dcr_visit_id", name="uq_dcr_visit_photos_visit"),
+        UniqueConstraint("file_id", name="uq_dcr_visit_photos_file"),
+        UniqueConstraint("client_upload_uuid", name="uq_dcr_visit_photos_upload"),
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger().with_variant(Integer, "sqlite"), primary_key=True, index=True)
+    dcr_visit_id: Mapped[int] = mapped_column(
+        BigInteger().with_variant(Integer, "sqlite"), ForeignKey("dcr_visits.id", ondelete="CASCADE"), nullable=False
+    )
+    file_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("files.id"), nullable=False)
+    uploaded_by: Mapped[int | None] = mapped_column(BigInteger, ForeignKey("users.id"), nullable=True)
+    client_upload_uuid: Mapped[str] = mapped_column(String(64), nullable=False)
+    captured_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    latitude: Mapped[float | None] = mapped_column(Float, nullable=True)
+    longitude: Mapped[float | None] = mapped_column(Float, nullable=True)
+    location_accuracy: Mapped[float | None] = mapped_column(Float, nullable=True)
+    address_text: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow, nullable=False)
 
 
 class DcrPostCallAnalysis(Base):

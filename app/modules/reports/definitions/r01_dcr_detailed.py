@@ -9,6 +9,7 @@ from sqlalchemy import false, select, true
 from sqlalchemy.orm import Session, selectinload
 
 from app.modules.customers.models import Chemist, Doctor, Hospital, Stockist
+from app.modules.customers.naming import doctor_display_name
 from app.modules.dcr.models import DcrVisit
 from app.modules.reports.base import BaseReport, ReportRegistry
 from app.modules.reports.schemas import ReportColumn, ReportFilterParams, ReportFilterSchema
@@ -103,7 +104,7 @@ class DcrDetailedReport(BaseReport):
             terr = "-"
 
             if v.doctor:
-                cust_name = f"Dr. {v.doctor.full_name}"
+                cust_name = doctor_display_name(v.doctor.full_name)
                 spec = v.doctor.specialization or v.doctor.qualification or "-"
                 cat = v.doctor.category or "A"
                 terr = v.doctor.territory.name if v.doctor.territory else "-"

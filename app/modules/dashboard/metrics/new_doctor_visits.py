@@ -8,6 +8,7 @@ from typing import Any
 from sqlalchemy.orm import selectinload
 
 from app.modules.customers.models import Doctor
+from app.modules.customers.naming import doctor_display_name
 from app.modules.dashboard.metrics.base import BaseMetricHandler, MetricHandlerContext
 from app.modules.dashboard.schemas import MetricColumnItem, MetricDetailResponse
 
@@ -66,7 +67,7 @@ class NewDoctorVisitsMetric(BaseMetricHandler):
             rows.append({
                 "id": str(d.id),
                 "date": d.created_at.strftime("%Y-%m-%d") if d.created_at else "-",
-                "name": f"Dr. {d.full_name}",
+                "name": doctor_display_name(d.full_name),
                 "speciality": spec or "-",
                 "mobile": d.phone or "-",
                 "city": city_name,

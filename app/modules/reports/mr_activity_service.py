@@ -15,6 +15,7 @@ from app.core.timezone import IST, format_ist, ist_today
 from app.modules.approvals.models import RecordReview
 from app.modules.attendance.models import Attendance
 from app.modules.customers.models import Chemist, Doctor, Stockist
+from app.modules.customers.naming import doctor_display_name
 from app.modules.customers.scope import scope_filter, scope_for_user_ids
 from app.modules.dashboard.metrics.call_average_base import (
     CALL_AVERAGE_TARGET,
@@ -284,7 +285,7 @@ class MrActivityReportService:
                 cust_id = v.doctor_id
                 if v.doctor:
                     cust_code = v.doctor.code or f"DOC-{v.doctor.id}"
-                    cust_name = f"Dr. {v.doctor.full_name}"
+                    cust_name = doctor_display_name(v.doctor.full_name)
                     spec = v.doctor.specialization or "Not Available"
                     cat = v.doctor.category or ""
                     spec_or_contact = f"{spec} ({cat})" if cat else spec
@@ -376,7 +377,7 @@ class MrActivityReportService:
             mapped: list[MrActivityNewCustomerItem] = []
             for r in rows:
                 name = (
-                    f"Dr. {r.full_name}"
+                    doctor_display_name(r.full_name)
                     if c_type == "DOCTOR"
                     else (r.shop_name if c_type == "CHEMIST" else r.agency_name)
                 )
@@ -481,7 +482,7 @@ class MrActivityReportService:
                 MrActivityMissingDoctorItem(
                     id=d.id,
                     code=d.code or f"DOC-{d.id}",
-                    doctor_name=f"Dr. {d.full_name}",
+                    doctor_name=doctor_display_name(d.full_name),
                     speciality=d.specialization or "Not Available",
                     category=d.category or "Not Available",
                     area_name=d.area.name if d.area else "Not Available",

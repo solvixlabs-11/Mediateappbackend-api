@@ -8,7 +8,13 @@ from sqlalchemy import func
 from sqlalchemy.orm import selectinload
 
 from app.core.config import get_settings
-from app.modules.dashboard.metrics.base import BaseMetricHandler, MetricHandlerContext
+from app.modules.customers.naming import doctor_display_name
+from app.modules.dashboard.metrics.base import (
+    BaseMetricHandler,
+    MetricHandlerContext,
+    visit_ids_with_photo,
+    visit_row_link,
+)
 from app.modules.dashboard.schemas import MetricColumnItem, MetricDetailResponse
 from app.modules.dcr.models import DcrVisit
 
@@ -85,12 +91,13 @@ class MorningCallsMetric(BaseMetricHandler):
 
         paged_visits = filtered[(ctx.page - 1) * ctx.page_size : ctx.page * ctx.page_size]
 
+        with_photo = visit_ids_with_photo(ctx.db, [v.id for v in paged_visits])
         rows = []
         for v in paged_visits:
             cust_name = "Customer"
             city = "-"
             if v.doctor:
-                cust_name = f"Dr. {v.doctor.full_name}"
+                cust_name = doctor_display_name(v.doctor.full_name)
                 city = v.doctor.area.name if getattr(v.doctor, "area", None) else "-"
             elif v.chemist:
                 cust_name = v.chemist.shop_name
@@ -104,6 +111,7 @@ class MorningCallsMetric(BaseMetricHandler):
 
             rows.append({
                 "id": str(v.id),
+                **visit_row_link(v.id, with_photo),
                 "date": v.dcr_date.isoformat() if v.dcr_date else "-",
                 "time": v.call_time.strftime("%H:%M") if v.call_time else "-",
                 "customer_name": cust_name,

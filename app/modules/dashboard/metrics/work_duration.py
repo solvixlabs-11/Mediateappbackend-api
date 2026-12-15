@@ -8,6 +8,7 @@ from sqlalchemy.orm import selectinload
 
 from app.core.timezone import format_ist
 from app.modules.attendance.models import Attendance
+from app.modules.customers.naming import doctor_display_name
 from app.modules.dashboard.metrics.base import BaseMetricHandler, MetricHandlerContext
 from app.modules.dashboard.schemas import MetricDetailResponse, MetricTimelineEvent
 from app.modules.dcr.models import DcrVisit
@@ -91,7 +92,7 @@ class WorkDurationMetric(BaseMetricHandler):
             cust_name = "Customer"
             cust_addr = None
             if v.doctor:
-                cust_name = f"Dr. {v.doctor.full_name} ({v.doctor.category or 'Doctor'})"
+                cust_name = f"{doctor_display_name(v.doctor.full_name)} ({v.doctor.category or 'Doctor'})"
                 cust_addr = v.doctor.address
             elif v.chemist:
                 cust_name = f"{v.chemist.shop_name} (Chemist)"

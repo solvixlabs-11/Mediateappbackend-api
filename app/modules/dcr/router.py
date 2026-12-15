@@ -1,9 +1,9 @@
 """DCR REST API endpoints."""
 
-from datetime import date
+from datetime import date, datetime
 from typing import Literal
 
-from fastapi import APIRouter, Depends, Query, status
+from fastapi import APIRouter, Depends, File, Form, Query, UploadFile, status
 from sqlalchemy.orm import Session
 
 from app.core.dependencies import get_current_user
@@ -42,6 +42,31 @@ def submit_dcr_visit(
     """Submit doctor, chemist, hospital, or stockist call."""
     service = DcrService(db)
     return service.submit_dcr_visit(payload, current_user)
+
+
+@router.post(
+    "/visits/{visit_id}/photo",
+    response_model=DcrVisitResponse,
+    status_code=status.HTTP_201_CREATED,
+    summary="Attach the visit photo (JPEG) to my visit",
+)
+async def attach_visit_photo(
+    visit_id: int,
+    file: UploadFile = File(...),
+    client_upload_uuid: str = Form(..., min_length=8, max_length=64),
+    captured_at: datetime | None = Form(default=None),
+    latitude: float | None = Form(default=None, ge=-90, le=90),
+    longitude: float | None = Form(default=None, ge=-180, le=180),
+    location_accuracy: float | None = Form(default=None, ge=0),
+    address_text: str | None = Form(default=None, max_length=500),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+) -> DcrVisitResponse:
+    """Owner only. The picture is stored through the Files storage; the visit response then carries ``photo``."""
+    return await DcrService(db).attach_visit_photo(
+        visit_id, file, current_user, client_upload_uuid=client_upload_uuid, captured_at=captured_at,
+        latitude=latitude, longitude=longitude, location_accuracy=location_accuracy, address_text=address_text,
+    )
 
 
 @router.get(

@@ -37,6 +37,26 @@ class MetricHandlerContext(BaseModel):
     page_size: int = 20
 
 
+def visit_ids_with_photo(db: Session, visit_ids: list[int]) -> set[int]:
+    """Which of these visits have a stored visit photo (one query; empty if the table is not there yet)."""
+    from app.modules.dcr.models import DcrVisitPhoto
+    from app.modules.dcr.photo_stamp import photos_table_ready
+
+    if not visit_ids or not photos_table_ready(db):
+        return set()
+    found = (
+        db.query(DcrVisitPhoto.dcr_visit_id)
+        .filter(DcrVisitPhoto.dcr_visit_id.in_(visit_ids))
+        .all()
+    )
+    return {int(r[0]) for r in found}
+
+
+def visit_row_link(visit_id: int, with_photo: set[int]) -> dict[str, Any]:
+    """Fields every visit row carries so the web can open that exact visit (and its photo)."""
+    return {"visit_id": visit_id, "has_photo": visit_id in with_photo}
+
+
 class BaseMetricHandler(ABC):
     """Abstract base class for all 16 Visits Summary metric handlers."""
 

@@ -1,10 +1,13 @@
 """DCR business logic service."""
 
+import io
 import uuid
 from datetime import date, datetime, timedelta
 
-from fastapi import HTTPException, status
+from fastapi import HTTPException, UploadFile, status
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
+from starlette.datastructures import Headers
 
 from app.core.config import get_settings
 from app.core.timezone import ist_today
@@ -17,7 +20,8 @@ from app.modules.customers.access import (
 )
 from app.modules.customers.models import Chemist, Doctor, Hospital, Stockist
 from app.modules.customers.service import haversine_distance_meters
-from app.modules.dcr.models import DcrVisit, FollowUp, PlannedVisit
+from app.modules.dcr.models import DcrVisit, DcrVisitPhoto, FollowUp, PlannedVisit
+from app.modules.dcr.photo_stamp import InvalidPhoto, photos_table_ready, stamp_visit_photo
 from app.modules.dcr.repository import DcrRepository
 from app.modules.dcr.schemas import (
     DcrDailySummary,
@@ -29,7 +33,9 @@ from app.modules.dcr.schemas import (
     LastVisitResponse,
     PlannedVisitCreate,
     PlannedVisitResponse,
+    VisitPhotoSummary,
 )
+from app.modules.files.service import FileService
 from app.modules.security.gps import GpsRiskEngine
 from app.modules.security.guard import enforce_device_posture
 from app.modules.settings.service import SettingsService
@@ -325,6 +331,81 @@ class DcrService:
             )
         return self._map_dcr_response(dcr)
 
+    # 2b. VISIT PHOTO
+    async def attach_visit_photo(
+        self,
+        dcr_id: int,
+        file: UploadFile,
+        current_user: User,
+        *,
+        client_upload_uuid: str,
+        captured_at: datetime | None,
+        latitude: float | None,
+        longitude: float | None,
+        location_accuracy: float | None,
+        address_text: str | None,
+    ) -> DcrVisitResponse:
+        """Store the photo of a visit (existing Files storage) and link it to that visit. One photo per visit.
+
+        Only the MR who made the visit may add it, while it is still not deleted or rejected. A retry with the same
+        ``client_upload_uuid`` returns the stored photo instead of adding a second one."""
+        dcr = self.repo.get_dcr_visit_by_id(dcr_id)
+        if not dcr or dcr.deleted_at is not None or dcr.user_id != current_user.id:
+            raise HTTPException(status.HTTP_404_NOT_FOUND, f"DCR visit #{dcr_id} not found")
+        if not photos_table_ready(self.db):
+            raise HTTPException(
+                status.HTTP_503_SERVICE_UNAVAILABLE,
+                "Visit photos are not enabled on this server yet (database update pending). The visit itself is saved.",
+                headers={"X-Error-Code": "VISIT_PHOTOS_NOT_ENABLED"},
+            )
+        existing = dcr.photo
+        if existing is not None:
+            if existing.client_upload_uuid == client_upload_uuid:
+                return self._map_dcr_response(dcr)  # a retry of the same upload
+            raise HTTPException(status.HTTP_409_CONFLICT, "This visit already has a photo.")
+        if dcr.status in ("REJECTED", "DRAFT"):
+            raise HTTPException(status.HTTP_409_CONFLICT, f"A photo cannot be added to a {dcr.status.lower()} visit.")
+        content = await file.read()
+        if not content.startswith(b"\xff\xd8\xff"):
+            raise HTTPException(status.HTTP_400_BAD_REQUEST, "The visit photo must be a JPEG image.")
+        if len(content) > 10 * 1024 * 1024:
+            raise HTTPException(status.HTTP_400_BAD_REQUEST, "The visit photo is larger than 10 MB.")
+        lat = latitude if latitude is not None else dcr.latitude
+        lng = longitude if longitude is not None else dcr.longitude
+        try:  # the GPS stamp (map, coordinates, address, time) is drawn into the saved picture itself
+            stamped = stamp_visit_photo(
+                content, latitude=lat, longitude=lng, address=address_text,
+                accuracy=location_accuracy if latitude is not None else dcr.location_accuracy,
+                captured_at=captured_at,
+            )
+        except InvalidPhoto as exc:
+            raise HTTPException(status.HTTP_400_BAD_REQUEST, str(exc)) from None
+        file = UploadFile(
+            file=io.BytesIO(stamped), filename=f"visit-{dcr.id}.jpg", size=len(stamped),
+            headers=Headers({"content-type": "image/jpeg"}),
+        )
+        record = await FileService(self.db).upload_file(file, uploaded_by_user_id=current_user.id, category="visit-photos")
+        self.db.add(
+            DcrVisitPhoto(
+                dcr_visit_id=dcr.id,
+                file_id=record.id,
+                uploaded_by=current_user.id,
+                client_upload_uuid=client_upload_uuid,
+                captured_at=captured_at.replace(tzinfo=None) if captured_at else None,
+                latitude=lat,
+                longitude=lng,
+                location_accuracy=location_accuracy,
+                address_text=(address_text or None) and address_text[:500],
+            )
+        )
+        try:
+            self.db.commit()
+        except IntegrityError:
+            self.db.rollback()
+            raise HTTPException(status.HTTP_409_CONFLICT, "This visit already has a photo.") from None
+        self.db.refresh(dcr)
+        return self._map_dcr_response(dcr)
+
     # 3. FOLLOW-UPS
     def create_follow_up(self, payload: FollowUpCreate, current_user: User) -> FollowUpResponse:
         """Manually schedule a customer follow-up."""
@@ -575,6 +656,21 @@ class DcrService:
             employee_code=dcr.user.employee_code if dcr.user else None,
             created_at=dcr.created_at,
             post_call_analysis=post_call,
+            photo=self._photo_summary(dcr.photo) if photos_table_ready(self.db) else None,
+        )
+
+    @staticmethod
+    def _photo_summary(photo: DcrVisitPhoto | None) -> VisitPhotoSummary | None:
+        if photo is None:
+            return None
+        return VisitPhotoSummary(
+            file_id=photo.file_id,
+            file_url=f"{get_settings().API_V1_PREFIX}/files/{photo.file_id}/download",
+            captured_at=photo.captured_at,
+            latitude=photo.latitude,
+            longitude=photo.longitude,
+            location_accuracy=photo.location_accuracy,
+            address_text=photo.address_text,
         )
 
     def _map_follow_up_response(self, fu: FollowUp) -> FollowUpResponse:
