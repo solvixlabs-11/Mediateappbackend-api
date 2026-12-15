@@ -3,7 +3,7 @@
 import uuid
 from datetime import date, datetime
 
-from sqlalchemy.orm import Session, joinedload
+from sqlalchemy.orm import Session, joinedload, selectinload
 
 from app.modules.dcr.models import (
     DcrPostCallAnalysis,
@@ -11,6 +11,21 @@ from app.modules.dcr.models import (
     FollowUp,
     PlannedVisit,
 )
+
+
+def _visit_load_options():
+    """Related rows for a visit response, each fetched by its own ``IN (...)`` query.
+
+    Joining all six tables onto the wide visit row (nvarchar(max) columns) made SQL Server wait ~25 s for a
+    memory grant even for a handful of rows; separate small queries take well under a second."""
+    return (
+        selectinload(DcrVisit.doctor),
+        selectinload(DcrVisit.chemist),
+        selectinload(DcrVisit.hospital),
+        selectinload(DcrVisit.stockist),
+        selectinload(DcrVisit.user),
+        selectinload(DcrVisit.post_call_analysis),
+    )
 
 
 class DcrRepository:
@@ -98,14 +113,7 @@ class DcrRepository:
         """Fetch DCR visit by ID with relations."""
         return (
             self.db.query(DcrVisit)
-            .options(
-                joinedload(DcrVisit.doctor),
-                joinedload(DcrVisit.chemist),
-                joinedload(DcrVisit.hospital),
-                joinedload(DcrVisit.stockist),
-                joinedload(DcrVisit.user),
-                joinedload(DcrVisit.post_call_analysis),
-            )
+            .options(*_visit_load_options())
             .filter(DcrVisit.id == dcr_id)
             .first()
         )
@@ -114,14 +122,7 @@ class DcrRepository:
         """Fetch DCR visit by client_uuid for idempotency."""
         return (
             self.db.query(DcrVisit)
-            .options(
-                joinedload(DcrVisit.doctor),
-                joinedload(DcrVisit.chemist),
-                joinedload(DcrVisit.hospital),
-                joinedload(DcrVisit.stockist),
-                joinedload(DcrVisit.user),
-                joinedload(DcrVisit.post_call_analysis),
-            )
+            .options(*_visit_load_options())
             .filter(DcrVisit.client_uuid == client_uuid, DcrVisit.user_id == user_id)
             .first()
         )
@@ -293,14 +294,7 @@ class DcrRepository:
             return []
         rows = (
             self.db.query(DcrVisit)
-            .options(
-                joinedload(DcrVisit.doctor),
-                joinedload(DcrVisit.chemist),
-                joinedload(DcrVisit.hospital),
-                joinedload(DcrVisit.stockist),
-                joinedload(DcrVisit.user),
-                joinedload(DcrVisit.post_call_analysis),
-            )
+            .options(*_visit_load_options())
             .filter(DcrVisit.id.in_(ids))
             .all()
         )
