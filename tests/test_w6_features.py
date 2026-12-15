@@ -15,8 +15,8 @@ def test_provisional_masters_and_confirm(client: TestClient) -> None:
     token = _login(client, "admin@mediatehealthcare.com", "Admin@123")
     headers = {"Authorization": f"Bearer {token}"}
 
-    # 1. Fetch attachment types - should have provisional items
-    res = client.get("/api/v1/masters?type=ATTACHMENT_TYPE", headers=headers)
+    # 1. Fetch doctor types - should have provisional items
+    res = client.get("/api/v1/masters?type=DOCTOR_TYPE", headers=headers)
     assert res.status_code == 200
     items = res.json()
     assert len(items) > 0
@@ -26,7 +26,7 @@ def test_provisional_masters_and_confirm(client: TestClient) -> None:
 
     # 2. Confirm single provisional item
     conf_res = client.post(
-        f"/api/v1/masters/ATTACHMENT_TYPE/{item_id}/confirm",
+        f"/api/v1/masters/DOCTOR_TYPE/{item_id}/confirm",
         headers=headers,
     )
     assert conf_res.status_code == 200
@@ -36,7 +36,7 @@ def test_provisional_masters_and_confirm(client: TestClient) -> None:
     remaining_ids = [it["id"] for it in items[1:]]
     if remaining_ids:
         bulk_res = client.post(
-            "/api/v1/masters/ATTACHMENT_TYPE/confirm-bulk",
+            "/api/v1/masters/DOCTOR_TYPE/confirm-bulk",
             headers=headers,
             json={"item_ids": remaining_ids},
         )

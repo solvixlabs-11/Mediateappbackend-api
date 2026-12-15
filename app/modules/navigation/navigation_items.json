@@ -84,20 +84,6 @@
     "purpose": "Parent-child tree of territories (All India > Zone > Region > Area > HQ)."
   },
   {
-    "id": 7,
-    "key": "masters-customers-attachment",
-    "label": "Attachment Master",
-    "path": "/masters/customers/attachment",
-    "group": "masters",
-    "groupLabel": "Masters",
-    "subgroup": "Customers",
-    "requiredPermission": "masters:read",
-    "status": "NEW",
-    "tier": "T2",
-    "ourApp": "Not in plan",
-    "purpose": "Types of attachments or documents for customer verification & visit KYC."
-  },
-  {
     "id": 8,
     "key": "masters-customers-category",
     "label": "Category Master",
@@ -208,20 +194,6 @@
     "tier": "T1",
     "ourApp": "stockists (P2)",
     "purpose": "Wholesale stockists, GST numbers, drug licenses, territory distribution bindings."
-  },
-  {
-    "id": 16,
-    "key": "masters-customers-supplier",
-    "label": "Supplier Master",
-    "path": "/masters/customers/supplier",
-    "group": "masters",
-    "groupLabel": "Masters",
-    "subgroup": "Customers",
-    "requiredPermission": "masters:read",
-    "status": "NEW",
-    "tier": "T3",
-    "ourApp": "Not in plan",
-    "purpose": "Vendors and manufacturers for literature and merchandise."
   },
   {
     "id": 17,
@@ -716,19 +688,6 @@
     "tier": "T1",
     "ourApp": "Report 17 of the catalog (P7)",
     "purpose": "Visits and call average segmented by doctor category and practice type."
-  },
-  {
-    "id": 90,
-    "key": "detail-reports-km-report",
-    "label": "K.M. Report",
-    "path": "/detail-reports/km-report",
-    "group": "detail-reports",
-    "groupLabel": "Detail Report",
-    "requiredPermission": "reports:read",
-    "status": "NEW",
-    "tier": "T2",
-    "ourApp": "Needs a distance method, decision D6",
-    "purpose": "Kilometers travelled per day calculated from GPS waypoints or standard route charts."
   },
   {
     "id": 92,

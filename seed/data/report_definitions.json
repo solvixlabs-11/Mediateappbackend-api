@@ -503,43 +503,6 @@
     }
   },
   {
-    "key": "km_report",
-    "name": "K.M. Report",
-    "group": "Field Activity",
-    "description": "Kilometres travelled per day using haversine distance between consecutive visit locations.",
-    "sort_order": 15,
-    "status": "AVAILABLE",
-    "unavailable_reason": null,
-    "formats": [
-      "screen",
-      "xlsx",
-      "pdf"
-    ],
-    "allowed_roles": [
-      "ADMIN",
-      "MANAGER",
-      "MR"
-    ],
-    "data_as_of_source": null,
-    "filter_schema": {
-      "fields": [
-        {
-          "name": "date_range",
-          "label": "From-To Date",
-          "type": "date_range",
-          "required": true
-        },
-        {
-          "name": "employee",
-          "label": "Employee",
-          "type": "select",
-          "source": "employees",
-          "required": true
-        }
-      ]
-    }
-  },
-  {
     "key": "doctor_monthly_summary",
     "name": "MR_Doctor_Wise_Monthly_Summary",
     "group": "Doctor & Customer",

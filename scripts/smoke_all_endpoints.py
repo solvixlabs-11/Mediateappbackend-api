@@ -78,7 +78,7 @@ def run_smoke_matrix() -> int:
         "id": task_id_val,
         "key": "daily_call_report",
         "metric_key": "doctor_visits",
-        "type": "ATTACHMENT_TYPE",
+        "type": "DOCTOR_TYPE",
         "source": "states",
         "entity_type": "ATTENDANCE",  # record reviews accept ATTENDANCE | VISIT
     }

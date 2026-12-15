@@ -66,7 +66,7 @@ Seen in: W = web Excel Reports list, D = web Detail Report menu, M = mobile list
 | 12 | Management_Summary_Report | W | Summary numbers per territory or employee for a period (definition to confirm) | not seen (assume date range, territory) | NOW |
 | 13 | MR_Wise_Not_Login_WEB | W | Active employees who did not log in on the web in the period | Date range (standard) | NOW |
 | 14 | Track Report View | D | Movement points of one employee between start and end time | Date*, Start time*, End time*, Employee | DECISION |
-| 15 | K.M. Report | D | Kilometres travelled per day (method to confirm) | From-To date*, Employee (single) | NOW |
+| 15 | ~~K.M. Report~~ | D | Removed 2026-12-15 (unused) | — | REMOVED |
 
 
 ### Doctor and customer analysis
@@ -145,7 +145,7 @@ Seen in: W = web Excel Reports list, D = web Detail Report menu, M = mobile list
 | Management Summary | Summary numbers per territory for a date range: employees, working days, calls, doctor coverage, pending DCR | Output screenshot |
 | MR Wise Details | Not built until the output is seen | Output screenshot |
 | Not Login WEB | Active employees with no web login in the date range; needs login events with a channel (web or mobile) | Owner |
-| K.M. Report | Distance between consecutive visit points of a day (check-in, visits, check-out) using the haversine formula; standard route chart km later | Decision D6 |
+| ~~K.M. Report~~ | Removed 2026-12-15 (unused) | — |
 | Unassigned reports | Customers without an assigned employee; employees without customers; employees without a division | Output screenshot |
 | Track Report View | Waits for decision D3 (tracking) | Owner |
 | Orders | Orders also exist for doctors | Already noted |

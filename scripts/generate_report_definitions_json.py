@@ -268,24 +268,6 @@ REPORTS = [
             ]
         }
     },
-    {
-        "key": "km_report",
-        "name": "K.M. Report",
-        "group": "Field Activity",
-        "description": "Kilometres travelled per day using haversine distance between consecutive visit locations.",
-        "sort_order": 15,
-        "status": "AVAILABLE",
-        "unavailable_reason": None,
-        "formats": ["screen", "xlsx", "pdf"],
-        "allowed_roles": ["ADMIN", "MANAGER", "MR"],
-        "data_as_of_source": None,
-        "filter_schema": {
-            "fields": [
-                {"name": "date_range", "label": "From-To Date", "type": "date_range", "required": True},
-                {"name": "employee", "label": "Employee", "type": "select", "source": "employees", "required": True}
-            ]
-        }
-    },
 
     # -------------------------------------------------------------
     # 2. DOCTOR AND CUSTOMER ANALYSIS (13 reports: 13 NOW)
