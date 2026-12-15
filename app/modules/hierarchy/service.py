@@ -97,6 +97,16 @@ class HierarchyService:
         u = self.db.get(User, user_id)
         return u if u and u.is_active and not u.is_deleted else None
 
+    def assigned_manager(self, user: User) -> User | None:
+        """The MR's current, usable Manager (active Manager–MR link, active MANAGER user), else None."""
+        link = self._active_link(user.id)
+        if link is None:
+            return None
+        manager = self.db.get(User, link.manager_id)
+        if manager is None or not manager.is_active or manager.is_deleted or _role(manager) != "MANAGER":
+            return None
+        return manager
+
     # ------------------------------------------------------------------ status
     def status_for(self, user: User) -> AssignmentStatus:
         """Single source of truth for whether ``user`` may do field work."""

@@ -122,6 +122,7 @@ class DcrService:
             hospital_id=payload.hospital_id, stockist_id=payload.stockist_id,
         )
         self._apply_server_time_rules(payload, current_user)
+        self._validate_joint_manager(payload, current_user)
 
         # 1b. Device posture and GPS plausibility (evidence is stored even when the visit is refused)
         enforce_device_posture(self.db, current_user, "Visit submission")
@@ -534,6 +535,32 @@ class DcrService:
             employee_code=plan.user.employee_code if plan.user else None,
             created_at=plan.created_at,
         )
+
+    # Working With (joint call) ------------------------------------------------------------------------------
+    def _validate_joint_manager(self, payload: DcrVisitCreate, current_user: User) -> None:
+        """An MR may only record a joint call with their own assigned Manager (active Manager–MR link).
+
+        Other roles may name any active user. Without this check any user id was accepted."""
+        if payload.joint_manager_id is None:
+            return
+        role = current_user.role.code if current_user.role else ""
+        if role == "MR":
+            # Imported here: hierarchy.service pulls in request dependencies not needed elsewhere in this module.
+            from app.modules.hierarchy.service import HierarchyService
+
+            manager = HierarchyService(self.db).assigned_manager(current_user)
+            if manager is None or manager.id != payload.joint_manager_id:
+                raise HTTPException(
+                    status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+                    detail="Working With must be your assigned manager. Refresh the visit screen and try again.",
+                )
+            return
+        joint = self.db.get(User, payload.joint_manager_id)
+        if joint is None or not joint.is_active or joint.is_deleted:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+                detail="The Working With user was not found or is inactive.",
+            )
 
     # Time guard for visit submission ------------------------------------------------------------------------
     def _apply_server_time_rules(self, payload: DcrVisitCreate, current_user: User) -> None:
