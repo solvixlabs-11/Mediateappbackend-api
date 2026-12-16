@@ -22050,6 +22050,24 @@
             "type": "array",
             "title": "Blocking Reasons",
             "default": []
+          },
+          "flagged_reasons": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Flagged Reasons",
+            "default": []
+          },
+          "debug_overrides_allowed": {
+            "type": "boolean",
+            "title": "Debug Overrides Allowed",
+            "default": false
+          },
+          "mock_location_action": {
+            "type": "string",
+            "title": "Mock Location Action",
+            "default": "FLAG"
           }
         },
         "type": "object",
@@ -22088,6 +22106,17 @@
           "mock_location_enabled": {
             "type": "boolean",
             "title": "Mock Location Enabled",
+            "default": false
+          },
+          "usb_debugging": {
+            "type": "boolean",
+            "title": "Usb Debugging",
+            "default": false
+          },
+          "debug_build": {
+            "type": "boolean",
+            "title": "Debug Build",
+            "description": "True for a debuggable (developer) build. Honoured only on non-production servers.",
             "default": false
           },
           "app_version": {

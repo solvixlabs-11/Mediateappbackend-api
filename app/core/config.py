@@ -90,6 +90,10 @@ class Settings(BaseSettings):
     DEVELOPER_OPTIONS_POLICY: Literal["BLOCK", "FLAG", "OFF"] = "BLOCK"  # blocks attendance/visit submissions
     ROOT_POLICY: Literal["BLOCK", "FLAG", "OFF"] = "FLAG"
     EMULATOR_POLICY: Literal["BLOCK", "FLAG", "OFF"] = "FLAG"
+    # Debug (developer) builds of the app need Developer Options/USB debugging and often run on emulators.
+    # When True, such builds are exempt from those device-posture blocks, but ONLY when ENVIRONMENT is not
+    # "production": a production server never honours the exemption, so field users cannot bypass it.
+    ALLOW_DEBUG_BUILD_OVERRIDES: bool = True
 
     # Rate limiting (in-memory, per process; use a shared store when running several workers)
     RATE_LIMIT_ENABLED: bool = True

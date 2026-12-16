@@ -16,6 +16,13 @@ from app.modules.auth.models import RefreshToken
 from app.modules.auth.schemas import MessageResponse
 from app.modules.security import events as sec_events
 from app.modules.security.events import RISK_ORDER, SecurityEventService
+from app.modules.security.guard import (
+    DEBUG_BUILD_SUFFIX,
+    debug_overrides_allowed,
+    evaluate_device_posture,
+    is_debug_build,
+    mock_location_action,
+)
 from app.modules.security.models import DeviceRegistration, GpsEvidence, SecurityEvent
 from app.modules.security.schemas import (
     ActiveSessionOut,
@@ -478,19 +485,34 @@ def report_device_status(
                 db, event_type, risk=risk, user_id=user.id, device_id=device.device_id,
                 ip_address=ip, request_id=rid, description=text,
             )
+    if payload.usb_debugging and not device.developer_options:
+        SecurityEventService.record(
+            db, sec_events.USB_DEBUGGING, risk="MEDIUM", user_id=user.id, device_id=device.device_id,
+            ip_address=ip, request_id=rid, description="USB debugging enabled on device",
+        )
+    if payload.debug_build and get_settings().ENVIRONMENT == "production" and not is_debug_build(device):
+        SecurityEventService.record(
+            db, sec_events.DEBUG_BUILD_IN_PRODUCTION, risk="HIGH", user_id=user.id,
+            device_id=device.device_id, ip_address=ip, request_id=rid,
+            description="A debuggable (developer) app build connected to the production server; "
+            "device-posture exemptions are not applied",
+        )
 
     device.developer_options = payload.developer_options
     device.is_rooted = payload.is_rooted
     device.is_emulator = payload.is_emulator
     device.debugger_attached = payload.debugger_attached
     device.mock_location_enabled = payload.mock_location_enabled
-    device.app_version = payload.app_version or device.app_version
+    version = (payload.app_version or (device.app_version or "")).removesuffix(DEBUG_BUILD_SUFFIX)
+    if payload.debug_build:
+        version = version[: 40 - len(DEBUG_BUILD_SUFFIX)] + DEBUG_BUILD_SUFFIX
+    device.app_version = version or None
     device.os_version = payload.os_version or device.os_version
     device.security_reported_at = datetime.now(UTC)
     device.last_seen_at = datetime.now(UTC)
     device.last_ip = ip
     db.commit()
-    return _policy_for(device, user)
+    return _policy_for(db, device, user)
 
 
 @router.get("/policy", response_model=DevicePolicy, summary="Security policy applying to this device")
@@ -498,21 +520,12 @@ def get_policy(
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
 ) -> DevicePolicy:
-    return _policy_for(_own_device(db, user), user)
+    return _policy_for(db, _own_device(db, user), user)
 
 
-def _policy_for(device: DeviceRegistration | None, user: User) -> DevicePolicy:
+def _policy_for(db: Session, device: DeviceRegistration | None, user: User) -> DevicePolicy:
     s = get_settings()
-    reasons: list[str] = []
-    if device is not None:
-        if device.status == "BLOCKED":
-            reasons.append("DEVICE_BLOCKED")
-        if device.developer_options and s.DEVELOPER_OPTIONS_POLICY == "BLOCK":
-            reasons.append("DEVELOPER_OPTIONS_ENABLED")
-        if device.is_rooted and s.ROOT_POLICY == "BLOCK":
-            reasons.append("ROOTED_DEVICE")
-        if device.is_emulator and s.EMULATOR_POLICY == "BLOCK":
-            reasons.append("EMULATOR")
+    verdict = evaluate_device_posture(db, device)
     return DevicePolicy(
         developer_options_policy=s.DEVELOPER_OPTIONS_POLICY,
         root_policy=s.ROOT_POLICY,
@@ -521,6 +534,9 @@ def _policy_for(device: DeviceRegistration | None, user: User) -> DevicePolicy:
         gps_max_accuracy_m=s.GPS_MAX_ACCURACY_M,
         max_active_devices=1,
         device_blocked=bool(device and device.status == "BLOCKED"),
-        submissions_allowed=not reasons,
-        blocking_reasons=reasons,
+        submissions_allowed=not verdict.blocking,
+        blocking_reasons=verdict.blocking,
+        flagged_reasons=verdict.flagged,
+        debug_overrides_allowed=debug_overrides_allowed(),
+        mock_location_action=mock_location_action(db),
     )

@@ -116,6 +116,11 @@ class DeviceStatusReport(BaseModel):
     is_emulator: bool = False
     debugger_attached: bool = False
     mock_location_enabled: bool = False
+    usb_debugging: bool = False
+    debug_build: bool = Field(
+        default=False,
+        description="True for a debuggable (developer) build. Honoured only on non-production servers.",
+    )
     app_version: str | None = Field(default=None, max_length=40)
     os_version: str | None = Field(default=None, max_length=40)
 
@@ -132,6 +137,12 @@ class DevicePolicy(BaseModel):
     device_blocked: bool = False
     submissions_allowed: bool = True
     blocking_reasons: list[str] = []
+    # Posture problems that are recorded for review but do not block (policy FLAG).
+    flagged_reasons: list[str] = []
+    # True when this server exempts debug builds (never in production).
+    debug_overrides_allowed: bool = False
+    # Admin setting gps.mock_location_action: FLAG (record) or BLOCK (refuse) mocked GPS readings.
+    mock_location_action: str = "FLAG"
 
 
 class ActiveSessionOut(BaseModel):

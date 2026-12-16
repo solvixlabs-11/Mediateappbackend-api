@@ -82,7 +82,8 @@ class AttendanceService:
 
     def get_today_attendance(self, user: User) -> AttendanceResponse | None:
         """Fetch today's attendance for the logged-in user."""
-        today = date.today()
+        # IST, like check-in/check-out: the server clock may be UTC, which is "yesterday" until 05:30 IST.
+        today = ist_today()
         record = self.repo.get_by_date(user.id, today)
         return self._map_response(record, user)
 
