@@ -26,6 +26,10 @@ from app.modules.security.guard import enforce_device_posture
 from app.modules.settings.service import SettingsService
 from app.modules.users.models import User
 
+# A forgotten punch-out is only chased this far back, so very old open records do not block anyone.
+PENDING_PUNCH_OUT_LOOKBACK_DAYS = 7
+PREVIOUS_PUNCH_OUT_PENDING = "PREVIOUS_PUNCH_OUT_PENDING"
+
 
 class AttendanceService:
     """Service enforcing BR-02 (one check-in per day, check-out only after check-in)."""
@@ -133,6 +137,71 @@ class AttendanceService:
         record = self.repo.get_by_date(user.id, today)
         return self._map_response(record, user)
 
+    def _pending_previous(self, user_id: int) -> Attendance | None:
+        """The user's latest attendance before today, when it has a punch-in but no punch-out (recent days only)."""
+        today = ist_today()
+        last = (
+            self.db.query(Attendance)
+            .filter(
+                Attendance.user_id == user_id,
+                Attendance.date < today,
+                Attendance.date >= today - timedelta(days=PENDING_PUNCH_OUT_LOOKBACK_DAYS),
+            )
+            .order_by(Attendance.date.desc())
+            .first()
+        )
+        return last if last is not None and last.check_in_time and not last.check_out_time else None
+
+    def get_pending_punch_out(self, user: User) -> AttendanceResponse | None:
+        """A previous day's attendance that still needs a punch-out (shown as a popup in the app)."""
+        record = self._pending_previous(user.id)
+        return self._map_response(record, user) if record else None
+
+    def punch_out_previous_day(self, payload: AttendanceCheckOutRequest, user: User) -> AttendanceResponse:
+        """Punch out for a previous day the user forgot to close.
+
+        The punch-out time is the real time the user does it now; nothing is back-dated. The day is marked as a
+        late punch-out and its work duration is left empty, because when the work really ended is not known."""
+        lock_user(self.db, user.id)
+        record = self._pending_previous(user.id)
+        if record is None:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="There is no pending punch-out from a previous day.",
+            )
+        enforce_device_posture(self.db, user, "Attendance check-out")
+        now = datetime.utcnow()
+        self._enforce_gps(user, "ATTENDANCE_OUT", payload, at=now)
+        note = f"Late punch-out: made on {format_ist(now, '%d %b %Y %I:%M %p')} IST (forgotten the day before)."
+        attendance = self.repo.record_check_out(
+            attendance=record,
+            check_out_time=now,
+            latitude=payload.latitude,
+            longitude=payload.longitude,
+            accuracy=payload.accuracy,
+            address=payload.address,
+            mock_flag=payload.mock_location_flag,
+            remarks="\n".join(r for r in (payload.remarks, note) if r),
+        )
+        attendance.total_work_minutes = None  # the real end of that working day is unknown
+        AuditService.record(
+            self.db,
+            user_id=user.id,
+            module="ATTENDANCE",
+            action="UPDATE",
+            entity_type="Attendance",
+            entity_id=str(attendance.id),
+            summary=f"Late punch-out for {attendance.date:%d %b %Y} by {user.full_name}, "
+                    f"made on {format_ist(now, '%d %b %Y %I:%M %p')} IST",
+            channel="MOBILE",
+        )
+        self.db.commit()
+        self.db.refresh(attendance)
+        res = self._map_response(attendance, user)
+        if not res:
+            raise HTTPException(status_code=500, detail="Failed to map attendance")
+        return res
+
     def check_in(self, payload: AttendanceCheckInRequest, user: User) -> AttendanceResponse:
         """Record morning check-in with GPS validation."""
         lock_user(self.db, user.id)  # one check-in per day even under parallel requests
@@ -155,6 +224,16 @@ class AttendanceService:
             raise HTTPException(
                 status_code=status.HTTP_409_CONFLICT,
                 detail=f"Attendance check-in already recorded for {target_date}.",
+            )
+
+        # A previous day must be closed first (one open attendance at a time)
+        pending = self._pending_previous(user.id)
+        if pending is not None and pending.date < target_date:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail=f"Your punch-out for {pending.date:%d %b %Y} is pending. "
+                       "Please punch out for that day before starting today's attendance.",
+                headers={"X-Error-Code": PREVIOUS_PUNCH_OUT_PENDING},
             )
 
         # The server, not the client, decides which day a check-in belongs to

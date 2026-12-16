@@ -67,6 +67,34 @@ def check_out(
 
 
 @router.get(
+    "/pending-punch-out",
+    response_model=AttendanceResponse | None,
+    summary="A previous day's attendance that still needs a punch-out",
+)
+def get_pending_punch_out(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+) -> AttendanceResponse | None:
+    """The app shows a popup asking to punch out for that day before today's punch-in."""
+    return AttendanceService(db).get_pending_punch_out(current_user)
+
+
+@router.post(
+    "/pending-punch-out",
+    dependencies=[Depends(require_territory_assignment)],
+    response_model=AttendanceResponse,
+    summary="Punch out now for a previous day that was left open",
+)
+def punch_out_previous_day(
+    payload: AttendanceCheckOutRequest,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+) -> AttendanceResponse:
+    """Records the punch-out at the current time on the forgotten day, marked as a late punch-out."""
+    return AttendanceService(db).punch_out_previous_day(payload, current_user)
+
+
+@router.get(
     "/history",
     response_model=list[AttendanceResponse],
     summary="Get user attendance history",

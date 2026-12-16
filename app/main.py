@@ -70,7 +70,12 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
         settings.VERSION,
         settings.ENVIRONMENT,
     )
+    from app.modules.attendance.scheduler import start_scheduler
+
+    scheduler = start_scheduler()
     yield
+    if scheduler is not None:
+        scheduler.shutdown(wait=False)
     logger.info("Shutting down %s", settings.PROJECT_NAME)
 
 

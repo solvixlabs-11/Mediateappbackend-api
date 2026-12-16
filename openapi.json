@@ -6203,6 +6203,86 @@
         ]
       }
     },
+    "/api/v1/attendance/pending-punch-out": {
+      "get": {
+        "tags": [
+          "Attendance"
+        ],
+        "summary": "A previous day's attendance that still needs a punch-out",
+        "description": "The app shows a popup asking to punch out for that day before today's punch-in.",
+        "operationId": "get_pending_punch_out_api_v1_attendance_pending_punch_out_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/AttendanceResponse"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "title": "Response Get Pending Punch Out Api V1 Attendance Pending Punch Out Get"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "Attendance"
+        ],
+        "summary": "Punch out now for a previous day that was left open",
+        "description": "Records the punch-out at the current time on the forgotten day, marked as a late punch-out.",
+        "operationId": "punch_out_previous_day_api_v1_attendance_pending_punch_out_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AttendanceCheckOutRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AttendanceResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
     "/api/v1/attendance/history": {
       "get": {
         "tags": [

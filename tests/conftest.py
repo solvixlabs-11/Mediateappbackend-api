@@ -19,6 +19,7 @@ os.environ["DATABASE_URL"] = f"sqlite:///{Path(_APP_DB_DIR, 'app.db').as_posix()
 atexit.register(shutil.rmtree, _APP_DB_DIR, ignore_errors=True)
 # Many tests share one client IP; rate limiting is switched on explicitly by the tests that cover it.
 os.environ["RATE_LIMIT_ENABLED"] = "false"
+os.environ["SCHEDULER_ENABLED"] = "false"  # tests call the reminder job directly
 # ENVIRONMENT has no default (fail closed); the suite is a development environment with demo hints on.
 os.environ["ENVIRONMENT"] = "development"
 

@@ -108,6 +108,9 @@ class Settings(BaseSettings):
     TRUSTED_PROXY_IPS: list[str] = []  # only these peers may set X-Forwarded-For
     ALLOWED_HOSTS: list[str] = []  # empty = do not enforce the Host header
     EXPOSE_API_DOCS: bool | None = None  # None = on in development, off in production
+    # Background jobs (attendance reminders). None = on in staging/production, off in development, so a local
+    # server does not write reminders into a developer's database unless asked to.
+    SCHEDULER_ENABLED: bool | None = None
     HSTS_ENABLED: bool | None = None  # None = on in production only
 
     # GPS risk engine (all thresholds documented in SECURITY_CONFIGURATION_GUIDE.md)
@@ -181,6 +184,10 @@ class Settings(BaseSettings):
     @property
     def docs_enabled(self) -> bool:
         return self.EXPOSE_API_DOCS if self.EXPOSE_API_DOCS is not None else self.ENVIRONMENT != "production"
+
+    @property
+    def scheduler_enabled(self) -> bool:
+        return self.SCHEDULER_ENABLED if self.SCHEDULER_ENABLED is not None else self.ENVIRONMENT != "development"
 
     @property
     def hsts_enabled(self) -> bool:
