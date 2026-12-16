@@ -542,7 +542,19 @@ class DcrService:
 
         Other roles may name any active user. Without this check any user id was accepted."""
         if payload.joint_manager_id is None:
+            if payload.visit_type == "JOINT_WITH_MANAGER":
+                raise HTTPException(
+                    status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+                    detail="A joint visit needs the Working With manager.",
+                )
             return
+        # Only a Group Call can be joined by the Manager; Regular and Reminder calls are made alone.
+        if payload.call_purpose != "GROUP" or payload.visit_type != "JOINT_WITH_MANAGER":
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+                detail="Working With (Manager) can only be recorded on a Group Call.",
+                headers={"X-Error-Code": "WORKING_WITH_GROUP_ONLY"},
+            )
         role = current_user.role.code if current_user.role else ""
         if role == "MR":
             # Imported here: hierarchy.service pulls in request dependencies not needed elsewhere in this module.

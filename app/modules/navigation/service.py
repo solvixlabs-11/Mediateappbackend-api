@@ -299,7 +299,6 @@ class NavigationService:
                 MobileDrawerItem(key="my_team", label="My Team", icon="people-outline", route="Team"),
                 MobileDrawerItem(key="approvals", label="Approvals Inbox", icon="checkmark-done-outline", route="Approvals"),
                 MobileDrawerItem(key="live_tracking", label="Team Live Tracker", icon="navigate-outline", route="LiveTracking"),
-                MobileDrawerItem(key="change_territory", label="Change Territory", icon="location-outline", route="ChangeTerritory"),
                 MobileDrawerItem(key="my_visits", label="My Visits", icon="calendar-outline", route="MyVisits"),
                 MobileDrawerItem(key="reports", label="Team Reports", icon="bar-chart-outline", route="ReportsCatalog"),
                 MobileDrawerItem(key="near_by_me", label="Near By Me", icon="compass-outline", route="NearByMe"),
