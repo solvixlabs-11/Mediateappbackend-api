@@ -119,3 +119,19 @@ def test_today_endpoint_uses_ist_day(client: TestClient, admin_headers: dict[str
     assert created.status_code in (200, 201)
     today = client.get("/api/v1/attendance/today", headers=headers).json()
     assert today is not None and today["date"] == ist_today().isoformat()
+
+
+def test_debug_build_exemption_defaults_on_only_in_development(monkeypatch: pytest.MonkeyPatch) -> None:
+    from app.core.config import Settings
+    from tests.test_security_hardening import _PROD_OK
+
+    for name in ("ENVIRONMENT", "RATE_LIMIT_ENABLED", "DEBUG", "JWT_ACCEPT_LEGACY_TOKENS", "ALLOW_DEBUG_BUILD_OVERRIDES"):
+        monkeypatch.delenv(name, raising=False)  # the suite exports some of these; build Settings from scratch
+
+    assert Settings(_env_file=None, ENVIRONMENT="development").ALLOW_DEBUG_BUILD_OVERRIDES is True
+    assert Settings(_env_file=None, ENVIRONMENT="development",
+                    ALLOW_DEBUG_BUILD_OVERRIDES=False).ALLOW_DEBUG_BUILD_OVERRIDES is False
+    staging = {**_PROD_OK, "ENVIRONMENT": "staging"}
+    assert Settings(_env_file=None, **staging).ALLOW_DEBUG_BUILD_OVERRIDES is False  # must opt in
+    assert Settings(_env_file=None, **{**staging, "ALLOW_DEBUG_BUILD_OVERRIDES": True}).ALLOW_DEBUG_BUILD_OVERRIDES is True
+    assert Settings(_env_file=None, **_PROD_OK).ALLOW_DEBUG_BUILD_OVERRIDES is False

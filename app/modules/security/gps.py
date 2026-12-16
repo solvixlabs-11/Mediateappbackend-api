@@ -93,9 +93,12 @@ class GpsRiskEngine:
         provider: str | None = None,
         mock_blocked_by_setting: bool = False,
         entity_type: str | None = None,
+        at: datetime | None = None,
     ) -> GpsDecision:
+        """``at``: when the action happened, if earlier than now (an offline punch synced later); location
+        freshness, clock skew and travel speed are judged against that moment instead of the arrival time."""
         s = self.settings
-        now = datetime.now(UTC)
+        now = _aware(at) if at is not None else datetime.now(UTC)
         reasons: list[str] = []
         result = GpsDecision()
 

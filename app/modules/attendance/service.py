@@ -7,8 +7,9 @@ from datetime import date, datetime, timedelta
 from fastapi import HTTPException, status
 from sqlalchemy.orm import Session
 
+from app.core.config import get_settings
 from app.core.locking import lock_user
-from app.core.timezone import format_ist, ist_today
+from app.core.timezone import format_ist, ist_today, to_ist
 from app.core.visibility import resolve_record_scope
 from app.modules.attendance.models import Attendance
 from app.modules.attendance.repository import AttendanceRepository
@@ -18,6 +19,8 @@ from app.modules.attendance.schemas import (
     AttendanceResponse,
 )
 from app.modules.audit.service import AuditService
+from app.modules.security import events as sec_events
+from app.modules.security.events import SecurityEventService
 from app.modules.security.gps import GpsRiskEngine
 from app.modules.security.guard import enforce_device_posture
 from app.modules.settings.service import SettingsService
@@ -41,11 +44,53 @@ class AttendanceService:
             res.employee_code = u.employee_code
         return res
 
+    # A queued punch sent within this long is treated as live (normal network delay, retries).
+    LIVE_GRACE = timedelta(seconds=60)
+
+    def _punch_time(self, payload: AttendanceCheckInRequest | AttendanceCheckOutRequest) -> datetime:
+        """When the punch really happened (naive UTC, like the stored times).
+
+        Live punches use the server clock. A punch queued offline is dated server time minus the wait the phone
+        measured with its monotonic clock, so changing the phone's date/time cannot move it. The phone's own
+        clock is only used when it restarted meanwhile (``clock_trusted`` false); such punches are flagged."""
+        now = datetime.utcnow()
+        off = payload.offline
+        if off is None or timedelta(milliseconds=off.queued_ms) <= self.LIVE_GRACE:
+            return now
+        max_hours = get_settings().OFFLINE_PUNCH_MAX_HOURS
+        if off.queued_ms > max_hours * 3_600_000:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                detail=f"This offline punch is older than {max_hours} hours and can no longer be synced. "
+                       "Ask your manager to correct your attendance.",
+                headers={"X-Error-Code": "OFFLINE_PUNCH_TOO_OLD"},
+            )
+        return now - timedelta(milliseconds=off.queued_ms)
+
+    def _log_offline(self, user: User, kind: str, payload, at: datetime) -> None:
+        off = payload.offline
+        if off is None or at >= datetime.utcnow() - self.LIVE_GRACE:
+            return
+        minutes = round(off.queued_ms / 60_000)
+        SecurityEventService.record(
+            self.db,
+            sec_events.OFFLINE_PUNCH,
+            risk="LOW" if off.clock_trusted else "MEDIUM",
+            user_id=user.id,
+            description=(
+                f"{'Punch-in' if kind == 'ATTENDANCE_IN' else 'Punch-out'} made offline at "
+                f"{format_ist(at, '%d %b %I:%M %p')} IST and synced {minutes} min later"
+                + ("" if off.clock_trusted else "; the phone restarted meanwhile, so the time comes from the phone clock")
+            ),
+            metadata={"kind": kind, "queued_ms": off.queued_ms, "clock_trusted": off.clock_trusted},
+        )
+
     def _enforce_gps(
         self,
         user: User,
         kind: str,
         payload: AttendanceCheckInRequest | AttendanceCheckOutRequest,
+        at: datetime | None = None,
     ) -> None:
         """Run the GPS risk engine; persist the evidence and reject the request when it is blocked."""
         mock_blocked = False
@@ -65,6 +110,7 @@ class AttendanceService:
             provider=payload.location_provider,
             mock_blocked_by_setting=mock_blocked,
             entity_type="Attendance",
+            at=at,
         )
         # Evidence and security events are kept even when the submission is refused
         self.db.commit()
@@ -89,16 +135,19 @@ class AttendanceService:
 
     def check_in(self, payload: AttendanceCheckInRequest, user: User) -> AttendanceResponse:
         """Record morning check-in with GPS validation."""
-        target_date = payload.date or ist_today()
         lock_user(self.db, user.id)  # one check-in per day even under parallel requests
 
-        # Idempotency check with client_uuid
+        # Idempotency check with client_uuid (an offline punch is retried until the server confirms it)
         if payload.client_uuid:
             existing_uuid = self.repo.get_by_client_uuid(payload.client_uuid, user.id)
             if existing_uuid:
                 mapped = self._map_response(existing_uuid, user)
                 if mapped:
                     return mapped
+
+        punch_at = self._punch_time(payload)
+        # An offline punch belongs to the day it was made, not the day it reached the server.
+        target_date = payload.date if payload.date and payload.offline is None else to_ist(punch_at).date()
 
         # Check existing attendance for target date (BR-02)
         existing = self.repo.get_by_date(user.id, target_date)
@@ -118,9 +167,10 @@ class AttendanceService:
 
         # Device posture (blocked device, Developer Options, root, emulator) and GPS plausibility
         enforce_device_posture(self.db, user, "Attendance check-in")
-        self._enforce_gps(user, "ATTENDANCE_IN", payload)
+        self._enforce_gps(user, "ATTENDANCE_IN", payload, at=punch_at)
 
-        now = datetime.utcnow()
+        now = punch_at
+        self._log_offline(user, "ATTENDANCE_IN", payload, now)
         attendance = self.repo.create_check_in(
             user_id=user.id,
             target_date=target_date,
@@ -152,7 +202,9 @@ class AttendanceService:
 
     def check_out(self, payload: AttendanceCheckOutRequest, user: User) -> AttendanceResponse:
         """Record end-of-day check-out."""
-        today = ist_today()
+        punch_at = self._punch_time(payload)
+        # An offline punch-out belongs to the day it was made (23:50 synced at 00:10 closes yesterday).
+        today = to_ist(punch_at).date()
         existing = self.repo.get_by_date(user.id, today)
         if not existing or not existing.check_in_time:
             raise HTTPException(
@@ -166,10 +218,17 @@ class AttendanceService:
             if mapped:
                 return mapped
 
-        enforce_device_posture(self.db, user, "Attendance check-out")
-        self._enforce_gps(user, "ATTENDANCE_OUT", payload)
+        if punch_at < existing.check_in_time:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                detail="The punch-out time is before the punch-in time.",
+            )
 
-        now = datetime.utcnow()
+        enforce_device_posture(self.db, user, "Attendance check-out")
+        self._enforce_gps(user, "ATTENDANCE_OUT", payload, at=punch_at)
+
+        now = punch_at
+        self._log_offline(user, "ATTENDANCE_OUT", payload, now)
         attendance = self.repo.record_check_out(
             attendance=existing,
             check_out_time=now,

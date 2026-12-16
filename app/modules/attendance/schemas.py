@@ -7,6 +7,21 @@ import datetime as dt
 from pydantic import BaseModel, ConfigDict, Field
 
 
+class OfflineCapture(BaseModel):
+    """Present when the punch was made without network and sent later from the phone's queue."""
+
+    queued_ms: int = Field(
+        ..., ge=0,
+        description="How long the punch waited on the phone, measured with a clock the user cannot change "
+                    "(Android elapsedRealtime). The server dates the punch at server time minus this wait.",
+    )
+    clock_trusted: bool = Field(
+        default=True,
+        description="False when the phone restarted while the punch waited, so the wait could only be "
+                    "taken from the phone's own (changeable) clock. Such punches are flagged for review.",
+    )
+
+
 class AttendanceCheckInRequest(BaseModel):
     """Payload to record daily morning check-in."""
 
@@ -22,6 +37,7 @@ class AttendanceCheckInRequest(BaseModel):
     location_provider: str | None = Field(default=None, max_length=30)
     remarks: str | None = None
     client_uuid: str | None = Field(default=None, max_length=64)
+    offline: OfflineCapture | None = None
 
 
 class AttendanceCheckOutRequest(BaseModel):
@@ -35,6 +51,8 @@ class AttendanceCheckOutRequest(BaseModel):
     location_timestamp: dt.datetime | None = None
     location_provider: str | None = Field(default=None, max_length=30)
     remarks: str | None = None
+    client_uuid: str | None = Field(default=None, max_length=64)
+    offline: OfflineCapture | None = None
 
 
 class AttendanceResponse(BaseModel):

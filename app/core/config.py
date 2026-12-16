@@ -93,7 +93,8 @@ class Settings(BaseSettings):
     # Debug (developer) builds of the app need Developer Options/USB debugging and often run on emulators.
     # When True, such builds are exempt from those device-posture blocks, but ONLY when ENVIRONMENT is not
     # "production": a production server never honours the exemption, so field users cannot bypass it.
-    ALLOW_DEBUG_BUILD_OVERRIDES: bool = True
+    # Unset => True in development only; staging must opt in explicitly.
+    ALLOW_DEBUG_BUILD_OVERRIDES: bool = False
 
     # Rate limiting (in-memory, per process; use a shared store when running several workers)
     RATE_LIMIT_ENABLED: bool = True
@@ -121,6 +122,9 @@ class Settings(BaseSettings):
     GPS_DUPLICATE_WINDOW_SECONDS: int = 300
     GPS_CLIENT_TIME_SKEW_SECONDS: int = 600
     SECURITY_NOTIFY_ADMINS: bool = True
+    # Offline attendance: a punch queued on the phone without network is accepted up to this many hours later
+    # (dated at server time minus the phone's monotonic wait). Older ones must be corrected by a Manager.
+    OFFLINE_PUNCH_MAX_HOURS: int = 12
 
     # Storage
     STORAGE_PROVIDER: Literal["local", "s3", "azure"] = "local"
@@ -147,6 +151,8 @@ class Settings(BaseSettings):
                 self.DEBUG = True
             if "JWT_ACCEPT_LEGACY_TOKENS" not in fields_set:
                 self.JWT_ACCEPT_LEGACY_TOKENS = True
+            if "ALLOW_DEBUG_BUILD_OVERRIDES" not in fields_set:
+                self.ALLOW_DEBUG_BUILD_OVERRIDES = True
             return self
 
         problems: list[str] = []
