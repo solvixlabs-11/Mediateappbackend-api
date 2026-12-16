@@ -66,7 +66,8 @@ class MrActivityReportService:
             )
 
         if context.role == UserRole.MANAGER:
-            if employee_id not in context.team_member_ids:
+            # A Manager sees their own activity and their current team's
+            if employee_id != context.user_id and employee_id not in context.team_member_ids:
                 raise HTTPException(
                     status_code=status.HTTP_403_FORBIDDEN,
                     detail="REPORT_SCOPE_DENIED: Selected MR is outside your assigned team.",
@@ -118,9 +119,7 @@ class MrActivityReportService:
         )
 
         if context.role == UserRole.MANAGER:
-            if not context.team_member_ids:
-                return []
-            query = query.filter(User.id.in_(context.team_member_ids))
+            query = query.filter(User.id.in_([context.user_id, *context.team_member_ids]))
         else:
             query = query.filter(Role.code.in_(["MR", "MANAGER"]))
 

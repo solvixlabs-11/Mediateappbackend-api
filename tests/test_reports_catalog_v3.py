@@ -35,7 +35,9 @@ def test_reports_catalog_v3(client):
     res = client.get("/api/v1/reports", headers=headers)
     assert res.status_code == 200
     data = res.json()
-    assert data["total"] == len(load_json("report_definitions.json"))
+    # stored catalog rows plus reports declared in code (meeting_report, area_wise_visits)
+    assert data["total"] == len(load_json("report_definitions.json")) + 2
+
     assert len(data["groups"]) > 0
 
     # 2. Options

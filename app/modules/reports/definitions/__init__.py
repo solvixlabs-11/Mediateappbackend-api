@@ -1,5 +1,6 @@
 """Report definitions loader importing all report definitions."""
 
+from app.modules.reports.definitions.area_wise_visits import AreaWiseVisitsReport
 from app.modules.reports.definitions.chemist_list import ChemistListReport
 from app.modules.reports.definitions.daily_call_report import DailyCallReport
 from app.modules.reports.definitions.designation_visits_analysis import (
@@ -16,6 +17,7 @@ from app.modules.reports.definitions.doctor_yearly_summary import MrDoctorWiseYe
 from app.modules.reports.definitions.field_force_health import FieldForceHealthReport
 from app.modules.reports.definitions.leave_report import LeaveReport
 from app.modules.reports.definitions.management_summary import ManagementSummaryReport
+from app.modules.reports.definitions.meeting_report import MeetingReport
 from app.modules.reports.definitions.mr_attendance import MrWiseAttendanceReport
 from app.modules.reports.definitions.mr_daily_punching import MrDailyPunchingReport
 from app.modules.reports.definitions.mr_visits_analysis import MrWiseVisitsAnalysisReport
@@ -37,6 +39,8 @@ from app.modules.reports.definitions.visit_analysis import VisitAnalysisReport
 from app.modules.reports.definitions.visit_list import VisitListReport
 
 __all__ = [
+    "AreaWiseVisitsReport",
+    "MeetingReport",
     "VisitListReport",
     "PlannedVsActualReport",
     "FieldForceHealthReport",

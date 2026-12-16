@@ -240,13 +240,14 @@ def test_call_averages_and_individual_mr_activity_report(
     mgr_b_tok = _token_for(mgr_b, "MANAGER")
     mr_a_tok = _token_for(mr_a, "MR")
 
-    # 1. Manager A only sees MR Alpha in authorized MR dropdown
+    # 1. Manager A sees only themselves and MR Alpha (their team) in the authorized dropdown
     res_mrs_a = client.get(
         "/api/v1/reports/mr-activity/mrs",
         headers={"Authorization": f"Bearer {mgr_a_tok}"},
     )
     assert res_mrs_a.status_code == 200
-    assert [m["id"] for m in res_mrs_a.json()] == [mr_a.id]
+    assert sorted(m["id"] for m in res_mrs_a.json()) == sorted([mgr_a.id, mr_a.id])
+    assert mr_b.id not in {m["id"] for m in res_mrs_a.json()} and mgr_b.id not in {m["id"] for m in res_mrs_a.json()}
 
     # 2. MR role is forbidden from administrative MR roster
     res_mrs_mr = client.get(

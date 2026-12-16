@@ -12,6 +12,7 @@ from app.modules.dcr.models import DcrVisit
 from app.modules.reports.base import BaseReport
 from app.modules.reports.engine.registry import ReportEngineRegistry
 from app.modules.reports.schemas import ReportColumn
+from app.modules.reports.utils import visit_conditions
 
 
 class MrDoctorWiseYearlySummaryReport(BaseReport):
@@ -34,26 +35,28 @@ class MrDoctorWiseYearlySummaryReport(BaseReport):
             ReportColumn(key="annual_total", label="Annual Total", type="number", align="right"),
         ]
 
+    footer = "Calls (not deleted) per doctor by DCR date, in calendar quarters of the selected year (Q1 = Jan-Mar)."
+
     def run_query(self, db: Session, filters: Any, user_ids: list[int] | None, start_utc: datetime | None, end_utc: datetime | None) -> list[dict[str, Any]]:
-        # Only doctors the caller may see (creator-only: MR own, Manager self + team, Admin all)
         stmt = select(Doctor).where(Doctor.is_deleted == False)  # noqa: E712
         clause = scope_filter(Doctor, scope_for_user_ids(db, user_ids))
         docs = db.execute(stmt if clause is None else stmt.where(clause)).scalars().all()
+        quarters: dict[int, list[int]] = {}
+        for doctor_id, day in db.execute(
+            select(DcrVisit.doctor_id, DcrVisit.dcr_date).where(
+                *visit_conditions(user_ids, start_utc, end_utc), DcrVisit.doctor_id.in_([d.id for d in docs] or [0])
+            )
+        ).all():
+            quarters.setdefault(doctor_id, [0, 0, 0, 0])[(day.month - 1) // 3] += 1
         rows = []
         for d in docs:
-            vq = select(DcrVisit).where(DcrVisit.doctor_id == d.id)
-            if user_ids:
-                vq = vq.where(DcrVisit.user_id.in_(user_ids))
-            cnt = len(db.execute(vq).scalars().all())
+            q = quarters.get(d.id, [0, 0, 0, 0])
             rows.append({
                 "doctor": d.full_name,
-                "speciality": d.specialization or "General",
-                "category": d.category or "A",
-                "q1": cnt,
-                "q2": 0,
-                "q3": 0,
-                "q4": 0,
-                "annual_total": cnt,
+                "speciality": d.specialization or "-",
+                "category": d.category or "-",
+                "q1": q[0], "q2": q[1], "q3": q[2], "q4": q[3],
+                "annual_total": sum(q),
             })
         return rows
 

@@ -6,10 +6,13 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.core.config import get_settings
+from app.core.timezone import to_ist
 from app.modules.dcr.models import DcrVisit
 from app.modules.reports.base import BaseReport
 from app.modules.reports.engine.registry import ReportEngineRegistry
 from app.modules.reports.schemas import ReportColumn
+from app.modules.reports.utils import visit_conditions
 
 
 class DoctorTypeWiseReport(BaseReport):
@@ -27,22 +30,21 @@ class DoctorTypeWiseReport(BaseReport):
             ReportColumn(key="share_pct", label="Share %", type="percent", align="right"),
         ]
 
-    def run_query(self, db: Session, filters: Any, user_ids: list[int] | None, start_utc: datetime | None, end_utc: datetime | None) -> list[dict[str, Any]]:
-        vq = select(DcrVisit).where(DcrVisit.customer_type == "DOCTOR")
-        if user_ids:
-            vq = vq.where(DcrVisit.user_id.in_(user_ids))
-        visits = db.execute(vq).scalars().all()
-        total = len(visits)
+    footer = "Doctor calls (not deleted) in the period by IST call time: before the morning cut-off hour = MORNING, after = EVENING."
 
-        types = ["MORNING", "EVENING", "AFTERNOON", "NIGHT"]
+    def run_query(self, db: Session, filters: Any, user_ids: list[int] | None, start_utc: datetime | None, end_utc: datetime | None) -> list[dict[str, Any]]:
+        cutoff = int(getattr(get_settings(), "VISITS_MORNING_CUTOFF_HOUR", 14))
+        visits = db.execute(
+            select(DcrVisit).where(*visit_conditions(user_ids, start_utc, end_utc), DcrVisit.customer_type == "DOCTOR")
+        ).scalars().all()
+        total = len(visits)
+        morning = sum(1 for v in visits if v.call_time and to_ist(v.call_time).hour < cutoff)
         rows = []
-        for idx, t in enumerate(types):
-            cnt = total if idx == 0 else 0
-            pct = round((cnt / total) * 100, 1) if total else 0.0
+        for label, cnt in ((f"MORNING (before {cutoff}:00)", morning), (f"EVENING ({cutoff}:00 onwards)", total - morning)):
             rows.append({
-                "meeting_type": t,
+                "meeting_type": label,
                 "total_calls": cnt,
-                "share_pct": f"{pct}%",
+                "share_pct": f"{round(cnt / total * 100, 1) if total else 0.0}%",
             })
         return rows
 

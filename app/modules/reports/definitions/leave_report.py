@@ -10,6 +10,7 @@ from app.modules.leaves.models import LeaveRequest
 from app.modules.reports.base import BaseReport
 from app.modules.reports.engine.registry import ReportEngineRegistry
 from app.modules.reports.schemas import ReportColumn
+from app.modules.reports.utils import ist_dates
 from app.modules.users.models import User
 
 
@@ -34,8 +35,12 @@ class LeaveReport(BaseReport):
 
     def run_query(self, db: Session, filters: Any, user_ids: list[int] | None, start_utc: datetime | None, end_utc: datetime | None) -> list[dict[str, Any]]:
         q = select(LeaveRequest)
-        if user_ids:
-            q = q.where(LeaveRequest.user_id.in_(user_ids))
+        if user_ids is not None:
+            q = q.where(LeaveRequest.user_id.in_(user_ids or [0]))
+        first, last = ist_dates(start_utc, end_utc)
+        if first and last:  # leaves that overlap the period
+            q = q.where(LeaveRequest.start_date <= last, LeaveRequest.end_date >= first)
+        q = q.order_by(LeaveRequest.start_date.desc())
         leaves = db.execute(q).scalars().all()
         user_cache = {u.id: u for u in db.execute(select(User)).scalars().all()}
 

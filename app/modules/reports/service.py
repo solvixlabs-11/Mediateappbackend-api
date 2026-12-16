@@ -17,6 +17,16 @@ from app.modules.customers.models import Chemist, Doctor, Stockist
 from app.modules.customers.scope import scope_filter, scope_for_user_ids
 from app.modules.masters.models import Area, City, MasterItem, State
 from app.modules.reports.base import BaseReport, ReportRegistry
+from app.modules.reports.engine.catalog import (
+    code_definitions,
+    description_for,
+    display_name,
+    legacy_financial_year,
+    period_from_filters,
+    role_may_open,
+    roles_for,
+    served_schema,
+)
 from app.modules.reports.engine.registry import ReportEngineRegistry
 from app.modules.reports.engine.scope import validate_report_scope
 from app.modules.reports.engine.validator import validate_filter_schema
@@ -45,6 +55,13 @@ from app.modules.territories.models import Territory
 from app.modules.users.models import User
 from app.modules.users.repository import UserRepository
 from app.modules.users.search import user_search_clause
+
+
+def _code_status(d: Any) -> tuple[str, str | None]:
+    """The catalog status, unless the report's code says it cannot produce correct data (then COMING_SOON)."""
+    cls = ReportEngineRegistry._registry.get(d.key)
+    reason = getattr(cls, "unavailable", None) if cls else None
+    return ("COMING_SOON", reason) if reason else (d.status, d.unavailable_reason)
 
 
 class ReportService:
@@ -419,11 +436,14 @@ class ReportService:
             .order_by(ReportDefinition.sort_order.asc(), ReportDefinition.name.asc())
             .all()
         )
+        all_defs = sorted(
+            [*all_defs, *code_definitions(d.key for d in all_defs)], key=lambda d: (d.sort_order, d.name)
+        )
 
         # Filter by role
         accessible: list[ReportDefinition] = []
         for d in all_defs:
-            if context.role == UserRole.ADMIN or role_str in (d.allowed_roles or []):
+            if role_may_open(role_str, d.key):  # the server's policy, not the catalog row, decides
                 accessible.append(d)
 
         # Get all distinct groups for caller
@@ -442,7 +462,7 @@ class ReportService:
             s = search.strip().lower()
             accessible = [
                 d for d in accessible
-                if s in d.name.lower() or s in d.group.lower() or s in d.key.lower()
+                if s in display_name(d.key, d.name).lower() or s in d.group.lower() or s in d.key.lower()
             ]
 
         total = len(accessible)
@@ -455,27 +475,36 @@ class ReportService:
         items = [
             ReportDefinitionItem(
                 key=d.key,
-                name=d.name,
+                name=display_name(d.key, d.name),
                 group=d.group,
-                description=d.description,
+                description=description_for(d.key, d.description),
                 sort_order=d.sort_order,
-                status=d.status,
-                unavailable_reason=d.unavailable_reason,
+                status=_code_status(d)[0],
+                unavailable_reason=_code_status(d)[1],
                 formats=d.formats or [],
-                filter_schema=d.filter_schema or {},
-                allowed_roles=d.allowed_roles or [],
+                filter_schema=served_schema(d.key, d.filter_schema),
+                allowed_roles=roles_for(d.key),
                 data_as_of_source=d.data_as_of_source,
                 is_active=d.is_active,
             )
             for d in paged_defs
         ]
 
+        if context.role == UserRole.ADMIN:
+            scope_label = "All employees"
+        elif context.role == UserRole.MANAGER:
+            n = len(context.team_member_ids)
+            scope_label = f"You + your team ({n} MR{'' if n == 1 else 's'})"
+        else:
+            scope_label = "Only your own data"
         return ReportCatalogV3Response(
             items=items,
             total=total,
             page=p,
             page_size=ps,
             groups=groups,
+            role=role_str,
+            scope_label=scope_label,
         )
 
     def get_definition_v3(self, key: str, context: ScopeContext) -> ReportDefinitionItem:
@@ -485,6 +514,8 @@ class ReportService:
             .filter(ReportDefinition.key == key, ReportDefinition.is_active == True)
             .first()
         )
+        if d is None and not self.db.query(ReportDefinition.id).filter(ReportDefinition.key == key).first():
+            d = next((c for c in code_definitions(()) if c.key == key), None)
         if not d:
             raise HTTPException(
                 status_code=404,
@@ -493,7 +524,7 @@ class ReportService:
             )
 
         role_str = context.role.value
-        if context.role != UserRole.ADMIN and role_str not in (d.allowed_roles or []):
+        if not role_may_open(role_str, d.key):
             raise HTTPException(
                 status_code=403,
                 detail=f"Access denied to report '{key}'",
@@ -502,15 +533,15 @@ class ReportService:
 
         return ReportDefinitionItem(
             key=d.key,
-            name=d.name,
+            name=display_name(d.key, d.name),
             group=d.group,
-            description=d.description,
+            description=description_for(d.key, d.description),
             sort_order=d.sort_order,
-            status=d.status,
-            unavailable_reason=d.unavailable_reason,
+            status=_code_status(d)[0],
+            unavailable_reason=_code_status(d)[1],
             formats=d.formats or [],
-            filter_schema=d.filter_schema or {},
-            allowed_roles=d.allowed_roles or [],
+            filter_schema=served_schema(d.key, d.filter_schema),
+            allowed_roles=roles_for(d.key),
             data_as_of_source=d.data_as_of_source,
             is_active=d.is_active,
         )
@@ -640,7 +671,7 @@ class ReportService:
             )
 
         # 1. Validate filters against schema
-        sanitized_filters = validate_filter_schema(definition.filter_schema, req.filters)
+        sanitized_filters = validate_filter_schema(definition.filter_schema, legacy_financial_year(req.filters))
 
         # 2. Validate scope
         user_ids, scope_label = validate_report_scope(context, sanitized_filters)
@@ -654,24 +685,20 @@ class ReportService:
                 headers={"X-Error-Code": "REPORT_NOT_AVAILABLE"},
             )
 
-        # Resolve date ranges if present
-        date_range = sanitized_filters.get("date_range")
-        start_utc, end_utc = None, None
-        if isinstance(date_range, dict):
-            fd = date_range.get("from")
-            td = date_range.get("to")
-            start_utc, end_utc, _, _ = resolve_date_range(fd, td)
-        elif sanitized_filters.get("from_date") and sanitized_filters.get("to_date"):
-            start_utc, end_utc, _, _ = resolve_date_range(sanitized_filters.get("from_date"), sanitized_filters.get("to_date"))
+        # Reporting period: date range, month + year, or a whole year (IST days)
+        start_utc, end_utc, _, _ = period_from_filters(sanitized_filters)
 
-        # 4. Execute query
-        items = report_inst.run_query(
-            db=self.db,
-            filters=sanitized_filters,
-            user_ids=user_ids,
-            start_utc=start_utc,
-            end_utc=end_utc,
-        )
+        # 4. Execute query. An empty scope means nobody, never "everybody".
+        if user_ids is not None and not user_ids:
+            items = []
+        else:
+            items = report_inst.run_query(
+                db=self.db,
+                filters=sanitized_filters,
+                user_ids=user_ids,
+                start_utc=start_utc,
+                end_utc=end_utc,
+            )
 
         summary = report_inst.calculate_summary(items)
         columns = report_inst.get_columns()

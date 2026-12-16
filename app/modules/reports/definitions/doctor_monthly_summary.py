@@ -12,6 +12,7 @@ from app.modules.dcr.models import DcrVisit
 from app.modules.reports.base import BaseReport
 from app.modules.reports.engine.registry import ReportEngineRegistry
 from app.modules.reports.schemas import ReportColumn
+from app.modules.reports.utils import visit_conditions
 
 
 class MrDoctorWiseMonthlySummaryReport(BaseReport):
@@ -38,14 +39,14 @@ class MrDoctorWiseMonthlySummaryReport(BaseReport):
         docs = db.execute(stmt if clause is None else stmt.where(clause)).scalars().all()
         rows = []
         for d in docs:
-            vq = select(DcrVisit).where(DcrVisit.doctor_id == d.id)
-            if user_ids:
+            vq = select(DcrVisit).where(DcrVisit.doctor_id == d.id, *visit_conditions(None, start_utc, end_utc))
+            if user_ids is not None:
                 vq = vq.where(DcrVisit.user_id.in_(user_ids))
             cnt = len(db.execute(vq).scalars().all())
             rows.append({
                 "doctor": d.full_name,
-                "speciality": d.specialization or "General",
-                "category": d.category or "A",
+                "speciality": d.specialization or "-",
+                "category": d.category or "-",
                 "total_visits": cnt,
             })
         return rows

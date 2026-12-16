@@ -12,6 +12,7 @@ from app.modules.dcr.models import DcrVisit
 from app.modules.reports.base import BaseReport
 from app.modules.reports.engine.registry import ReportEngineRegistry
 from app.modules.reports.schemas import ReportColumn
+from app.modules.reports.utils import visit_conditions
 
 
 class MrWiseDocSpWiseStatsReport(BaseReport):
@@ -40,13 +41,13 @@ class MrWiseDocSpWiseStatsReport(BaseReport):
         docs = db.execute(stmt).scalars().all()
         by_sp: dict[str, list[Doctor]] = {}
         for d in docs:
-            sp = d.specialization or "General Medicine"
+            sp = d.specialization or "Not specified"
             by_sp.setdefault(sp, []).append(d)
 
         rows = []
         for sp, doc_list in by_sp.items():
             d_ids = [d.id for d in doc_list]
-            visits = db.execute(select(DcrVisit).where(DcrVisit.doctor_id.in_(d_ids))).scalars().all()
+            visits = db.execute(select(DcrVisit).where(*visit_conditions(user_ids, start_utc, end_utc), DcrVisit.doctor_id.in_(d_ids))).scalars().all()
             visited_set = {v.doctor_id for v in visits}
             cov = round((len(visited_set) / len(doc_list)) * 100, 1) if doc_list else 0.0
 

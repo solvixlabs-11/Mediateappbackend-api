@@ -191,6 +191,8 @@ class ReportCatalogV3Response(BaseModel):
     page: int = 1
     page_size: int = 20
     groups: list[str] = Field(default_factory=list)
+    role: str | None = None
+    scope_label: str | None = None
 
 
 class ReportOptionItem(BaseModel):

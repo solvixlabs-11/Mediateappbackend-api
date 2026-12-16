@@ -31,6 +31,7 @@ from app.modules.tourplan.models import TpMonthlyPlan, TpVisitRejection
 
 class FieldForceHealthReport(BaseReport):
     key = "field_force_health"
+    extra_filters = frozenset({'filter'})
     title = "Field Force Health"
     group = "Plans & HR"
     description = "Per employee for the month: plan status, attendance, visits per day, off-plan share, refused visits."

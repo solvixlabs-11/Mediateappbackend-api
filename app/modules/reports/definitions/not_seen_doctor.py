@@ -12,6 +12,7 @@ from app.modules.dcr.models import DcrVisit
 from app.modules.reports.base import BaseReport
 from app.modules.reports.engine.registry import ReportEngineRegistry
 from app.modules.reports.schemas import ReportColumn
+from app.modules.reports.utils import visit_conditions
 from app.modules.territories.models import Territory
 
 
@@ -40,16 +41,19 @@ class MrWiseNotSeenDoctorReport(BaseReport):
             stmt = stmt.where(clause)
         docs = db.execute(stmt).scalars().all()
         t_cache = {t.id: t.name for t in db.execute(select(Territory)).scalars().all()}
-        visited_ids = set(db.execute(select(DcrVisit.doctor_id).where(DcrVisit.doctor_id.isnot(None))).scalars().all())
+        # "Seen" = called on in the period by someone in the caller's scope (visits not deleted)
+        visited_ids = set(db.execute(
+            select(DcrVisit.doctor_id).where(DcrVisit.doctor_id.isnot(None), *visit_conditions(user_ids, start_utc, end_utc))
+        ).scalars().all())
 
         rows = []
         for d in docs:
             if d.id not in visited_ids:
                 rows.append({
                     "doctor": d.full_name,
-                    "speciality": d.specialization or "General",
-                    "category": d.category or "A",
-                    "territory": t_cache.get(d.territory_id, "Central"),
+                    "speciality": d.specialization or "-",
+                    "category": d.category or "-",
+                    "territory": t_cache.get(d.territory_id, "-"),
                     "status": "NOT_VISITED",
                 })
         return rows

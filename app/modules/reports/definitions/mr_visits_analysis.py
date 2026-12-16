@@ -10,7 +10,7 @@ from app.modules.dcr.models import DcrVisit
 from app.modules.reports.base import BaseReport
 from app.modules.reports.engine.registry import ReportEngineRegistry
 from app.modules.reports.schemas import ReportColumn
-from app.modules.users.models import User
+from app.modules.reports.utils import field_users, visit_conditions
 
 
 class MrWiseVisitsAnalysisReport(BaseReport):
@@ -33,16 +33,11 @@ class MrWiseVisitsAnalysisReport(BaseReport):
         ]
 
     def run_query(self, db: Session, filters: Any, user_ids: list[int] | None, start_utc: datetime | None, end_utc: datetime | None) -> list[dict[str, Any]]:
-        users_q = select(User).where(User.is_active == True)
-        if user_ids:
-            users_q = users_q.where(User.id.in_(user_ids))
-        users = db.execute(users_q).scalars().all()
+        users = field_users(db, user_ids)
 
         rows = []
         for u in users:
-            vq = select(DcrVisit).where(DcrVisit.user_id == u.id)
-            if start_utc and end_utc:
-                vq = vq.where(DcrVisit.call_time >= start_utc, DcrVisit.call_time <= end_utc)
+            vq = select(DcrVisit).where(DcrVisit.user_id == u.id, *visit_conditions(None, start_utc, end_utc))
             visits = db.execute(vq).scalars().all()
             total = len(visits)
             doc_c = sum(1 for v in visits if v.customer_type == "DOCTOR")

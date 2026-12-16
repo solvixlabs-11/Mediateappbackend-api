@@ -10,7 +10,9 @@ from app.modules.dcr.models import DcrVisit
 from app.modules.reports.base import BaseReport
 from app.modules.reports.engine.registry import ReportEngineRegistry
 from app.modules.reports.schemas import ReportColumn
-from app.modules.users.models import User
+from app.modules.reports.utils import designations_for, field_users, visit_conditions
+
+CALL_TARGET = 12  # calls per day, the same target the dashboards use
 
 
 class VisitAnalysisReport(BaseReport):
@@ -32,28 +34,32 @@ class VisitAnalysisReport(BaseReport):
             ReportColumn(key="productivity_index", label="Productivity Index", type="string", align="center"),
         ]
 
-    def run_query(self, db: Session, filters: Any, user_ids: list[int] | None, start_utc: datetime | None, end_utc: datetime | None) -> list[dict[str, Any]]:
-        users_q = select(User).where(User.is_active == True)
-        if user_ids:
-            users_q = users_q.where(User.id.in_(user_ids))
-        users = db.execute(users_q).scalars().all()
+    footer = (
+        "Visits not deleted, by DCR date in the period. Productivity = average calls per field day against the "
+        "daily target of 12 calls: HIGH at or above target, MEDIUM at half or more, LOW below half."
+    )
 
+    def run_query(self, db: Session, filters: Any, user_ids: list[int] | None, start_utc: datetime | None, end_utc: datetime | None) -> list[dict[str, Any]]:
+        users = field_users(db, user_ids)
+        desig = designations_for(db, [u.id for u in users])
         rows = []
         for u in users:
-            visits = db.execute(select(DcrVisit).where(DcrVisit.user_id == u.id)).scalars().all()
+            visits = db.execute(
+                select(DcrVisit).where(DcrVisit.user_id == u.id, *visit_conditions(None, start_utc, end_utc))
+            ).scalars().all()
             tot = len(visits)
             ver = sum(1 for v in visits if v.is_geofence_verified)
-            pct = round((ver / tot) * 100, 1) if tot else 0.0
-            idx = "HIGH" if tot >= 10 else ("MEDIUM" if tot >= 5 else "LOW")
-
+            days = len({v.dcr_date for v in visits})
+            per_day = tot / days if days else 0.0
+            idx = "HIGH" if per_day >= CALL_TARGET else ("MEDIUM" if per_day >= CALL_TARGET / 2 else "LOW")
             rows.append({
                 "employee": u.full_name,
-                "emp_code": u.employee_code,
-                "designation": getattr(u, "designation", "MR") or "MR",
+                "emp_code": u.registration_code or u.employee_code or "-",
+                "designation": desig.get(u.id) or (u.role.code if u.role else "-"),
                 "calls_done": tot,
                 "verified_calls": ver,
-                "verified_pct": f"{pct}%",
-                "productivity_index": idx,
+                "verified_pct": f"{round(ver / tot * 100, 1) if tot else 0.0}%",
+                "productivity_index": idx if tot else "NO_CALLS",
             })
         return rows
 

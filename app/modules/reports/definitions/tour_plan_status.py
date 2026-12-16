@@ -80,6 +80,7 @@ def _id_list(value: Any) -> list[str]:
 
 class TourPlanStatusReport(BaseReport):
     key = "tour_plan_status"
+    extra_filters = frozenset({'designations', 'filter', 'states'})
     title = "Tour Plan Status Report"
     group = "Plans & HR"
     description = "Monthly Tour Plan status per MR / Manager: not entered, not submitted, pending, approved."

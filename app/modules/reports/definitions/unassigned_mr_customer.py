@@ -10,6 +10,7 @@ from app.modules.customers.models import CustomerAssignment
 from app.modules.reports.base import BaseReport
 from app.modules.reports.engine.registry import ReportEngineRegistry
 from app.modules.reports.schemas import ReportColumn
+from app.modules.reports.utils import designations_for
 from app.modules.users.models import Role, User
 
 
@@ -35,17 +36,18 @@ class UnassignedMrCustomerReport(BaseReport):
         users_q = (
             select(User)
             .join(Role, Role.id == User.role_id)
-            .where(Role.code == "MR", User.is_active == true(), User.id.not_in(assigned))
+            .where(Role.code == "MR", User.is_active == true(), User.is_deleted == False, User.id.not_in(assigned))  # noqa: E712
         )
         if user_ids is not None:  # [] means "no visible users", not "everyone"
-            users_q = users_q.where(User.id.in_(user_ids))
-        users = db.execute(users_q).scalars().all()
+            users_q = users_q.where(User.id.in_(user_ids or [0]))
+        users = db.execute(users_q.order_by(User.full_name)).scalars().all()
+        desig = designations_for(db, [u.id for u in users])
         rows = []
         for u in users:
             rows.append({
                 "employee": u.full_name,
                 "emp_code": u.registration_code or u.employee_code,
-                "designation": getattr(u, "designation", "MR") or "MR",
+                "designation": desig.get(u.id) or "MR",
                 "status": "NO_CUSTOMERS",
             })
         return rows

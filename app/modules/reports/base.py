@@ -32,6 +32,12 @@ class BaseReport(ABC):
     report_number: int | None = None
     # What this report counts (shown under the table and added to exports). Reports override it where it matters.
     footer: str = "Counts only records that are not deleted, within your access scope."
+    # Filters this report applies beyond the period and the employee scope (see engine/catalog.py).
+    extra_filters: frozenset[str] = frozenset()
+    # Catalog entry for a report that has no row in the report_definitions table (sort_order, filter_schema).
+    catalog: dict[str, Any] | None = None
+    # Set when the report cannot give correct numbers with the data this system has: shown as unavailable.
+    unavailable: str | None = None
 
     @abstractmethod
     def get_columns(self) -> list[ReportColumn]:

@@ -11,11 +11,13 @@ from app.modules.customers.scope import scope_filter, scope_for_user_ids
 from app.modules.reports.base import BaseReport
 from app.modules.reports.engine.registry import ReportEngineRegistry
 from app.modules.reports.schemas import ReportColumn
+from app.modules.reports.utils import customer_conditions
 from app.modules.territories.models import Territory
 
 
 class ChemistListReport(BaseReport):
     key = "chemist_list"
+    extra_filters = frozenset({"states", "cities", "territories", "status"})
     title = "Chemist List"
     group = "Doctor & Customer"
     description = "Chemist master listing with drug license, phone, and territory info."
@@ -38,6 +40,8 @@ class ChemistListReport(BaseReport):
         clause = scope_filter(Chemist, scope_for_user_ids(db, user_ids))
         if clause is not None:
             stmt = stmt.where(clause)
+        f_dict = filters if isinstance(filters, dict) else {}
+        stmt = stmt.where(*customer_conditions(Chemist, f_dict))
         chemists = db.execute(stmt).scalars().all()
         t_cache = {t.id: t.name for t in db.execute(select(Territory)).scalars().all()}
         rows = []
@@ -47,7 +51,7 @@ class ChemistListReport(BaseReport):
                 "shop_name": c.shop_name,
                 "contact": c.contact_person or "-",
                 "dl_number": c.dl_number or "-",
-                "territory": t_cache.get(c.territory_id, "Central"),
+                "territory": t_cache.get(c.territory_id, "-"),
                 "phone": c.phone or "-",
                 "status": "ACTIVE" if c.is_active else "INACTIVE",
             })

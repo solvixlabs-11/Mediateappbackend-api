@@ -30,6 +30,7 @@ def _list(value: Any) -> list[str]:
 
 class TerritoryHierarchyReport(BaseReport):
     key = "territory_hierarchy_report"
+    extra_filters = frozenset({'designations', 'filter', 'states'})
     title = "Territory Hierarchy Report"
     group = "Doctor & Customer"
     description = "Manager and MR tree with each person's assigned working areas."

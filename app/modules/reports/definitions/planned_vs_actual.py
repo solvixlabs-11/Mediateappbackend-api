@@ -31,6 +31,7 @@ ADHERENCE_NOTE = "Plan = approved Monthly Tour Plans only."
 
 class PlannedVsActualReport(BaseReport):
     key = "planned_vs_actual"
+    extra_filters = frozenset({'filter'})
     title = "Planned vs Actual"
     group = "Plans & HR"
     description = "Approved tour plan day by day against the visits made: on-plan, off-plan and deviations."

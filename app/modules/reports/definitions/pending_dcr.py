@@ -12,14 +12,14 @@ from app.modules.dcr.models import DcrVisit
 from app.modules.reports.base import BaseReport
 from app.modules.reports.engine.registry import ReportEngineRegistry
 from app.modules.reports.schemas import ReportColumn
-from app.modules.users.models import User
+from app.modules.reports.utils import field_users, ist_dates, visit_conditions
 
 
 class PendingDcrReport(BaseReport):
     key = "pending_dcr"
     title = "Pending DCR Details"
     group = "Field Activity"
-    description = "Days with check-in but missing or late visit reports."
+    description = "Days with a punch-in but no visit (DCR call) recorded."
     landscape = False
     allowed_roles = ["ADMIN", "MANAGER", "MR"]
 
@@ -33,24 +33,26 @@ class PendingDcrReport(BaseReport):
         ]
 
     def run_query(self, db: Session, filters: Any, user_ids: list[int] | None, start_utc: datetime | None, end_utc: datetime | None) -> list[dict[str, Any]]:
-        att_q = select(Attendance)
-        if user_ids:
-            att_q = att_q.where(Attendance.user_id.in_(user_ids))
-        records = db.execute(att_q).scalars().all()
-        user_cache = {u.id: u for u in db.execute(select(User)).scalars().all()}
-
+        users = {u.id: u for u in field_users(db, user_ids)}
+        first, last = ist_dates(start_utc, end_utc)
+        att_q = select(Attendance).where(Attendance.user_id.in_(list(users) or [0]), Attendance.check_in_time.isnot(None))
+        if first and last:
+            att_q = att_q.where(Attendance.date >= first, Attendance.date <= last)
+        records = db.execute(att_q.order_by(Attendance.date.desc())).scalars().all()
+        calls: dict[tuple[int, Any], int] = {}
+        for uid, day in db.execute(
+            select(DcrVisit.user_id, DcrVisit.dcr_date).where(*visit_conditions(list(users) or [0], start_utc, end_utc))
+        ).all():
+            calls[(uid, day)] = calls.get((uid, day), 0) + 1
         rows = []
         for r in records:
-            u = user_cache.get(r.user_id)
-            dcr_cnt = len(db.execute(select(DcrVisit).where(DcrVisit.user_id == r.user_id, DcrVisit.dcr_date == r.date)).scalars().all())
-            status = "COMPLIANT" if dcr_cnt > 0 else "PENDING_DCR"
-
+            n = calls.get((r.user_id, r.date), 0)
             rows.append({
                 "date": r.date.isoformat(),
-                "employee": u.full_name if u else f"User #{r.user_id}",
-                "checkin_time": format_ist(r.check_in_time, "%I:%M %p") if r.check_in_time else "-",
-                "visits_submitted": dcr_cnt,
-                "status": status,
+                "employee": users[r.user_id].full_name,
+                "checkin_time": format_ist(r.check_in_time, "%I:%M %p"),
+                "visits_submitted": n,
+                "status": "COMPLIANT" if n else "PENDING_DCR",
             })
         return rows
 

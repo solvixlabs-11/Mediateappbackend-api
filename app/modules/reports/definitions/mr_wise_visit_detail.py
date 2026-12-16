@@ -31,6 +31,7 @@ TYPES = (("DOCTOR", "doctors", Doctor, "doctor_id"), ("CHEMIST", "chemists", Che
 
 class MrWiseVisitDetailReport(BaseReport):
     key = "mr_wise_visit_detail"
+    extra_filters = frozenset({'filter'})
     title = "MR Wise Visit Detail"
     group = "Field Activity"
     description = "Customers assigned to each employee against those visited in the month; shows who was missed."

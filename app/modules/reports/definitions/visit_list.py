@@ -11,6 +11,7 @@ from app.modules.dcr.models import DcrVisit
 from app.modules.reports.base import BaseReport
 from app.modules.reports.engine.registry import ReportEngineRegistry
 from app.modules.reports.schemas import ReportColumn
+from app.modules.reports.utils import utc_to_ist_time, visit_conditions
 from app.modules.users.models import User
 
 
@@ -37,11 +38,7 @@ class VisitListReport(BaseReport):
         ]
 
     def run_query(self, db: Session, filters: Any, user_ids: list[int] | None, start_utc: datetime | None, end_utc: datetime | None) -> list[dict[str, Any]]:
-        q = select(DcrVisit).where(DcrVisit.deleted_at.is_(None))
-        if user_ids:
-            q = q.where(DcrVisit.user_id.in_(user_ids))
-        if start_utc and end_utc:
-            q = q.where(DcrVisit.call_time >= start_utc, DcrVisit.call_time <= end_utc)
+        q = select(DcrVisit).where(*visit_conditions(user_ids, start_utc, end_utc))
 
         visits = db.execute(q).scalars().all()
         user_cache = {u.id: u for u in db.execute(select(User)).scalars().all()}
@@ -58,7 +55,7 @@ class VisitListReport(BaseReport):
             if v.customer_type == "DOCTOR" and v.doctor_id in doc_cache:
                 doc = doc_cache[v.doctor_id]
                 c_name = doc.full_name
-                spec = f"{doc.specialization or ''} ({doc.category or 'A'})"
+                spec = f"{doc.specialization or ''} ({doc.category or '-'})"
             elif v.customer_type == "CHEMIST" and v.chemist_id in chm_cache:
                 c_name = chm_cache[v.chemist_id].shop_name
             elif v.customer_type == "STOCKIST" and v.stockist_id in stk_cache:
@@ -69,7 +66,7 @@ class VisitListReport(BaseReport):
             rows.append({
                 "date": v.dcr_date.isoformat(),
                 "employee": u.full_name if u else f"User #{v.user_id}",
-                "time": v.call_time.strftime("%H:%M") if v.call_time else "-",
+                "time": utc_to_ist_time(v.call_time) if v.call_time else "-",
                 "customer_name": c_name,
                 "customer_type": v.customer_type,
                 "speciality": spec,

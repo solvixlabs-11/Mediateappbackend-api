@@ -14,6 +14,7 @@ from app.modules.users.models import User
 
 class UnassignedMrDivisionReport(BaseReport):
     key = "unassigned_mr_division"
+    unavailable = "Employees have no division in this system yet, so this report cannot be produced."
     title = "Unassigned_MR_Division_Wise_Report"
     group = "Doctor & Customer"
     description = "Employees not mapped to a division."
@@ -30,7 +31,10 @@ class UnassignedMrDivisionReport(BaseReport):
 
     def run_query(self, db: Session, filters: Any, user_ids: list[int] | None, start_utc: datetime | None, end_utc: datetime | None) -> list[dict[str, Any]]:
         # Check users without division
-        users = db.execute(select(User).where(User.is_active == True)).scalars().all()
+        uq = select(User).where(User.is_active == True)  # noqa: E712
+        if user_ids is not None:
+            uq = uq.where(User.id.in_(user_ids or [0]))
+        users = db.execute(uq).scalars().all()
         rows = []
         for u in users:
             if not getattr(u, "division_id", None):
