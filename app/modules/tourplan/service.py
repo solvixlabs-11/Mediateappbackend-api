@@ -372,7 +372,8 @@ class TourPlanService:
         if not reqs:
             return []
         users = self._users({r.employee_id for r in reqs} | {r.manager_id for r in reqs} | {r.decided_by for r in reqs})
-        refs = area_refs(self.db, {r.area_id for r in reqs})
+        matches = self._pending_matches(reqs)  # added to the master after the request was made
+        refs = area_refs(self.db, {r.area_id for r in reqs} | set(matches.values()))
         states, districts, cities = self._geo_names(reqs)
         plans = {p.id: p for p in self.db.query(TpMonthlyPlan).filter(TpMonthlyPlan.id.in_({r.plan_id for r in reqs}))}
         held: dict[int, set[int]] = {}
@@ -381,17 +382,18 @@ class TourPlanService:
             if r.employee_id not in held:
                 held[r.employee_id] = active_assigned_area_ids(self.db, r.employee_id)
             plan = plans.get(r.plan_id)
+            area_id = r.area_id or matches.get(r.id)
             out.append(AreaRequestOut(
                 id=r.id, plan_id=r.plan_id, employee=_person(users.get(r.employee_id)),
                 manager=_person(users.get(r.manager_id)), planned_date=r.planned_date,
                 plan_year=plan.plan_year if plan else None, plan_month=plan.plan_month if plan else None,
-                area=refs.get(r.area_id) if r.area_id else None, state_id=r.state_id, state=states.get(r.state_id),
+                area=refs.get(area_id) if area_id else None, state_id=r.state_id, state=states.get(r.state_id),
                 district_id=r.district_id, district=districts.get(r.district_id) if r.district_id else None,
                 city_id=r.city_id, city=cities.get(r.city_id) if r.city_id else None,
                 requested_area_name=r.requested_area_name, reason=r.reason, status=r.status,
                 created_at=r.created_at, decided_by=_person(users.get(r.decided_by)), decided_at=r.decided_at,
                 decision_remarks=r.decision_remarks, resolved_assignment_id=r.resolved_assignment_id,
-                employee_has_area=bool(r.area_id and r.area_id in held[r.employee_id]),
+                employee_has_area=bool(area_id and area_id in held[r.employee_id]),
             ))
         return out
 
@@ -1085,17 +1087,63 @@ class TourPlanService:
             if city.district_id is not None and city.district_id != district_id:
                 raise _err(bad, "The selected city does not belong to the selected district.")
         name = payload.requested_area_name
-        match = (
-            self.db.query(Area)
-            .filter(Area.city_id == city.id, func.lower(func.trim(Area.name)) == name.lower(),
-                    Area.is_deleted == False, Area.is_active == true())  # noqa: E712
-            .first()
-        )
+        match = self._master_match(city.id, name)
         if match is not None:  # already in the master data: reuse it, never make a duplicate
             if match.id in held:
                 raise _err(bad, f"'{match.name.strip()}' is already assigned to you. Select it directly in your plan.")
             return match.id, state.id, district_id or city.district_id, city.id, name
         return None, state.id, district_id or city.district_id, city.id, name
+
+    def _master_match(self, city_id: int | None, name: str | None) -> Area | None:
+        """The active master area with this name (case/space-insensitive) in this city, if there is one."""
+        key = (name or "").strip().lower()
+        if city_id is None or not key:
+            return None
+        return (
+            self.db.query(Area)
+            .filter(Area.city_id == city_id, func.lower(func.trim(Area.name)) == key,
+                    Area.is_deleted == False, Area.is_active == true())  # noqa: E712
+            .order_by(Area.id)
+            .first()
+        )
+
+    def _pending_matches(self, reqs: list[TpAreaRequest]) -> dict[int, int]:
+        """Request id -> master area id, for PENDING name-only requests whose area has since been added to the
+        master data (the request only matched once, when it was made). Read-only: nothing is linked until approval."""
+        open_reqs = [r for r in reqs if r.status == "PENDING" and r.area_id is None
+                     and r.city_id is not None and (r.requested_area_name or "").strip()]
+        if not open_reqs:
+            return {}
+        by_key: dict[tuple[int, str], int] = {}
+        rows = (
+            self.db.query(Area.id, Area.city_id, Area.name)
+            .filter(Area.city_id.in_({r.city_id for r in open_reqs}),
+                    Area.is_deleted == False, Area.is_active == true())  # noqa: E712
+            .order_by(Area.id)
+        )
+        for area_id, city_id, name in rows:
+            by_key.setdefault((city_id, (name or "").strip().lower()), area_id)
+        out = {}
+        for r in open_reqs:
+            hit = by_key.get((r.city_id, r.requested_area_name.strip().lower()))
+            if hit:
+                out[r.id] = hit
+        return out
+
+    def _create_requested_area(self, req: TpAreaRequest, admin: User) -> int:
+        """Admin approval with "add to the Areas master": create the requested area under the requested city.
+        Same rules as the Areas master (an Admin-only write); runs in the approval's transaction."""
+        bad = status.HTTP_422_UNPROCESSABLE_ENTITY
+        name = (req.requested_area_name or "").strip()
+        city = self.db.get(City, req.city_id) if req.city_id else None
+        if not name or city is None or city.is_deleted:
+            raise _err(bad, "The request has no usable city and area name to add to the master data.")
+        if len(name) > 100:
+            raise _err(bad, "The requested area name is too long for the Areas master (max 100 characters).")
+        area = Area(city_id=city.id, name=name, is_active=True, created_by=admin.id)
+        self.db.add(area)
+        self.db.flush()
+        return area.id
 
     def withdraw_area_request(self, user: User, request_id: int) -> AreaRequestOut:
         req = self.db.get(TpAreaRequest, request_id)
@@ -1130,13 +1178,21 @@ class TourPlanService:
         bad = status.HTTP_422_UNPROCESSABLE_ENTITY
         area_id = req.area_id
         assignment_id: int | None = None
+        created_area = False
         if payload.decision == "REJECTED":
             if not remarks:
                 raise _err(bad, "A reason is required to reject a request.")
         else:
             area_id = payload.area_id or req.area_id
+            if area_id is None:  # the area may have been added to the master after the request was made
+                match = self._master_match(req.city_id, req.requested_area_name)
+                area_id = match.id if match else None
+            if area_id is None and payload.create_area:
+                area_id = self._create_requested_area(req, admin)
+                created_area = True
             if area_id is None:
-                raise _err(bad, "This area is not in the master data yet. Create it in Areas, then link it here.")
+                raise _err(bad, "This area is not in the master data yet. Add it to the Areas master "
+                                "or link an existing area, then approve.")
             area = usable_area(self.db, area_id)
             if area is None:
                 raise _err(bad, "The selected area does not exist or is inactive.")
@@ -1168,7 +1224,7 @@ class TourPlanService:
         self.db.expire(req)
         self._log(req.plan_id, f"AREA_REQUEST_{payload.decision}", admin, area_request_id=req.id,
                   from_status="PENDING", to_status=payload.decision, remarks=remarks,
-                  detail={"area_id": area_id, "assigned": bool(assignment_id)})
+                  detail={"area_id": area_id, "assigned": bool(assignment_id), "created_area": created_area})
         employee = self.db.get(User, req.employee_id)
         self.notifier.send(
             [req.employee_id, req.manager_id if _role(employee) == "MR" else None],

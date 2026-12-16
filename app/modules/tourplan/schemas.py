@@ -90,6 +90,11 @@ class AreaRequestDecision(BaseModel):
     decision: Literal["APPROVED", "REJECTED"]
     remarks: str | None = Field(default=None, max_length=500)
     area_id: int | None = Field(default=None, description="Master area to link when approving a name-only request")
+    create_area: bool = Field(
+        default=False,
+        description="Approving a name-only request that has no master match: add it to the Areas master "
+                    "(requested name, under the requested city) and link it",
+    )
     assign_to_employee: bool = Field(
         default=False, description="Also assign the area to the employee now (an explicit Admin action)"
     )

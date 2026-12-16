@@ -506,6 +506,69 @@ def test_admin_can_approve_and_assign_in_one_explicit_step_and_reject_with_reaso
     assert client.post(f"{API}/area-requests/{r3['id']}/withdraw", headers=team.mr_b).status_code == 404
 
 
+def _name_only_request(client: TestClient, team: Team, day: int, name: str) -> tuple[dict, int]:
+    year, month = _next_month()
+    with TestingSessionLocal() as db:
+        city = db.query(City).join(Area, Area.city_id == City.id).first()
+        state_id, city_id = city.state_id, city.id
+    res = _area_request(client, team.mr_a, year, month, day, state_id=state_id, city_id=city_id,
+                        requested_area_name=name)
+    assert res.status_code == 201 and res.json()["area"] is None, res.text
+    return res.json(), city_id
+
+
+def test_area_added_to_master_after_the_request_is_matched_and_can_be_approved(client: TestClient, team: Team) -> None:
+    """Bug: the MR asked for an area that was not in the master; Admin then added it under Areas, but the request
+    kept showing 'Not in master data yet' and approving failed because the request was only matched once."""
+    name = f"Late Area {uuid.uuid4().hex[:6]}"
+    req, city_id = _name_only_request(client, team, 15, name)
+    decide = f"{API}/area-requests/{req['id']}/decide"
+    still_missing = client.post(decide, headers=team.admin, json={"decision": "APPROVED"})
+    assert still_missing.status_code == 422 and "Areas master" in still_missing.json()["detail"]
+    created = client.post("/api/v1/masters/areas", headers=team.admin, json={"city_id": city_id, "name": f" {name.upper()} "})
+    assert created.status_code == 201, created.text
+    area_id = created.json()["id"]
+    listed = next(r for r in client.get(f"{API}/area-requests", headers=team.admin).json() if r["id"] == req["id"])
+    assert listed["area"]["id"] == area_id and listed["status"] == "PENDING"  # shown as matched, not yet linked
+    ok = client.post(decide, headers=team.admin, json={"decision": "APPROVED", "assign_to_employee": True})
+    assert ok.status_code == 200, ok.text
+    assert ok.json()["area"]["id"] == area_id and ok.json()["employee_has_area"] is True
+    assert area_id in {a["id"] for a in client.get(f"{API}/my-areas", headers=team.mr_a).json()["areas"]}
+
+
+def test_admin_can_add_the_requested_area_to_the_master_while_approving(client: TestClient, team: Team) -> None:
+    name = f"Brand New {uuid.uuid4().hex[:6]}"
+    req, city_id = _name_only_request(client, team, 16, name)
+    with TestingSessionLocal() as db:
+        before = db.query(Area).count()
+    ok = client.post(f"{API}/area-requests/{req['id']}/decide", headers=team.admin,
+                     json={"decision": "APPROVED", "create_area": True})
+    assert ok.status_code == 200, ok.text
+    body = ok.json()
+    assert body["status"] == "APPROVED" and body["area"]["name"] == name and body["employee_has_area"] is False
+    with TestingSessionLocal() as db:
+        assert db.query(Area).count() == before + 1  # exactly one master row
+        made = db.get(Area, body["area"]["id"])
+        assert made.city_id == city_id and made.is_active and made.created_by is not None
+    # a second request for the same name now reuses that row instead of creating another
+    reuse = _area_request(client, team.mr_a, *_next_month(), 18, state_id=req["state_id"], city_id=city_id,
+                          requested_area_name=name.lower())
+    assert reuse.status_code == 201 and reuse.json()["area"]["id"] == body["area"]["id"]
+
+
+def test_create_area_is_admin_only_and_rejected_requests_create_nothing(client: TestClient, team: Team) -> None:
+    req, _ = _name_only_request(client, team, 19, f"Nope {uuid.uuid4().hex[:6]}")
+    decide = f"{API}/area-requests/{req['id']}/decide"
+    with TestingSessionLocal() as db:
+        before = db.query(Area).count()
+    for headers in (team.mr_a, team.mgr_a):
+        assert client.post(decide, headers=headers, json={"decision": "APPROVED", "create_area": True}).status_code == 403
+    rej = client.post(decide, headers=team.admin, json={"decision": "REJECTED", "remarks": "No", "create_area": True})
+    assert rej.status_code == 200 and rej.json()["area"] is None
+    with TestingSessionLocal() as db:
+        assert db.query(Area).count() == before
+
+
 def test_manager_area_request_notifies_admins_only(client: TestClient, team: Team) -> None:
     year, month = _next_month()
     a1 = _areas(1)[0]

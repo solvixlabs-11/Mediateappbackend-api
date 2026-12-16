@@ -17826,6 +17826,12 @@
             "title": "Area Id",
             "description": "Master area to link when approving a name-only request"
           },
+          "create_area": {
+            "type": "boolean",
+            "title": "Create Area",
+            "description": "Approving a name-only request that has no master match: add it to the Areas master (requested name, under the requested city) and link it",
+            "default": false
+          },
           "assign_to_employee": {
             "type": "boolean",
             "title": "Assign To Employee",
