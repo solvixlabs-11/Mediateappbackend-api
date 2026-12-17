@@ -9,7 +9,7 @@ from pydantic import BaseModel, Field, field_validator
 
 from app.modules.employee_areas.schemas import AreaRef
 
-DayType = Literal["WORKING", "WEEKLY_OFF", "HOLIDAY", "LEAVE", "MEETING"]
+DayType = Literal["WORKING", "ADMIN_WORK", "HOLIDAY", "LEAVE", "MEETING"]
 PlanStatus = Literal["NOT_CREATED", "DRAFT", "SUBMITTED", "APPROVED", "REJECTED", "RETURNED"]
 RequestStatus = Literal["PENDING", "APPROVED", "REJECTED", "WITHDRAWN"]
 AreaKind = Literal["ASSIGNED", "REQUEST_PENDING", "REQUEST_APPROVED", "REQUEST_REJECTED", "REQUEST_WITHDRAWN"]
@@ -204,7 +204,7 @@ class PlanSummary(BaseModel):
     entry_count: int = 0
     working_days: int = 0
     pending_area_requests: int = 0
-    weekly_offs: int = 0
+    admin_work_days: int = 0
     holidays: int = 0
     leaves: int = 0
     meetings: int = 0
@@ -235,7 +235,7 @@ class PlanOut(PlanSummary):
 class PrefillDay(BaseModel):
     work_date: date
     day_type: DayType
-    source: Literal["HOLIDAY", "WEEKLY_OFF", "LEAVE", "MEETING"]
+    source: Literal["HOLIDAY", "ADMIN_WORK", "LEAVE", "MEETING"]
     label: str
 
 

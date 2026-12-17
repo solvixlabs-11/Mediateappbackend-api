@@ -10384,7 +10384,7 @@
         "tags": [
           "Tour Plan"
         ],
-        "summary": "Suggested holidays, weekly offs, approved leave and meetings for my month (saves nothing)",
+        "summary": "Suggested holidays, admin work days, approved leave and meetings for my month (saves nothing)",
         "operationId": "my_prefill_api_v1_tour_plans_me__year___month__prefill_get",
         "security": [
           {
@@ -23312,7 +23312,7 @@
             "type": "string",
             "enum": [
               "WORKING",
-              "WEEKLY_OFF",
+              "ADMIN_WORK",
               "HOLIDAY",
               "LEAVE",
               "MEETING"
@@ -23412,7 +23412,7 @@
             "type": "string",
             "enum": [
               "WORKING",
-              "WEEKLY_OFF",
+              "ADMIN_WORK",
               "HOLIDAY",
               "LEAVE",
               "MEETING"
@@ -29980,9 +29980,9 @@
             "title": "Pending Area Requests",
             "default": 0
           },
-          "weekly_offs": {
+          "admin_work_days": {
             "type": "integer",
-            "title": "Weekly Offs",
+            "title": "Admin Work Days",
             "default": 0
           },
           "holidays": {
@@ -30274,9 +30274,9 @@
             "title": "Pending Area Requests",
             "default": 0
           },
-          "weekly_offs": {
+          "admin_work_days": {
             "type": "integer",
-            "title": "Weekly Offs",
+            "title": "Admin Work Days",
             "default": 0
           },
           "holidays": {
@@ -30682,7 +30682,7 @@
             "type": "string",
             "enum": [
               "WORKING",
-              "WEEKLY_OFF",
+              "ADMIN_WORK",
               "HOLIDAY",
               "LEAVE",
               "MEETING"
@@ -30693,7 +30693,7 @@
             "type": "string",
             "enum": [
               "HOLIDAY",
-              "WEEKLY_OFF",
+              "ADMIN_WORK",
               "LEAVE",
               "MEETING"
             ],

@@ -188,7 +188,7 @@ def test_one_plan_per_month_and_clear_validation(client: TestClient, team: Team)
     assert outside.status_code == 422
     off_with_area = _save(client, team.mr_a, year, month, [{"work_date": d1, "day_type": "HOLIDAY", "area_id": a1}])
     assert off_with_area.status_code == 422
-    assert _save(client, team.mr_a, year, month, [{"work_date": d1, "day_type": "WEEKLY_OFF"}]).status_code == 200
+    assert _save(client, team.mr_a, year, month, [{"work_date": d1, "day_type": "ADMIN_WORK"}]).status_code == 200
     past = ist_today().replace(day=1) - dt.timedelta(days=1)
     assert _save(client, team.mr_a, past.year, past.month, [_entry(past.isoformat(), a1)]).status_code == 422
 
@@ -728,14 +728,14 @@ def test_unapproved_plan_and_non_working_day_do_not_authorise_visits(
     assert _visit(client, team.mr_a, "DOCTOR", cid).status_code in (200, 201)
 
 
-def test_weekly_off_and_unauthorised_area_block_visits(client: TestClient, team: Team, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_admin_work_and_unauthorised_area_block_visits(client: TestClient, team: Team, monkeypatch: pytest.MonkeyPatch) -> None:
     a1, a2 = _areas(2)
     _give(client, team.admin, team.id_a, a1)
     _give(client, team.admin, team.id_b, a1)
     cid = _customer(client, team.mr_a, a1)
     cid_b = _customer(client, team.mr_b, a1)
     _enable(monkeypatch)
-    _plan_today(client, team, team.mr_b, team.id_b, {"day_type": "WEEKLY_OFF"}, team.mgr_a)
+    _plan_today(client, team, team.mr_b, team.id_b, {"day_type": "ADMIN_WORK"}, team.mgr_a)
     off = _visit(client, team.mr_b, "DOCTOR", cid_b)
     assert off.status_code == 422 and off.headers["X-Error-Code"] == "NOT_WORKING_DAY"
     # pending new-area request: the plan is approved but the area is not authorised yet

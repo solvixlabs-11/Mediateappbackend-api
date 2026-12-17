@@ -30,7 +30,7 @@ from app.modules.tourplan.models import (
 )
 from app.modules.users.models import User
 
-DAY_TYPE_LABELS = {"WORKING": "Working", "WEEKLY_OFF": "Weekly Off", "HOLIDAY": "Holiday", "LEAVE": "Leave",
+DAY_TYPE_LABELS = {"WORKING": "Working", "ADMIN_WORK": "Admin Work", "HOLIDAY": "Holiday", "LEAVE": "Leave",
                    "MEETING": "Meeting"}
 AREA_REQUEST_LABELS = {"PENDING": "Area request pending", "APPROVED": "Area request approved",
                        "REJECTED": "Area request rejected", "WITHDRAWN": "Area request withdrawn"}

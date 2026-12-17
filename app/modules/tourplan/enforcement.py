@@ -5,7 +5,7 @@ Switched by the system setting ``tour_plan.enforcement`` (default OFF) and limit
 entry for the server's business date (IST "today"; the client's date is never used):
 
 * no approved plan / entry for today              -> ``NO_APPROVED_PLAN``
-* the day is a weekly off, holiday, leave or meeting -> ``NOT_WORKING_DAY``
+* the day is admin work, a holiday, leave or meeting -> ``NOT_WORKING_DAY``
 * the customer has no area (or none is named)      -> ``CUSTOMER_AREA_MISSING`` (also logged for Admin review)
 * the day's area is not (or no longer) assigned    -> ``AREA_NOT_AUTHORISED``
 * the customer's area is none of the day's areas -> ``TOUR_AREA_MISMATCH``
@@ -123,7 +123,7 @@ class TourPlanEnforcement:
                                      "Tour Plan. Please ask your Admin to set the customer's area.",
         }
         if reason == "NOT_WORKING_DAY":
-            kind = {"WEEKLY_OFF": "a weekly off", "LEAVE": "leave", "MEETING": "a meeting day"}.get(
+            kind = {"ADMIN_WORK": "admin work", "LEAVE": "leave", "MEETING": "a meeting day"}.get(
                 entry.day_type, "a holiday")
             message = f"Today is marked as {kind} in your approved Tour Plan, so visits cannot be submitted."
         elif reason == "TOUR_AREA_MISMATCH":

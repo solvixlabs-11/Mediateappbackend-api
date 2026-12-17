@@ -411,7 +411,7 @@ class TourPlanService:
 
     def _summary(self, plan: TpMonthlyPlan, users: dict[int, User], counts: dict[int, tuple[int, ...]],
                  viewer: User, team: set[int] | None) -> PlanSummary:
-        entries, working, pending, weekly, holidays, leaves, meetings = counts.get(plan.id, (0, 0, 0, 0, 0, 0, 0))
+        entries, working, pending, admin_work, holidays, leaves, meetings = counts.get(plan.id, (0, 0, 0, 0, 0, 0, 0))
         decidable = self._can_decide(viewer, plan, team)
         return PlanSummary(
             id=plan.id, employee=_person(users.get(plan.employee_id)), owner_role=plan.owner_role,
@@ -420,7 +420,7 @@ class TourPlanService:
             decided_at=plan.decided_at, decided_by=_person(users.get(plan.decided_by)),
             decision_remarks=plan.decision_remarks, submission_count=plan.submission_count,
             entry_count=entries, working_days=working, pending_area_requests=pending,
-            weekly_offs=weekly, holidays=holidays, leaves=leaves, meetings=meetings,
+            admin_work_days=admin_work, holidays=holidays, leaves=leaves, meetings=meetings,
             can_decide=decidable, can_return=decidable,
             can_reopen=_is_admin(viewer) and plan.status in REOPENABLE,
             can_admin_edit=_is_admin(viewer) and plan.status in ADMIN_EDITABLE,
@@ -429,7 +429,7 @@ class TourPlanService:
         )
 
     def _counts(self, plan_ids: list[int]) -> dict[int, tuple[int, ...]]:
-        """(entries, working, pending area requests, weekly offs, holidays, leaves, meetings) per plan."""
+        """(entries, working, pending area requests, admin work days, holidays, leaves, meetings) per plan."""
         if not plan_ids:
             return {}
         by_type: dict[int, dict[str, int]] = defaultdict(dict)
@@ -447,7 +447,7 @@ class TourPlanService:
         out = {}
         for pid in plan_ids:
             t = by_type.get(pid, {})
-            out[pid] = (sum(t.values()), t.get("WORKING", 0), pending.get(pid, 0), t.get("WEEKLY_OFF", 0),
+            out[pid] = (sum(t.values()), t.get("WORKING", 0), pending.get(pid, 0), t.get("ADMIN_WORK", 0),
                         t.get("HOLIDAY", 0), t.get("LEAVE", 0), t.get("MEETING", 0))
         return out
 
@@ -502,7 +502,7 @@ class TourPlanService:
         team = set(active_team_mr_ids(self.db, viewer.id)) if _role(viewer) == "MANAGER" else None
         kinds = [e.day_type for e in entries]
         base = self._summary(plan, users, {plan.id: (
-            len(entries), kinds.count("WORKING"), sum(r.status == "PENDING" for r in reqs), kinds.count("WEEKLY_OFF"),
+            len(entries), kinds.count("WORKING"), sum(r.status == "PENDING" for r in reqs), kinds.count("ADMIN_WORK"),
             kinds.count("HOLIDAY"), kinds.count("LEAVE"), kinds.count("MEETING"))}, viewer, team)
         owner = users.get(plan.employee_id) or self.db.get(User, plan.employee_id)
         return PlanOut(
@@ -556,7 +556,7 @@ class TourPlanService:
             seen.add(work_date)
             if day_type != "WORKING":
                 if area_ids or request_ids or with_ids:
-                    problems.append(f"{tag}: a {day_type.replace('_', ' ').lower()} cannot have an area or Working With")
+                    problems.append(f"{tag}: a {day_type.replace('_', ' ').lower()} day cannot have an area or Working With")
                 continue
             if not area_ids and not request_ids:
                 problems.append(f"{tag}: choose at least one working area (assigned area or new-area request)")
@@ -1477,7 +1477,7 @@ class TourPlanService:
         return self._plan_out(plan, admin)
 
     def prefill(self, user: User, year: int, month: int, employee_id: int | None = None) -> PrefillOut:
-        """Suggested holidays, weekly offs, approved leave and approved meetings of a month. Saves nothing."""
+        """Suggested holidays, admin work days, approved leave and approved meetings of a month. Saves nothing."""
         if employee_id is not None:
             if not _is_admin(user):
                 raise _err(status.HTTP_403_FORBIDDEN, "Only Admin can manage a plan on behalf of an employee.")

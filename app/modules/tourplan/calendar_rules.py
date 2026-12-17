@@ -1,9 +1,10 @@
-"""Calendar rules of the Monthly Tour Plan: weekly offs, holidays, pre-fill and the submission cutoff.
+"""Calendar rules of the Monthly Tour Plan: admin work days, holidays, pre-fill and the submission cutoff.
 
 Settings (``app_settings``, seeded from ``seed/data/system_settings.json``; the defaults below apply when a row is
 missing):
 
-* ``tour_plan.weekly_off_days``          - ``SUN`` (default), ``SAT,SUN`` or ``NONE``;
+* ``tour_plan.weekly_off_days``          - ``SUN`` (default), ``SAT,SUN`` or ``NONE``: pre-filled as Admin work
+  (there is no weekly-off day type in the Tour Plan; on these days the employee works at the office);
 * ``tour_plan.alternate_saturday_offs``  - ``NONE`` (default), ``2,4`` or ``1,3`` (those Saturdays of the month);
 * ``tour_plan.submission_cutoff_day``    - ``0`` = no cutoff (default); ``N`` = a month's plan must be submitted by
   day N of the previous month (IST). Admin may override it per plan, with a reason.
@@ -81,7 +82,7 @@ def holidays_for(db: Session, employee_id: int, year: int, month: int) -> dict[d
 
 
 def prefill_days(db: Session, employee_id: int, year: int, month: int) -> list[PrefillDay]:
-    """Holiday > weekly off > approved leave > approved meeting, one suggestion per date."""
+    """Holiday > admin work (weekly-off setting) > approved leave > approved meeting, one suggestion per date."""
     first, last = date(year, month, 1), date(year, month, calendar.monthrange(year, month)[1])
     found: dict[date, PrefillDay] = {}
 
@@ -92,7 +93,7 @@ def prefill_days(db: Session, employee_id: int, year: int, month: int) -> list[P
     for day, name in holidays_for(db, employee_id, year, month).items():
         put(day, "HOLIDAY", "HOLIDAY", name)
     for day in sorted(weekly_off_dates(db, year, month)):
-        put(day, "WEEKLY_OFF", "WEEKLY_OFF", f"Weekly off ({day:%A})")
+        put(day, "ADMIN_WORK", "ADMIN_WORK", f"Admin work ({day:%A})")
     leaves = db.query(LeaveRequest).filter(
         LeaveRequest.user_id == employee_id, LeaveRequest.status == "APPROVED",
         LeaveRequest.start_date <= last, LeaveRequest.end_date >= first,

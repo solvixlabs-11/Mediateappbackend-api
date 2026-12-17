@@ -236,7 +236,7 @@
     "min_value": null,
     "max_value": null,
     "allowed_options": "[\"SUN\", \"SAT,SUN\", \"NONE\"]",
-    "help_text": "Weekly off days pre-filled in the monthly Tour Plan",
+    "help_text": "Days pre-filled as Admin work in the monthly Tour Plan",
     "is_provisional": false
   },
   {
@@ -248,7 +248,7 @@
     "min_value": null,
     "max_value": null,
     "allowed_options": "[\"NONE\", \"2,4\", \"1,3\"]",
-    "help_text": "Saturdays of the month that are also weekly offs (e.g. 2,4 = second and fourth Saturday)",
+    "help_text": "Saturdays of the month also pre-filled as Admin work in the Tour Plan (e.g. 2,4 = second and fourth Saturday)",
     "is_provisional": false
   },
   {

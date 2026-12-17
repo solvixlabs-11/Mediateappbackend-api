@@ -168,7 +168,7 @@ def all_history(
 
 
 @router.get("/me/{year}/{month}/prefill", response_model=PrefillOut,
-            summary="Suggested holidays, weekly offs, approved leave and meetings for my month (saves nothing)")
+            summary="Suggested holidays, admin work days, approved leave and meetings for my month (saves nothing)")
 def my_prefill(year: int, month: int = Path(..., ge=1, le=12), db: Session = Db, user: User = Me) -> PrefillOut:
     return TourPlanService(db).prefill(user, year, month)
 

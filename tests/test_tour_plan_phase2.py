@@ -204,7 +204,7 @@ def test_holiday_master_is_read_by_all_and_maintained_by_admin(client: TestClien
     assert hid not in {h["id"] for h in client.get(HOL, headers=team.mr_a, params={"year": year}).json()}
 
 
-def test_prefill_suggests_holidays_weekly_offs_and_approved_leave(
+def test_prefill_suggests_holidays_admin_work_and_approved_leave(
     client: TestClient, team: Team, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     year, month = _next_month()
@@ -226,7 +226,7 @@ def test_prefill_suggests_holidays_weekly_offs_and_approved_leave(
     assert days[leave_day.isoformat()]["day_type"] == "LEAVE"
     assert pending_day.isoformat() not in days  # only APPROVED leave is pre-filled
     weekends = {d for d in calendar_rules.month_days(year, month) if d.weekday() >= 5}
-    assert {dt.date.fromisoformat(k) for k, v in days.items() if v["day_type"] == "WEEKLY_OFF"} == weekends - {holiday}
+    assert {dt.date.fromisoformat(k) for k, v in days.items() if v["day_type"] == "ADMIN_WORK"} == weekends - {holiday}
     other = client.get(f"{API}/me/{year}/{month}/prefill", headers=team.mr_b).json()["days"]
     assert leave_day.isoformat() not in {d["work_date"] for d in other}  # leave is per employee
     by_admin = client.get(f"{API}/admin/{team.id_a}/{year}/{month}/prefill", headers=team.admin)
@@ -337,6 +337,8 @@ def test_migration_copies_existing_days_and_dated_holidays(tmp_path: Path) -> No
             areas = conn.execute(sa.text("SELECT entry_id, area_id, area_request_id FROM tp_entry_areas")).all()
             people = conn.execute(sa.text("SELECT entry_id, user_id FROM tp_entry_working_with")).all()
             holidays = conn.execute(sa.text("SELECT holiday_date, name FROM holidays")).all()
+            off_day = conn.execute(sa.text("SELECT day_type FROM tp_plan_entries WHERE id = 2")).scalar()
+        assert off_day == "ADMIN_WORK"  # a1c2d3e4f5a6: weekly offs become admin work
         assert [tuple(r) for r in areas] == [(1, 7, None)]  # the non-working day has no area row
         assert [tuple(r) for r in people] == [(1, 2)]
         assert [(str(r[0])[:10], r[1]) for r in holidays] == [("2027-01-26", "Republic Day")]
@@ -345,6 +347,7 @@ def test_migration_copies_existing_days_and_dated_holidays(tmp_path: Path) -> No
             tables = set(sa.inspect(conn).get_table_names())
             assert not {"holidays", "tp_entry_areas", "tp_entry_working_with"} & tables
             assert conn.execute(sa.text("SELECT COUNT(*) FROM tp_plan_entries")).scalar() == 2
+            assert conn.execute(sa.text("SELECT day_type FROM tp_plan_entries WHERE id = 2")).scalar() == "WEEKLY_OFF"
     finally:
         engine.dispose()
 

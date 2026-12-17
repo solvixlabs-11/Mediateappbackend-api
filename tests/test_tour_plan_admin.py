@@ -171,7 +171,7 @@ def test_list_has_day_counts_actor_fields_and_area_filter(client: TestClient, te
     year, month, plan_id, areas = _submitted_mr_plan(client, team)
     items = client.get(API, headers=team.admin, params={"year": year, "month": month, "area_id": areas[0]}).json()
     row = next(p for p in items["items"] if p["id"] == plan_id)
-    assert row["working_days"] == 2 and row["weekly_offs"] == 0 and row["holidays"] == 0
+    assert row["working_days"] == 2 and row["admin_work_days"] == 0 and row["holidays"] == 0
     assert row["updated_at"] and row["created_by"]["id"] == team.id_a and row["can_return"] is True
     other = client.get(API, headers=team.admin, params={"year": year, "month": month, "area_id": 987654}).json()
     assert other["total"] == 0
