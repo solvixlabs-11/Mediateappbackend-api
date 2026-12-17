@@ -29282,6 +29282,93 @@
         "title": "NextRegCodeResponse",
         "description": "Next free Registration Code in the MED sequence."
       },
+      "NotificationAction": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "LEAVE",
+              "TOURPLAN",
+              "CHANGE_REQUEST",
+              "AREA_REQUEST"
+            ],
+            "title": "Kind"
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "APPROVER",
+              "REQUESTER"
+            ],
+            "title": "Role"
+          },
+          "entity_id": {
+            "type": "integer",
+            "title": "Entity Id"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status",
+            "description": "PENDING, APPROVED, REJECTED, RETURNED, CANCELLED or CLOSED (superseded)"
+          },
+          "can_act": {
+            "type": "boolean",
+            "title": "Can Act",
+            "default": false
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "requester_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Requester Name"
+          },
+          "fields": {
+            "items": {
+              "$ref": "#/components/schemas/NotificationActionField"
+            },
+            "type": "array",
+            "title": "Fields"
+          }
+        },
+        "type": "object",
+        "required": [
+          "kind",
+          "role",
+          "entity_id",
+          "status",
+          "label"
+        ],
+        "title": "NotificationAction",
+        "description": "The approval a notification is about, worked out by the server for the signed-in user.\n\n``can_act`` is true only while the request is still PENDING and this user is allowed to decide it, so the\napp never has to guess who may approve. ``entity_id`` is what the decision call needs: the approval-request id\nfor ``LEAVE``, the plan id for ``TOURPLAN``, the change-request id for ``CHANGE_REQUEST``."
+      },
+      "NotificationActionField": {
+        "properties": {
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "value": {
+            "type": "string",
+            "title": "Value"
+          }
+        },
+        "type": "object",
+        "required": [
+          "label",
+          "value"
+        ],
+        "title": "NotificationActionField",
+        "description": "One labelled detail line of the request a notification is about."
+      },
       "NotificationBroadcastRequest": {
         "properties": {
           "title": {
@@ -29411,6 +29498,16 @@
             "type": "string",
             "format": "date-time",
             "title": "Created At"
+          },
+          "action": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/NotificationAction"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "type": "object",

@@ -18,6 +18,7 @@ from app.modules.leaves.schemas import (
     LeaveBalanceResponse,
     LeaveResponse,
 )
+from app.modules.notifications.events import approver_ids_for, notify_once
 from app.modules.users.models import User
 
 
@@ -125,6 +126,21 @@ class LeaveService:
             details=f"Reason: {leave.reason}",
         )
         leave.approval_request_id = approval_req.id
+
+        # Tell the approver (the requester's Manager, or the Admins when there is none); they can decide from it.
+        window = (
+            f"{leave.start_date:%d %b %Y}"
+            if leave.start_date == leave.end_date
+            else f"{leave.start_date:%d %b %Y} to {leave.end_date:%d %b %Y}"
+        )
+        notify_once(
+            self.db,
+            approver_ids_for(self.db, user.id),
+            notification_type="LEAVE",
+            title="Leave request",
+            body=f"{user.full_name} requested {l_type.title()} leave for {window} ({leave.days_count:g} day(s)).",
+            reference_id=f"leave:{approval_req.id}:SUBMITTED",
+        )
 
         self.db.commit()
         self.db.refresh(leave)

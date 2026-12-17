@@ -53,7 +53,7 @@ def list_notifications(
     """Get list of user notifications."""
     service = NotificationService(db)
     return service.list_notifications(
-        user_id=current_user.id,
+        user=current_user,
         unread_only=unread_only,
         notification_type=notification_type,
         skip=skip,

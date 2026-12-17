@@ -15,6 +15,7 @@ from app.modules.approvals.schemas import (
 )
 from app.modules.audit.service import AuditService
 from app.modules.leaves.models import LeaveBalance, LeaveRequest
+from app.modules.notifications.events import notify_once
 from app.modules.tours.models import TourProgram
 from app.modules.users.models import ManagerMRAssignment, User
 
@@ -177,6 +178,16 @@ class ApprovalService:
                 detail="You are not permitted to decide this type of request.",
             )
 
+    def may_decide(self, req: ApprovalRequest, user: User) -> bool:
+        """True when ``user`` could approve or reject ``req`` (same checks as process_decision, without raising)."""
+        if self._role_code(user) not in DECIDER_ROLE_CODES:
+            return False
+        try:
+            self._authorize_decision(req, user)
+        except HTTPException:
+            return False
+        return True
+
     def get_request_detail(self, request_id: int, current_user: User) -> ApprovalRequestResponse:
         """Fetch single approval request details (requester, their manager, or admin)."""
         req = self.repo.get_by_id(request_id)
@@ -307,6 +318,25 @@ class ApprovalService:
             after={"status": decision, "approval_request_id": req.id, "approver_id": approver.id},
             ip_address=getattr(approver, "request_ip", None),
         )
+
+        if isinstance(entity, LeaveRequest):
+            window = (
+                f"{entity.start_date:%d %b %Y}"
+                if entity.start_date == entity.end_date
+                else f"{entity.start_date:%d %b %Y} to {entity.end_date:%d %b %Y}"
+            )
+            verb = "approved" if decision == "APPROVED" else "rejected"
+            notify_once(
+                self.db,
+                [req.requester_id],
+                notification_type="LEAVE",
+                title=f"Leave {verb}",
+                body=(
+                    f"Your {entity.leave_type.title()} leave for {window} was {verb} by {approver.full_name}."
+                    + (f" Reason: {payload.comments}" if decision == "REJECTED" else "")
+                ),
+                reference_id=f"leave:{req.id}:{decision}",
+            )
         self.db.commit()
         self.db.refresh(req)
         return self._to_response(req)

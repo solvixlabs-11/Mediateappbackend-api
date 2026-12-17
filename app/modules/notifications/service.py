@@ -16,6 +16,7 @@ from app.modules.notifications.schemas import (
     NotificationResponse,
     NotificationSummaryResponse,
 )
+from app.modules.users.models import User
 
 
 class NotificationService:
@@ -38,9 +39,20 @@ class NotificationService:
             created_at=notif.created_at,
         )
 
+    def _with_actions(self, user: User, items: list[Notification]) -> list[NotificationResponse]:
+        """Responses carrying the approval each notification is about (and whether ``user`` may act on it)."""
+        # imported here: actions.py imports the approvals / tour plan services, which import notifications
+        from app.modules.notifications.actions import resolve_actions
+
+        actions = resolve_actions(self.db, user, items)
+        out = [self._to_response(n) for n in items]
+        for resp in out:
+            resp.action = actions.get(resp.id)
+        return out
+
     def list_notifications(
         self,
-        user_id: int,
+        user: User,
         unread_only: bool = False,
         notification_type: str | None = None,
         skip: int = 0,
@@ -48,13 +60,13 @@ class NotificationService:
     ) -> list[NotificationResponse]:
         """Fetch notifications for current user."""
         items = self.repo.list_by_user(
-            user_id=user_id,
+            user_id=user.id,
             unread_only=unread_only,
             notification_type=notification_type,
             skip=skip,
             limit=limit,
         )
-        return [self._to_response(n) for n in items]
+        return self._with_actions(user, items)
 
     def get_summary(self, user_id: int) -> NotificationSummaryResponse:
         """Count unread and total for badges."""

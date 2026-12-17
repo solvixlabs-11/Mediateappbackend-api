@@ -117,6 +117,18 @@ def _label(year: int, month: int) -> str:
     return f"{MONTHS[month]} {year}"
 
 
+def may_decide_plan(db: Session, user: User, plan: TpMonthlyPlan) -> bool:
+    """Who may approve, reject or return a plan: an Admin, or the MR's active Manager; never the owner.
+
+    The single rule behind ``_decide_plan`` and the Approve / Reject buttons on a notification.
+    """
+    if plan.employee_id == user.id:
+        return False
+    return _is_admin(user) or (
+        _role(user) == "MANAGER" and plan.owner_role == "MR" and is_active_team_member(db, user.id, plan.employee_id)
+    )
+
+
 class TourPlanService:
     def __init__(self, db: Session) -> None:
         self.db = db
@@ -751,7 +763,7 @@ class TourPlanService:
                           **({"late_submission_allowed_by": plan.cutoff_override_by}
                              if plan.cutoff_override_at is not None else {})})
         label = _label(year, month)
-        recipients = [manager.id] if manager else active_admin_ids(self.db)
+        recipients = [*([manager.id] if manager else []), *(a for a in active_admin_ids(self.db) if a != actor.id)]
         self.notifier.send(
             recipients, title="Tour Plan submitted",
             body=f"{user.full_name} submitted the {label} Tour Plan for your approval.",
@@ -849,12 +861,7 @@ class TourPlanService:
         if plan.employee_id == user.id:
             raise _err(status.HTTP_403_FORBIDDEN, "You cannot approve, reject or return your own Tour Plan.")
         # Authority first, so a wrong role is told "no" rather than "already decided".
-        allowed = (
-            _is_admin(user)
-            or (_role(user) == "MANAGER" and plan.owner_role == "MR"
-                and is_active_team_member(self.db, user.id, plan.employee_id))
-        )
-        if not allowed:
+        if not may_decide_plan(self.db, user, plan):
             raise _err(status.HTTP_403_FORBIDDEN, "You are not the approver of this Tour Plan.")
         remarks = (remarks or "").strip() or None
         if not approve and not remarks:
@@ -1310,7 +1317,8 @@ class TourPlanService:
                   detail={"from_area_id": from_area, "to_area_id": payload.to_area_id, "date": entry.work_date})
         manager = self.active_manager(user.id) if plan.owner_role == "MR" else None
         self.notifier.send(
-            [manager.id] if manager else active_admin_ids(self.db), title="Area change requested",
+            [*([manager.id] if manager else []), *(a for a in active_admin_ids(self.db) if a != user.id)],
+            title="Area change requested",
             body=(f"{user.full_name} asked to change the approved area for {entry.work_date:%d %b %Y}. "
                   f"Reason: {req.reason}"),
             reference_id=f"tpcr:{req.id}:CREATED",
