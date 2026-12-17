@@ -1,0 +1,4 @@
+# Keep one line-ending style (LF) in the repository on every machine.
+* text=auto eol=lf
+*.bat text eol=crlf
+*.cmd text eol=crlf
