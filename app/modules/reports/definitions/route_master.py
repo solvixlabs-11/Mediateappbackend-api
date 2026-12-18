@@ -1,121 +1,172 @@
-"""MR Wise Route Master: each employee's working areas, Manager and assigned customers.
+"""MR Wise Route Master Report (ERP reference: MR_Wise_Route_Master.xlsx).
 
-Hierarchy and areas come only from the current sources of truth:
-* working areas: active ``employee_area_assignments`` (Admin controlled, used by the Monthly Tour Plan);
-* Manager: the open Manager-MR link (``manager_mr_assignments``);
-* customers: active ``customer_assignments``.
-The old territory tables (``territories`` / ``user_territory_assignments``) are no longer read here.
+One row per employee for the selected month, evaluated as of the month's last day (today for the current month),
+from the history of the current sources of truth:
+* route (cities / areas): ``employee_area_assignments`` active on that day;
+* doctors / chemists / stockists: ``customer_assignments`` active on that day;
+* Missing<X>: assigned customers whose area is not one of the employee's route areas (or who have no area), so
+  they are not mapped to the employee's route;
+* territory and designation: the active territory mapping; Manager: the open Manager-MR link.
+A grand TOTAL row sums every count column. Financial years were removed from the product: the period is a month.
 """
 
 from __future__ import annotations
 
+import calendar
 from collections import defaultdict
-from datetime import datetime
+from datetime import UTC, datetime, time
 from typing import Any
 
-from sqlalchemy import func
+from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
-from app.modules.customers.models import CustomerAssignment
+from app.core.timezone import ist_today
+from app.modules.customers.models import Chemist, CustomerAssignment, Doctor, Stockist
 from app.modules.employee_areas.models import EmployeeAreaAssignment
 from app.modules.masters.models import Area, City
 from app.modules.reports.base import BaseReport
+from app.modules.reports.definitions._tp_common import manager_names
 from app.modules.reports.engine.registry import ReportEngineRegistry
+from app.modules.reports.erp_common import (
+    MONTH_FILTER,
+    PEOPLE_FILTERS,
+    YEAR_FILTER,
+    report_people,
+    selection_label,
+    territories_of,
+)
 from app.modules.reports.schemas import ReportColumn
-from app.modules.users.models import ManagerMRAssignment, Role, User
+from app.modules.reports.utils import IST, designations_for, ist_dates
 
-FIELD_ROLES = ("MR", "MANAGER")
+COUNTS = [
+    ("total_cities", "TotalCities"), ("total_areas", "TotalAreas"), ("total_doctors", "TotalDoctors"),
+    ("total_chemist", "TotalChemist"), ("total_stockist", "TotalStockist"), ("missing_doctors", "MissingDoctors"),
+    ("missing_chemist", "MissingChemist"), ("missing_stockist", "MissingStockist"),
+]
+CUSTOMER_MODELS = {"DOCTOR": (Doctor, "doctor_id"), "CHEMIST": (Chemist, "chemist_id"),
+                   "STOCKIST": (Stockist, "stockist_id")}
+
+
+def _utc(dt: datetime) -> datetime:
+    return dt.astimezone(UTC).replace(tzinfo=None)
 
 
 class RouteMasterReport(BaseReport):
     key = "route_master"
-    title = "MR Wise Route Master"
+    title = "MR Wise Route Master Report"
     group = "Doctor & Customer"
-    description = "Assigned working areas, Manager and assigned customers per employee."
+    description = ("Per employee: route cities and areas, assigned doctors, chemists and stockists, and assigned "
+                   "customers missing from the route, with a grand total.")
     landscape = True
+    erp_layout = True
     allowed_roles = ["ADMIN", "MANAGER", "MR"]
+    # optional: without a month the report is "as of today"
+    filter_fields = [{**MONTH_FILTER, "required": False}, {**YEAR_FILTER, "required": False}, *PEOPLE_FILTERS]
+    footer = ("As of the month's last day (today for the current month). Route = the employee's assigned working "
+              "areas. Missing = assigned customers whose area is not on the employee's route or who have no area.")
 
     def get_columns(self) -> list[ReportColumn]:
         return [
-            ReportColumn(key="employee", label="Employee", type="string"),
-            ReportColumn(key="emp_code", label="Reg. Code", type="string", align="center"),
-            ReportColumn(key="designation", label="Role", type="string", align="center"),
+            ReportColumn(key="user_name", label="UserName", type="string"),
+            ReportColumn(key="territory_name", label="TerritoryName", type="string"),
+            ReportColumn(key="designation", label="Designation", type="string", align="center"),
+            *[ReportColumn(key=k, label=label, type="number", align="right") for k, label in COUNTS],
             ReportColumn(key="manager", label="Manager", type="string"),
-            ReportColumn(key="territory", label="Assigned Areas", type="string"),
-            ReportColumn(key="cities", label="Cities", type="string"),
-            ReportColumn(key="areas", label="Areas", type="number", align="right"),
-            ReportColumn(key="doctors", label="Assigned Doctors", type="number", align="right"),
-            ReportColumn(key="chemists", label="Assigned Chemists", type="number", align="right"),
-            ReportColumn(key="stockists", label="Assigned Stockists", type="number", align="right"),
+            ReportColumn(key="route_areas", label="Route Areas", type="string"),
         ]
 
     def run_query(self, db: Session, filters: Any, user_ids: list[int] | None, start_utc: datetime | None,
                   end_utc: datetime | None) -> list[dict[str, Any]]:
-        users_q = (
-            db.query(User).join(Role, Role.id == User.role_id)
-            .filter(User.is_active == True, User.is_deleted == False, Role.code.in_(FIELD_ROLES))  # noqa: E712
-        )
-        if user_ids is not None:  # [] means "no visible users", not "everyone"
-            users_q = users_q.filter(User.id.in_(user_ids or [0]))
-        users = users_q.order_by(User.full_name.asc()).all()
-        ids = [u.id for u in users] or [0]
+        first, last = ist_dates(start_utc, end_utc)
+        if not first or not last:
+            today = ist_today()
+            first, last = today.replace(day=1), today.replace(day=calendar.monthrange(today.year, today.month)[1])
+        moment = _utc(datetime.combine(min(max(min(last, ist_today()), first), last), time.max, tzinfo=IST))
+        people = report_people(db, filters, user_ids)
+        ids = [u.id for u in people] or [0]
 
-        areas: dict[int, list[tuple[str, str]]] = defaultdict(list)
-        for emp_id, area, city in (
-            db.query(EmployeeAreaAssignment.employee_id, Area.name, City.name)
+        route: dict[int, dict[int, tuple[str, str, int]]] = defaultdict(dict)
+        for emp, area_id, area, city_id, city in db.execute(
+            select(EmployeeAreaAssignment.employee_id, Area.id, Area.name, City.id, City.name)
             .join(Area, Area.id == EmployeeAreaAssignment.area_id)
             .join(City, City.id == Area.city_id)
-            .filter(EmployeeAreaAssignment.employee_id.in_(ids), EmployeeAreaAssignment.is_active == True)  # noqa: E712
-            .order_by(City.name.asc(), Area.name.asc())
-        ):
-            areas[emp_id].append((area, city))
-
-        managers = dict(
-            db.query(ManagerMRAssignment.mr_id, User.full_name)
-            .join(User, User.id == ManagerMRAssignment.manager_id)
-            .filter(
-                ManagerMRAssignment.mr_id.in_(ids),
-                ManagerMRAssignment.is_active == True,  # noqa: E712
-                ManagerMRAssignment.is_deleted == False,  # noqa: E712
-                ManagerMRAssignment.unassigned_at.is_(None),
+            .where(
+                EmployeeAreaAssignment.employee_id.in_(ids),
+                EmployeeAreaAssignment.assigned_at <= moment,
+                or_(EmployeeAreaAssignment.unassigned_at.is_(None), EmployeeAreaAssignment.unassigned_at > moment),
             )
-            .all()
-        )
+            .order_by(City.name, Area.name)
+        ).all():
+            route[int(emp)][int(area_id)] = (area, city, int(city_id))
 
-        customers: dict[tuple[int, str], int] = {
-            (emp, ctype): int(n)
-            for emp, ctype, n in db.query(
-                CustomerAssignment.employee_id, CustomerAssignment.customer_type, func.count(CustomerAssignment.id)
-            )
-            .filter(CustomerAssignment.employee_id.in_(ids), CustomerAssignment.is_active == True)  # noqa: E712
-            .group_by(CustomerAssignment.employee_id, CustomerAssignment.customer_type)
-        }
+        totals: dict[tuple[int, str], int] = defaultdict(int)
+        missing: dict[tuple[int, str], int] = defaultdict(int)
+        for ctype, (model, col) in CUSTOMER_MODELS.items():
+            fk = getattr(CustomerAssignment, col)
+            for emp, area_id in db.execute(
+                select(CustomerAssignment.employee_id, model.area_id)
+                .join(model, model.id == fk)
+                .where(
+                    CustomerAssignment.customer_type == ctype,
+                    CustomerAssignment.employee_id.in_(ids),
+                    CustomerAssignment.assigned_at <= moment,
+                    or_(CustomerAssignment.unassigned_at.is_(None), CustomerAssignment.unassigned_at > moment),
+                )
+            ).all():
+                totals[(int(emp), ctype)] += 1
+                if not area_id or int(area_id) not in route.get(int(emp), {}):
+                    missing[(int(emp), ctype)] += 1
 
+        terr = territories_of(db, ids)
+        desig = designations_for(db, ids, with_code=True)
+        managers = manager_names(db, ids)
         rows = []
-        for u in users:
-            mine = areas.get(u.id, [])
+        for u in people:
+            areas = route.get(u.id, {})
             role = u.role.code if u.role else ""
+            code, _ = desig.get(u.id, (role, role))
             rows.append({
-                "employee": u.full_name,
-                "emp_code": u.registration_code or u.employee_code,
-                "designation": role,
-                "manager": managers.get(u.id, "-") if role == "MR" else "Admin",
-                "territory": ", ".join(a for a, _ in mine) or "Not assigned",
-                "cities": ", ".join(dict.fromkeys(c for _, c in mine)),
-                "areas": len(mine),
-                "doctors": customers.get((u.id, "DOCTOR"), 0),
-                "chemists": customers.get((u.id, "CHEMIST"), 0),
-                "stockists": customers.get((u.id, "STOCKIST"), 0),
+                "user_name": u.full_name,
+                "emp_code": u.registration_code or u.employee_code or "",  # row key, not a column
+                "territory_name": terr.get(u.id, ("", ""))[0],
+                "designation": code or role,
+                "total_cities": len({c for _, _, c in areas.values()}),
+                "total_areas": len(areas),
+                "total_doctors": totals[(u.id, "DOCTOR")],
+                "total_chemist": totals[(u.id, "CHEMIST")],
+                "total_stockist": totals[(u.id, "STOCKIST")],
+                "missing_doctors": missing[(u.id, "DOCTOR")],
+                "missing_chemist": missing[(u.id, "CHEMIST")],
+                "missing_stockist": missing[(u.id, "STOCKIST")],
+                "manager": managers.get(u.id, "") if role == "MR" else "",
+                "route_areas": ", ".join(f"{a} ({c})" for a, c, _ in areas.values()),
             })
         return rows
 
+    def total_row(self, items: list[dict[str, Any]], filters: dict[str, Any]) -> dict[str, Any] | None:
+        if not items:
+            return None
+        return {"user_name": "", "territory_name": "", "designation": "TOTAL",
+                **{k: sum(int(i.get(k) or 0) for i in items) for k, _ in COUNTS}}
+
     def calculate_summary(self, items: list[dict[str, Any]]) -> dict[str, Any]:
         return {
-            "total_assigned_reps": len(items),
-            "without_areas": sum(1 for i in items if not i.get("areas")),
-            "total_mapped_doctors": sum(int(i.get("doctors", 0)) for i in items),
-            "total_mapped_chemists": sum(int(i.get("chemists", 0)) for i in items),
+            "employees": len(items),
+            "without_route": sum(1 for i in items if not i.get("total_areas")),
+            **{k: sum(int(i.get(k) or 0) for i in items) for k, _ in COUNTS},
         }
+
+    def parameters(self, filters: dict[str, Any], ctx: dict[str, Any]) -> list[tuple[str, Any]]:
+        first, _ = ctx["period"]
+        first = first or ist_today()
+        people = report_people(ctx["db"], filters, ctx.get("user_ids"))
+        return [
+            ("SelectedMonth", first.strftime("%B") if first else ""),
+            ("Year", first.year if first else ""),
+            ("EMP_NAMES", selection_label(ctx["db"], filters, people)),
+            ("USER DETAIL", ctx["user_detail"]),
+            ("DOWNLOADED ON", ctx["downloaded_on"]),
+        ]
 
 
 ReportEngineRegistry.register(RouteMasterReport)

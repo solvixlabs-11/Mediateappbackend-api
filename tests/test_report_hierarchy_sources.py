@@ -38,9 +38,10 @@ def test_route_master_uses_area_assignments_and_manager_links(client: TestClient
     mgr_a = client.get(f"/api/v1/users/{team.id_mgr_a}", headers=team.admin).json()["full_name"]
 
     rows = _by_code(_all_rows(client, team.admin, "route_master", {}), "emp_code")
-    assert rows[code_a]["areas"] == 2 and _area_name(a1) in rows[code_a]["territory"]
+    assert rows[code_a]["total_areas"] == 2 and _area_name(a1) in rows[code_a]["route_areas"]
+    assert rows[code_a]["total_cities"] == len({c.split("(")[-1] for c in rows[code_a]["route_areas"].split(", ")})
     assert rows[code_a]["manager"] == mgr_a
-    assert rows[code_b]["territory"] == "Not assigned"
+    assert rows[code_b]["total_areas"] == 0 and rows[code_b]["route_areas"] == ""
 
     mine = _all_rows(client, team.mr_a, "route_master", {})
     assert [r["emp_code"] for r in mine] == [code_a]  # an MR sees only themself

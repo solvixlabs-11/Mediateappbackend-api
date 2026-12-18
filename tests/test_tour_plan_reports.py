@@ -109,13 +109,21 @@ def test_tour_plan_report_lists_each_planned_date_and_mr_sees_only_own(client: T
 
     res = _run(client, team.mr_a, "tour_plan_report", rng)
     assert res.status_code == 200, res.text
-    rows = res.json()["rows"]
+    all_rows = res.json()["rows"]
+    rows = [r for r in all_rows if r["employee"]]
     assert [r["date"][:2] for r in rows] == ["01", "02"]
-    assert all(r["plan_status"] == "Pending Approval" and r["day_type"] == "Working" and r["area"] for r in rows)
+    assert all(r["plan_status"] == "Pending Approval" and r["type"] == "SCHEDULED" and r["area"] for r in rows)
+    assert len(all_rows) == 28 and all(r["type"] == "" for r in all_rows if not r["employee"])  # blank calendar rows
+    assert [c["label"] for c in res.json()["columns"]][:10] == [
+        "DATE", "TYPE", "EMP. NAME", "SRC. NAME", "CITY", "AREAS", "WORKING WITH", "DEVIATED SRC", "DEVIATED CITY",
+        "DEVIATED AREA"]
 
-    assert _run(client, team.mr_b, "tour_plan_report", rng).json()["rows"] == []  # not MR A's dates
-    assert len(_run(client, team.mgr_a, "tour_plan_report", rng).json()["rows"]) == 2
-    assert _run(client, team.mgr_b, "tour_plan_report", rng).json()["rows"] == []  # different team
+    def planned(headers: dict) -> list[dict]:
+        return [r for r in _run(client, headers, "tour_plan_report", rng).json()["rows"] if r["employee"]]
+
+    assert planned(team.mr_b) == []  # not MR A's dates
+    assert len(planned(team.mgr_a)) == 2
+    assert planned(team.mgr_b) == []  # different team
 
 
 def test_tour_plan_report_lists_every_area_and_working_with_person_of_a_day(client: TestClient, team: Team) -> None:
@@ -134,9 +142,10 @@ def test_tour_plan_report_lists_every_area_and_working_with_person_of_a_day(clie
     assert res.status_code == 200, res.text
     rows = _run(client, team.mr_a, "tour_plan_report",
                 {"date_range": {"from": _day(year, month, 1), "to": _day(year, month, 28)}}).json()["rows"]
+    rows = [r for r in rows if r["employee"]]
     with TestingSessionLocal() as db:
         names = {a.id: a.name for a in db.query(Area).filter(Area.id.in_([a1, a2]))}
     first, second = rows
     assert first["area"] == f"{names[a1]}, {names[a2]}"
     assert first["working_with"].count(",") == 1  # both people are listed
-    assert second["day_type"] == "Leave" and second["area"] == "" and second["working_with"] == ""
+    assert second["type"] == "LEAVE" and second["area"] == "" and second["working_with"] == ""

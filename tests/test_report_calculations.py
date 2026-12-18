@@ -12,7 +12,7 @@ from fastapi.testclient import TestClient
 from app.modules.attendance.models import Attendance
 from app.modules.customers.models import Doctor
 from app.modules.dcr.models import DcrVisit
-from app.modules.tourplan.calendar_rules import holidays_for, weekly_off_dates
+from app.modules.tourplan.calendar_rules import holidays_for
 from tests.conftest import TestingSessionLocal
 from tests.test_customer_isolation import Team, _make, team  # noqa: F401
 
@@ -29,32 +29,55 @@ def _catalog_rows() -> None:
         db.commit()
 
 
+def _backdate_assignments(db, *doctor_ids: int) -> None:
+    """Customer assignments are created 'now'; move them back so earlier test visits count as listed."""
+    from app.modules.customers.models import CustomerAssignment
+
+    for a in db.query(CustomerAssignment).filter(CustomerAssignment.doctor_id.in_(doctor_ids)):
+        a.assigned_at = dt.datetime(YEAR - 1, 1, 1, tzinfo=dt.UTC)
+    db.flush()
+
+
 def _run(client: TestClient, headers: dict, key: str, filters: dict):
     return client.post(f"{API}/{key}/run", headers=headers, json={"filters": filters, "page_size": 100})
 
 
 def test_attendance_report_counts_the_month_from_real_calendar(client: TestClient, team: Team) -> None:
+    """ERP layout: Sundays are ordinary days; a day with calls is a reporting day, else L / H / MTG / N."""
     days = [dt.date(YEAR, MONTH, d) for d in range(1, calendar.monthrange(YEAR, MONTH)[1] + 1)]
+    doc = _make(client, team.mr_a, "DOCTOR")
+    other = _make(client, team.mr_b, "DOCTOR")  # MR B's doctor: a non-listed doctor for MR A
     with TestingSessionLocal() as db:
-        offs = weekly_off_dates(db, YEAR, MONTH)
+        _backdate_assignments(db, doc, other)
         hols = set(holidays_for(db, team.id_a, YEAR, MONTH))
-        working = [d for d in days if d not in offs and d not in hols]
-        for d in working[:3]:  # present 3 working days, the first one without a punch-out
-            db.add(Attendance(user_id=team.id_a, date=d, status="PRESENT",
-                              check_in_time=dt.datetime.combine(d, dt.time(4, 0)),
-                              check_out_time=None if d == working[0] else dt.datetime.combine(d, dt.time(12, 0))))
-        db.add(Attendance(user_id=team.id_a, date=dt.date(YEAR, MONTH - 1, 30), status="PRESENT",
-                          check_in_time=dt.datetime(YEAR, MONTH - 1, 30, 4)))  # outside the month: not counted
+        free = [d for d in days if d not in hols]
+        rep1, rep2, leave_day = free[2], free[5], free[8]
+        db.add(_visit_row(team.id_a, doc, rep1))
+        db.add(_visit_row(team.id_a, doc, rep1, hour_utc=6))
+        db.add(_visit_row(team.id_a, doc, rep2))
+        db.add(_visit_row(team.id_a, other, rep2, hour_utc=6))
+        db.add(_visit_row(team.id_a, doc, rep2, hour_utc=7, deleted_at=dt.datetime.utcnow()))  # deleted: not counted
+        db.add(LeaveRequest(user_id=team.id_a, leave_type="CASUAL", start_date=leave_day, end_date=leave_day,
+                            days_count=1, reason="x", status="APPROVED"))
+        db.add(_visit_row(team.id_a, doc, dt.date(YEAR, MONTH - 1, 30)))  # outside the month: not counted
         db.commit()
     res = _run(client, team.mr_a, "mr_attendance", {"month": str(MONTH), "year": str(YEAR)})
     assert res.status_code == 200, res.text
-    row = res.json()["rows"][0]
-    assert row["working_days"] == len(working)
-    assert row["present_days"] == 3
-    assert row["absent_days"] == len(working) - 3
-    assert row["weekly_offs"] == len([d for d in days if d in offs])
-    assert row["missed_punch_outs"] == 1
-    assert row["attendance_pct"] == f"{round(3 / len(working) * 100, 1)}%"
+    body = res.json()
+    labels = [c["label"] for c in body["columns"]]
+    assert labels[:11] == ["UserName", "TerritoryName", "TerritoryCode", "WorkingDays", "Holidays", "ReportingDays",
+                           "Leave", "LastReportingDays", "NonReportingDays", "Presence", "Meeting"]
+    assert labels[11:] == [d.strftime("%d_%m_%Y") for d in days]
+    assert body["meta"]["sub_header"][f"d{days[0].day:02d}"] == days[0].strftime("%A").upper()
+    row = body["rows"][0]
+    # the doctor was created by MR A, so it is assigned to them (listed): "D"
+    assert row[f"d{rep1.day:02d}"] == "2 D, " and row[f"d{rep2.day:02d}"] == "1 D, 1 NDV, "
+    assert row[f"d{leave_day.day:02d}"] == "1 L, "
+    assert (row["reporting_days"], row["leave"], row["holidays"]) == (2, 1, len(hols))
+    assert row["working_days"] == len(days) - len(hols) - 1
+    assert row["non_reporting_days"] == row["working_days"] - 2
+    assert row["presence"] == 2 and row["last_reporting_day"] == rep2.day
+    assert sum(1 for d in days if row[f"d{d.day:02d}"] == "N") == row["non_reporting_days"]
 
 
 def test_doctor_list_status_filter_is_applied(client: TestClient, team: Team) -> None:
@@ -131,11 +154,14 @@ def test_management_summary_never_counts_another_teams_calls(client: TestClient,
     assert admin[f"Terr {code}"]["calls_done"] == 1 and admin[f"Terr {code}"]["active_mrs"] == 1
 
 
-def test_doctor_time_of_day_and_quarters_are_real(client: TestClient, team: Team) -> None:
+def test_doctor_quarters_and_doctor_type_wise_are_real(client: TestClient, team: Team) -> None:
     doc = _make(client, team.mr_a, "DOCTOR")
     with TestingSessionLocal() as db:
-        db.add(_visit_row(team.id_a, doc, dt.date(YEAR, 2, 3), hour_utc=3))   # 08:30 IST -> morning, Q1
-        db.add(_visit_row(team.id_a, doc, dt.date(YEAR, 8, 3), hour_utc=12))  # 17:30 IST -> evening, Q3
+        d = db.get(Doctor, doc)
+        d.specialization = "ZZ Test Speciality"
+        _backdate_assignments(db, doc)
+        db.add(_visit_row(team.id_a, doc, dt.date(YEAR, 2, 3), hour_utc=3))
+        db.add(_visit_row(team.id_a, doc, dt.date(YEAR, 8, 3), hour_utc=12))
         db.add(_visit_row(team.id_a, doc, dt.date(YEAR, 8, 4), hour_utc=12, deleted_at=dt.datetime.utcnow()))
         db.commit()
     year = {"year": str(YEAR)}
@@ -143,8 +169,11 @@ def test_doctor_time_of_day_and_quarters_are_real(client: TestClient, team: Team
     row = next(r for r in yearly.values() if r["annual_total"])
     assert (row["q1"], row["q2"], row["q3"], row["q4"], row["annual_total"]) == (1, 0, 1, 0, 2)
     rng = {"date_range": {"from": f"{YEAR}-08-01", "to": f"{YEAR}-08-31"}}
-    split = _run(client, team.mgr_a, "doctor_type_wise", rng).json()["rows"]
-    assert [r["total_calls"] for r in split] == [0, 1]  # the August call was in the evening
+    body = _run(client, team.mgr_a, "doctor_type_wise", rng).json()
+    assert [c["label"] for c in body["columns"]] == ["DocType", "TotalDocVisits", "TotalNewDocVisits"]
+    mine = next(r for r in body["rows"] if r["doc_type"] == "ZZ Test Speciality")  # not in the master: own row
+    assert (mine["total_doc_visits"], mine["total_new_doc_visits"]) == (1, 0)  # deleted visit not counted
+    assert body["meta"]["total_row"]["total_doc_visits"] == 1
 
 
 def test_deviation_report_uses_plans_off_plan_tags_and_period(client: TestClient, team: Team) -> None:
@@ -185,6 +214,11 @@ def test_pending_dcr_not_seen_leave_and_punching_follow_the_period(client: TestC
     assert names[doc_unseen] in unseen and names[doc_seen] not in unseen
     leaves = _run(client, team.mr_a, "leave_report", rng).json()["rows"]
     assert [r["reason"] for r in leaves] == ["x"]  # overlapping leave only
-    punch = {r["date"]: r["punch_out_status"] for r in _run(client, team.mr_a, "mr_daily_punching", rng).json()["rows"]}
-    assert punch == {d1.isoformat(): "DONE", d2.isoformat(): "LATE"}
+    rows = _run(client, team.mr_a, "mr_daily_punching", rng).json()["rows"]
+    punch = {r["punched_in"][:10]: r["punch_out_status"] for r in rows if r["punched_in"]}
+    assert punch == {d1.strftime("%d-%m-%Y"): "DONE", d2.strftime("%d-%m-%Y"): "LATE"}
+    assert [r["punched_in"][:10] for r in rows if r["punched_in"]] == [d2.strftime("%d-%m-%Y"), d1.strftime("%d-%m-%Y")]
+    missing = [r["not_punched_in_date"] for r in rows if r["not_punched_in_date"]]
+    assert len(missing) == 16 - 2 and d1.strftime("%d-%m-%Y") not in missing  # 15-30 Nov minus the 2 punch days
+    assert rows[0]["time_spent"] and int(rows[0]["time_spent"].split(":")[0]) >= 24  # next-day punch-out
     assert ist_today() > d2

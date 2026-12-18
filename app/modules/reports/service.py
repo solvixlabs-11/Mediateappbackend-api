@@ -15,7 +15,8 @@ from app.core.scope import ScopeContext, UserRole, get_accessible_user_ids
 from app.modules.common.models import AuditLog
 from app.modules.customers.models import Chemist, Doctor, Stockist
 from app.modules.customers.scope import scope_filter, scope_for_user_ids
-from app.modules.masters.models import Area, City, MasterItem, State
+from app.modules.hierarchy.models import EmployeeTerritoryMapping
+from app.modules.masters.models import Area, City, District, MasterItem, State, TerritoryMaster
 from app.modules.reports.base import BaseReport, ReportRegistry
 from app.modules.reports.engine.catalog import (
     code_definitions,
@@ -30,6 +31,7 @@ from app.modules.reports.engine.catalog import (
 from app.modules.reports.engine.registry import ReportEngineRegistry
 from app.modules.reports.engine.scope import validate_report_scope
 from app.modules.reports.engine.validator import validate_filter_schema
+from app.modules.reports.erp_export import ErpExport
 from app.modules.reports.excel import ReportExcelGenerator
 from app.modules.reports.models import ReportDefinition
 from app.modules.reports.pdf import ReportPdfGenerator
@@ -52,7 +54,7 @@ from app.modules.reports.schemas import (
 )
 from app.modules.reports.utils import IST, resolve_date_range
 from app.modules.territories.models import Territory
-from app.modules.users.models import User
+from app.modules.users.models import Role, User
 from app.modules.users.repository import UserRepository
 from app.modules.users.search import user_search_clause
 
@@ -576,6 +578,48 @@ class ReportService:
                 for u in users_q.limit(page_size).all():
                     options.append(ReportOptionItem(value=u.id, label=f"{u.full_name} ({u.employee_code})"))
 
+        elif s == "managers":
+            # Admin: every active Manager; Manager: only themself; MR: none (a filter can only narrow the scope)
+            if context.role == UserRole.ADMIN:
+                mq = (
+                    self.db.query(User).join(Role, Role.id == User.role_id)
+                    .filter(Role.code == "MANAGER", User.is_active == True, User.is_deleted == False)  # noqa: E712
+                )
+                if q:
+                    mq = mq.filter(user_search_clause(q))
+                for u in mq.order_by(User.full_name.asc()).limit(page_size).all():
+                    options.append(ReportOptionItem(value=u.id, label=u.full_name))
+            elif context.role == UserRole.MANAGER:
+                me = self.db.get(User, context.user_id)
+                if me:
+                    options.append(ReportOptionItem(value=me.id, label=me.full_name))
+
+        elif s == "territory_masters":
+            tq = self.db.query(TerritoryMaster).filter(
+                TerritoryMaster.is_active == True, TerritoryMaster.is_deleted == False  # noqa: E712
+            )
+            if context.role != UserRole.ADMIN:
+                mine = [context.user_id, *context.team_member_ids]
+                tq = tq.filter(TerritoryMaster.id.in_(
+                    self.db.query(EmployeeTerritoryMapping.territory_id).filter(
+                        EmployeeTerritoryMapping.employee_id.in_(mine),
+                        EmployeeTerritoryMapping.is_active == True,  # noqa: E712
+                    )
+                ))
+            if q:
+                tq = tq.filter(TerritoryMaster.name.ilike(f"%{q}%") | TerritoryMaster.code.ilike(f"%{q}%"))
+            for t in tq.order_by(TerritoryMaster.name.asc()).limit(page_size).all():
+                options.append(ReportOptionItem(value=t.id, label=f"{t.name} - {t.code}"))
+
+        elif s == "districts":
+            dq = self.db.query(District).filter(District.is_active == True, District.is_deleted == False)  # noqa: E712
+            if parent_id:
+                dq = dq.filter(District.state_id == parent_id)
+            if q:
+                dq = dq.filter(District.name.ilike(f"%{q}%"))
+            for d in dq.order_by(District.name.asc()).limit(page_size).all():
+                options.append(ReportOptionItem(value=d.id, label=d.name, parent_id=d.state_id))
+
         elif s == "divisions":
             divs = self.db.query(MasterItem).filter(MasterItem.type == "DIVISION", MasterItem.is_active == True).all()
             for d in divs:
@@ -653,6 +697,50 @@ class ReportService:
 
         return ReportOptionsResponse(source=source, options=options, total=len(options))
 
+    def _prepare_v3(self, key: str, filters: dict[str, Any], context: ScopeContext) -> tuple[
+        ReportDefinitionItem, BaseReport, dict[str, Any], list[int] | None, str, Any, Any, Any, Any
+    ]:
+        """Definition, implementation, validated filters, scope and period of one request (run and export)."""
+        definition = self.get_definition_v3(key, context)
+        if definition.status == "COMING_SOON":
+            raise HTTPException(
+                status_code=400,
+                detail=definition.unavailable_reason or f"Report '{definition.name}' is scheduled for a future release",
+                headers={"X-Error-Code": "REPORT_NOT_AVAILABLE"},
+            )
+        report_inst = ReportEngineRegistry.get(key)
+        if not report_inst:
+            raise HTTPException(
+                status_code=400,
+                detail=f"Report implementation for '{key}' is pending code deployment",
+                headers={"X-Error-Code": "REPORT_NOT_AVAILABLE"},
+            )
+        # 1. Validate filters against schema, 2. validate scope (403 outside the caller's scope)
+        sanitized = validate_filter_schema(definition.filter_schema, legacy_financial_year(filters))
+        user_ids, scope_label = validate_report_scope(context, sanitized)
+        # Reporting period: date range, month + year, or a whole year (IST days)
+        start_utc, end_utc, first, last = period_from_filters(sanitized, max_days=report_inst.max_range_days)
+        return definition, report_inst, sanitized, user_ids, scope_label, start_utc, end_utc, first, last
+
+    @staticmethod
+    def _search_sort(items: list[dict[str, Any]], columns: list[Any], search: str | None,
+                     sort: dict[str, Any] | None) -> list[dict[str, Any]]:
+        """Server-side search (any shown column contains the text) and sort over ALL rows, not one page."""
+        keys = [c.key for c in columns]
+        if search and search.strip():
+            needle = search.strip().lower()
+            items = [i for i in items if any(needle in str(i.get(k) if i.get(k) is not None else "").lower()
+                                             for k in keys)]
+        key = (sort or {}).get("key") or (sort or {}).get("field")
+        if key in keys:
+            desc = str((sort or {}).get("order", "asc")).lower() in ("desc", "descend", "descending")
+            nums = [i for i in items if isinstance(i.get(key), (int, float))]
+            rest = [i for i in items if not isinstance(i.get(key), (int, float))]
+            nums.sort(key=lambda i: i[key], reverse=desc)
+            rest.sort(key=lambda i: str(i.get(key) or "").lower(), reverse=desc)
+            items = nums + rest
+        return items
+
     def run_report_v3(
         self,
         key: str,
@@ -661,34 +749,11 @@ class ReportService:
         current_user: User,
     ) -> ReportRunResponse:
         """Run report query using schema-driven filters and return paginated table rows with summary."""
-        definition = self.get_definition_v3(key, context)
+        definition, report_inst, sanitized_filters, user_ids, scope_label, start_utc, end_utc, _, _ = (
+            self._prepare_v3(key, req.filters, context)
+        )
 
-        if definition.status == "COMING_SOON":
-            raise HTTPException(
-                status_code=400,
-                detail=definition.unavailable_reason or f"Report '{definition.name}' is scheduled for a future release",
-                headers={"X-Error-Code": "REPORT_NOT_AVAILABLE"},
-            )
-
-        # 1. Validate filters against schema
-        sanitized_filters = validate_filter_schema(definition.filter_schema, legacy_financial_year(req.filters))
-
-        # 2. Validate scope
-        user_ids, scope_label = validate_report_scope(context, sanitized_filters)
-
-        # 3. Retrieve implementation class from registry
-        report_inst = ReportEngineRegistry.get(key)
-        if not report_inst:
-            raise HTTPException(
-                status_code=400,
-                detail=f"Report implementation for '{key}' is pending code deployment",
-                headers={"X-Error-Code": "REPORT_NOT_AVAILABLE"},
-            )
-
-        # Reporting period: date range, month + year, or a whole year (IST days)
-        start_utc, end_utc, _, _ = period_from_filters(sanitized_filters)
-
-        # 4. Execute query. An empty scope means nobody, never "everybody".
+        # Execute query. An empty scope means nobody, never "everybody".
         if user_ids is not None and not user_ids:
             items = []
         else:
@@ -701,11 +766,13 @@ class ReportService:
             )
 
         summary = report_inst.calculate_summary(items)
-        columns = report_inst.get_columns()
+        columns = report_inst.columns_for(sanitized_filters)
+        total_row = report_inst.total_row(items, sanitized_filters)
+        items = self._search_sort(items, columns, req.search, req.sort)
 
         total = len(items)
         p = max(1, req.page)
-        ps = max(1, min(100, req.page_size))
+        ps = max(1, min(500, req.page_size))
         start_idx = (p - 1) * ps
         end_idx = start_idx + ps
         paged_rows = items[start_idx:end_idx]
@@ -722,6 +789,8 @@ class ReportService:
             "page_size": ps,
             "filters": sanitized_filters,
             "footer": report_inst.footer,
+            "sub_header": report_inst.sub_header(sanitized_filters),
+            "total_row": total_row,
         }
 
         return ReportRunResponse(
@@ -742,7 +811,7 @@ class ReportService:
         context: ScopeContext,
         current_user: User,
     ) -> tuple[bytes, str, str]:
-        """Export report as XLSX or PDF with full row limits and audit logging."""
+        """Export report as XLSX or PDF with every row of the request (not only one page) and audit logging."""
         fmt = export_format.lower().strip()
         if fmt not in ["xlsx", "pdf"]:
             raise HTTPException(
@@ -751,23 +820,16 @@ class ReportService:
                 headers={"X-Error-Code": "INVALID_FILTER"},
             )
 
-        run_req = ReportRunRequest(filters=req.filters, page=1, page_size=self.MAX_EXPORT_ROWS)
-        run_res = self.run_report_v3(key, run_req, context, current_user)
-
-        # Retrieve full rows
-        report_inst = ReportEngineRegistry.get(key)
-        if not report_inst:
-            raise HTTPException(status_code=400, detail="Report not available")
-
-        # Full dataset
-        user_ids, scope_label = validate_report_scope(context, run_res.meta.get("filters", {}))
-        items = report_inst.run_query(
-            db=self.db,
-            filters=run_res.meta.get("filters", {}),
-            user_ids=user_ids,
-            start_utc=None,
-            end_utc=None,
+        definition, report_inst, filters, user_ids, scope_label, start_utc, end_utc, first, last = (
+            self._prepare_v3(key, req.filters, context)
         )
+        # Full dataset for the SAME period as on screen (the period used to be dropped here).
+        if user_ids is not None and not user_ids:
+            items = []
+        else:
+            items = report_inst.run_query(
+                db=self.db, filters=filters, user_ids=user_ids, start_utc=start_utc, end_utc=end_utc,
+            )
 
         if len(items) > self.MAX_EXPORT_ROWS:
             raise HTTPException(
@@ -776,36 +838,61 @@ class ReportService:
                 headers={"X-Error-Code": "EXPORT_TOO_LARGE"},
             )
 
-        # Build ReportMeta object
-        meta_obj = ReportMeta(
-            key=key,
-            report_key=key,
-            title=run_res.meta.get("name", key),
-            group=run_res.meta.get("group", "Reports"),
-            filters=run_res.meta.get("filters", {}),
-            scope_label=scope_label,
-            user_scope=scope_label,
-            generated_at=run_res.meta.get("generated_at", ""),
-            columns=run_res.columns,
-            total_records=len(items),
-            landscape=report_inst.landscape,
-            footer=report_inst.footer,
-        )
-
+        summary = report_inst.calculate_summary(items)
+        columns = report_inst.columns_for(filters)
+        generated_at = datetime.now(IST).strftime("%d-%m-%Y %I:%M %p")
         filename = f"{key}_{datetime.utcnow().strftime('%Y%m%d_%H%M%S')}.{fmt}"
 
-        if fmt == "pdf":
-            pdf_gen = ReportPdfGenerator(
-                meta=meta_obj,
-                columns=run_res.columns,
+        if report_inst.erp_layout:
+            ctx = {
+                "db": self.db,
+                "user_detail": current_user.full_name,
+                "downloaded_on": datetime.now(IST).strftime("%d-%m-%Y %H:%M:%S"),
+                "period": (first, last),
+                "user_ids": user_ids,
+                "summary": summary,
+                "rows": items,
+            }
+            exporter = ErpExport(
+                title=definition.name,
+                columns=columns,
+                rows=items,
+                sub_header=report_inst.sub_header(filters),
+                total=report_inst.total_row(items, filters),
+                parameters=report_inst.parameters(filters, ctx),
+                summary=summary,
+                notes=[report_inst.footer, f"Scope: {scope_label}"],
+                generated_at=generated_at,
                 landscape_mode=report_inst.landscape,
             )
-            file_bytes = pdf_gen.generate(items, run_res.summary)
-            media_type = "application/pdf"
+            file_bytes = exporter.pdf() if fmt == "pdf" else exporter.excel()
+            media_type = (
+                "application/pdf" if fmt == "pdf"
+                else "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+            )
         else:
-            excel_gen = ReportExcelGenerator(meta=meta_obj, columns=run_res.columns)
-            file_bytes = excel_gen.generate(items, run_res.summary)
-            media_type = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+            meta_obj = ReportMeta(
+                key=key,
+                report_key=key,
+                title=definition.name,
+                group=definition.group,
+                filters=filters,
+                scope_label=scope_label,
+                user_scope=scope_label,
+                generated_at=generated_at,
+                columns=columns,
+                total_records=len(items),
+                landscape=report_inst.landscape,
+                footer=report_inst.footer,
+            )
+            if fmt == "pdf":
+                pdf_gen = ReportPdfGenerator(meta=meta_obj, columns=columns, landscape_mode=report_inst.landscape)
+                file_bytes = pdf_gen.generate(items, summary)
+                media_type = "application/pdf"
+            else:
+                excel_gen = ReportExcelGenerator(meta=meta_obj, columns=columns)
+                file_bytes = excel_gen.generate(items, summary)
+                media_type = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 
         # Log audit entry
         audit = AuditLog(
@@ -817,7 +904,7 @@ class ReportService:
                 "format": fmt,
                 "row_count": len(items),
                 "filename": filename,
-                "filters": run_res.meta.get("filters", {}),
+                "filters": filters,
                 "exported_at": datetime.now(UTC).isoformat(),
             }),
         )

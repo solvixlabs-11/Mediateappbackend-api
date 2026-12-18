@@ -31193,6 +31193,17 @@
               }
             ],
             "title": "Sort"
+          },
+          "search": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Search"
           }
         },
         "type": "object",

@@ -28,6 +28,9 @@ COMMON_FILTERS = frozenset({"month", "year", "date_range", "from_date", "to_date
 
 def served_schema(key: str, schema: dict[str, Any] | None) -> dict[str, Any]:
     cls = ReportEngineRegistry._registry.get(key)
+    if cls is not None and getattr(cls, "filter_fields", None):
+        # filters declared in code win over the stored catalog row (no database write needed to change them)
+        return {**(schema or {}), "fields": [dict(f) for f in cls.filter_fields]}
     allowed = COMMON_FILTERS | frozenset(getattr(cls, "extra_filters", ())) if cls else None
     fields: list[dict[str, Any]] = []
     for field in (schema or {}).get("fields", []):
@@ -91,13 +94,15 @@ def _month(value: Any) -> int:
     return parse_month(value)
 
 
-def period_from_filters(filters: dict[str, Any]) -> tuple[datetime | None, datetime | None, date | None, date | None]:
+def period_from_filters(
+    filters: dict[str, Any], max_days: int = 92
+) -> tuple[datetime | None, datetime | None, date | None, date | None]:
     """UTC start/end plus the IST dates, or all None when the request has no period."""
     rng = filters.get("date_range")
     if isinstance(rng, dict) and (rng.get("from") or rng.get("to")):
-        return resolve_date_range(rng.get("from"), rng.get("to"))
+        return resolve_date_range(rng.get("from"), rng.get("to"), max_days=max_days)
     if filters.get("from_date") or filters.get("to_date"):
-        return resolve_date_range(filters.get("from_date"), filters.get("to_date"))
+        return resolve_date_range(filters.get("from_date"), filters.get("to_date"), max_days=max_days)
     month, year = filters.get("month"), filters.get("year")
     if month not in (None, ""):
         m = _month(month)
@@ -142,7 +147,7 @@ def legacy_financial_year(filters: dict[str, Any] | None) -> dict[str, Any]:
 MR_REPORTS = frozenset({
     "daily_call_report", "visit_list", "mr_daily_punching", "mr_attendance", "pending_dcr", "deviation_report",
     "tour_plan_report", "leave_report", "meeting_report", "not_seen_doctor", "doctor_list", "chemist_list",
-    "doctor_monthly_summary", "route_master",
+    "doctor_monthly_summary", "route_master", "doctor_chemist_call", "doctor_type_wise",
 })
 # A Manager's own reports plus the team analyses (always limited to self + current team by the scope check).
 MANAGER_REPORTS = MR_REPORTS | frozenset({
@@ -169,8 +174,8 @@ def roles_for(key: str) -> list[str]:
 DISPLAY_NAMES = {
     "daily_call_report": "Daily Call Report",
     "visit_list": "Visit List",
-    "mr_daily_punching": "Daily Punch In / Out",
-    "mr_attendance": "Attendance Summary",
+    "mr_daily_punching": "MR Daily Punching Report",
+    "mr_attendance": "MR Wise Attendance Report",
     "pending_dcr": "Pending DCR",
     "deviation_report": "Plan Deviation Report",
     "tour_plan_report": "Tour Plan Report",
@@ -179,17 +184,17 @@ DISPLAY_NAMES = {
     "not_seen_doctor": "Doctors Not Visited",
     "doctor_list": "Doctor List",
     "chemist_list": "Chemist List",
-    "doctor_monthly_summary": "Doctor Visits - Monthly",
+    "doctor_monthly_summary": "MR Doctor Wise Monthly Summary",
     "mr_wise_visit_detail": "MR-wise Visit Detail",
     "mr_visits_analysis": "MR-wise Visits Analysis",
-    "doctor_chemist_call": "Doctor & Chemist Calls by Employee",
+    "doctor_chemist_call": "MR Wise Doctor Chemist Call Report",
     "visit_analysis": "Productivity Analysis",
     "area_wise_visits": "Area-wise Visits",
     "doctor_yearly_summary": "Doctor Visits - Quarterly",
     "docsp_stats": "Speciality-wise Doctor Coverage",
     "doctor_category_wise": "Category-wise Doctor Coverage",
-    "doctor_type_wise": "Doctor Calls by Time of Day",
-    "route_master": "Route Master",
+    "doctor_type_wise": "MR Wise Doctor Type Wise Visits Report",
+    "route_master": "MR Wise Route Master Report",
     "planned_vs_actual": "Planned vs Actual",
     "field_force_health": "Field Force Health",
     "tour_plan_status": "Tour Plan Status",

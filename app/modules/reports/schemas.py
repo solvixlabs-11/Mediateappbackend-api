@@ -217,7 +217,8 @@ class ReportRunRequest(BaseModel):
     filters: dict[str, Any] = Field(default_factory=dict)
     page: int = 1
     page_size: int = 50
-    sort: dict[str, Any] | None = None
+    sort: dict[str, Any] | None = None  # {"key": column key, "order": "asc" | "desc"}, applied to all rows
+    search: str | None = None  # rows where any shown column contains this text (case ignored)
 
 
 class ReportRunResponse(BaseModel):

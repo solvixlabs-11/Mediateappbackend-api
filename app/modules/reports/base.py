@@ -38,6 +38,29 @@ class BaseReport(ABC):
     catalog: dict[str, Any] | None = None
     # Set when the report cannot give correct numbers with the data this system has: shown as unavailable.
     unavailable: str | None = None
+    # Filters declared in code. When set they replace the stored catalog row's fields (no database write needed).
+    filter_fields: list[dict[str, Any]] | None = None
+    # Longest date range (days) the report accepts.
+    max_range_days: int = 92
+    # ERP layout exports: a REPORT sheet and a PARAMETERS & SUMMARY sheet (see erp_export.py).
+    erp_layout: bool = False
+
+    def columns_for(self, filters: dict[str, Any]) -> list[ReportColumn]:
+        """Columns for this request; reports with month/date columns override it."""
+        return self.get_columns()
+
+    def sub_header(self, filters: dict[str, Any]) -> dict[str, str] | None:
+        """Optional second header row (column key -> text), e.g. the day name under each date column."""
+        return None
+
+    def total_row(self, items: list[dict[str, Any]], filters: dict[str, Any]) -> dict[str, Any] | None:
+        """Optional grand-total row appended after the data (screen and exports)."""
+        return None
+
+    def parameters(self, filters: dict[str, Any], ctx: dict[str, Any]) -> list[tuple[str, Any]]:
+        """Ordered (label, value) pairs of the PARAMETERS & SUMMARY sheet. ``ctx`` carries ``user_detail``,
+        ``downloaded_on``, ``period`` (first, last dates) and ``employees_label``."""
+        return []
 
     @abstractmethod
     def get_columns(self) -> list[ReportColumn]:
