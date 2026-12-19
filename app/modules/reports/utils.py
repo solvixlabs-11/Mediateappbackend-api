@@ -105,10 +105,12 @@ def utc_to_ist_time(dt: datetime | None) -> str:
 
 
 def visit_conditions(user_ids: list[int] | None, start_utc: datetime | None, end_utc: datetime | None) -> list[Any]:
-    """Conditions every visit-based report applies: not deleted, by people in scope, inside the period."""
+    """Conditions every visit-based report applies: counted (not deleted, rejected or draft), by people in scope,
+    inside the period."""
+    from app.modules.dcr.counting import counted_visit
     from app.modules.dcr.models import DcrVisit
 
-    conds: list[Any] = [DcrVisit.deleted_at.is_(None)]
+    conds: list[Any] = [counted_visit()]
     if user_ids is not None:
         conds.append(DcrVisit.user_id.in_(user_ids or [0]))
     if start_utc and end_utc:

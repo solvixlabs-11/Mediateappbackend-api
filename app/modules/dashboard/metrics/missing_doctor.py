@@ -14,6 +14,7 @@ from app.modules.customers.naming import doctor_display_name
 from app.modules.customers.scope import scope_filter, scope_for_user_ids
 from app.modules.dashboard.metrics.base import BaseMetricHandler, MetricHandlerContext
 from app.modules.dashboard.schemas import MetricColumnItem, MetricDetailResponse
+from app.modules.dcr.counting import counted_visit
 from app.modules.dcr.models import DcrVisit
 
 settings = get_settings()
@@ -35,6 +36,7 @@ class MissingDoctorMetric(BaseMetricHandler):
             ctx.db.query(DcrVisit.doctor_id)
             .filter(
                 DcrVisit.user_id == ctx.employee.id,
+                counted_visit(),
                 DcrVisit.customer_type == "DOCTOR",
                 DcrVisit.doctor_id.isnot(None),
                 DcrVisit.dcr_date >= ctx.from_date,
@@ -95,7 +97,7 @@ class MissingDoctorMetric(BaseMetricHandler):
         if doc_ids:
             lv_query = (
                 ctx.db.query(DcrVisit.doctor_id, func.max(DcrVisit.dcr_date))
-                .filter(DcrVisit.doctor_id.in_(doc_ids))
+                .filter(DcrVisit.doctor_id.in_(doc_ids), counted_visit())
                 .group_by(DcrVisit.doctor_id)
                 .all()
             )

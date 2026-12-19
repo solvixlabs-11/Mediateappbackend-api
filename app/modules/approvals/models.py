@@ -65,8 +65,9 @@ class ApprovalHistory(Base):
 class RecordReview(Base):
     """Manager/Admin review (approve/reject) of an MR's attendance or visit.
 
-    Decisions are stored as separate rows so the submitted record itself is never altered; an Admin may
-    supersede an earlier decision with a new row and the full history is kept.
+    Decisions are stored as separate rows so the full history is kept; an Admin may supersede an earlier decision
+    with a new row. The submitted data is never altered, except that a visit's ``status`` is set to its latest
+    decision (APPROVED / REJECTED) so that counts leave rejected visits out.
     """
 
     __tablename__ = "record_reviews"

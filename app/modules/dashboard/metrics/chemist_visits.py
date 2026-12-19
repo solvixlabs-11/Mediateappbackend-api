@@ -15,6 +15,7 @@ from app.modules.dashboard.metrics.base import (
     visit_row_link,
 )
 from app.modules.dashboard.schemas import MetricColumnItem, MetricDetailResponse
+from app.modules.dcr.counting import counted_visit
 from app.modules.dcr.models import DcrVisit
 
 
@@ -29,6 +30,7 @@ class ChemistVisitsMetric(BaseMetricHandler):
             ctx.db.query(DcrVisit)
             .filter(
                 DcrVisit.user_id == ctx.employee.id,
+                counted_visit(),
                 DcrVisit.customer_type == "CHEMIST",
                 DcrVisit.dcr_date >= ctx.from_date,
                 DcrVisit.dcr_date <= ctx.to_date,

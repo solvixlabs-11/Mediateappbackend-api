@@ -10,6 +10,7 @@ from sqlalchemy import func
 from app.modules.attendance.models import Attendance
 from app.modules.dashboard.metrics.base import BaseMetricHandler, MetricHandlerContext
 from app.modules.dashboard.schemas import MetricColumnItem, MetricDetailResponse
+from app.modules.dcr.counting import counted_visit
 from app.modules.dcr.models import DcrVisit
 
 CALL_AVERAGE_TARGET = 8
@@ -40,6 +41,7 @@ class BaseCategoryCallAverageMetric(BaseMetricHandler):
             ctx.db.query(func.count(DcrVisit.id))
             .filter(
                 DcrVisit.user_id == ctx.employee.id,
+                counted_visit(),
                 DcrVisit.customer_type == self.customer_type,
                 DcrVisit.dcr_date >= ctx.from_date,
                 DcrVisit.dcr_date <= ctx.to_date,
@@ -73,6 +75,7 @@ class BaseCategoryCallAverageMetric(BaseMetricHandler):
             ctx.db.query(DcrVisit.dcr_date, func.count(DcrVisit.id))
             .filter(
                 DcrVisit.user_id == ctx.employee.id,
+                counted_visit(),
                 DcrVisit.customer_type == self.customer_type,
                 DcrVisit.dcr_date >= ctx.from_date,
                 DcrVisit.dcr_date <= ctx.to_date,

@@ -33,6 +33,7 @@ from app.modules.dashboard.schemas import (
     PendingApprovalsSummary,
     VisitsSummaryResponse,
 )
+from app.modules.dcr.counting import counted_visit
 from app.modules.dcr.models import DcrVisit, FollowUp
 from app.modules.leaves.models import LeaveRequest
 from app.modules.security.gps import valid_coordinates
@@ -86,7 +87,7 @@ class DashboardService:
                 selectinload(DcrVisit.hospital),
                 selectinload(DcrVisit.stockist),
             )
-            .filter(DcrVisit.dcr_date == today, DcrVisit.user_id.in_(mr_user_ids))
+            .filter(DcrVisit.dcr_date == today, DcrVisit.user_id.in_(mr_user_ids), counted_visit())
             .order_by(DcrVisit.call_time.desc())
             .all()
             if mr_user_ids
@@ -282,7 +283,7 @@ class DashboardService:
         # 2. Today's visits
         today_visits = (
             self.db.query(DcrVisit)
-            .filter(DcrVisit.user_id == user_id, DcrVisit.dcr_date == today)
+            .filter(DcrVisit.user_id == user_id, DcrVisit.dcr_date == today, counted_visit())
             .all()
         )
         visits_today = len(today_visits)
@@ -296,6 +297,7 @@ class DashboardService:
             self.db.query(DcrVisit)
             .filter(
                 DcrVisit.user_id == user_id,
+                counted_visit(),
                 extract("year", DcrVisit.dcr_date) == today.year,
                 extract("month", DcrVisit.dcr_date) == today.month,
             )
@@ -377,7 +379,7 @@ class DashboardService:
         # 3. Team visits today
         team_visits = (
             self.db.query(DcrVisit)
-            .filter(DcrVisit.user_id.in_(mr_ids), DcrVisit.dcr_date == today)
+            .filter(DcrVisit.user_id.in_(mr_ids), DcrVisit.dcr_date == today, counted_visit())
             .all()
         )
         calls_today = len(team_visits)
@@ -487,6 +489,7 @@ class DashboardService:
             self.db.query(DcrVisit)
             .filter(
                 DcrVisit.user_id.in_(user_ids),
+                counted_visit(),
                 DcrVisit.dcr_date >= from_date,
                 DcrVisit.dcr_date <= to_date,
             )

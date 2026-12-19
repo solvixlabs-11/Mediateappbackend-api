@@ -333,12 +333,13 @@ class ReportService:
         end_date: date | None = None,
     ) -> ReportsDashboardResponse:
         from app.modules.attendance.models import Attendance
+        from app.modules.dcr.counting import counted_visit
         from app.modules.dcr.models import DcrVisit
         from app.modules.users.models import User
 
         user_ids = get_accessible_user_ids(context)
 
-        v_stmt = self.db.query(DcrVisit)
+        v_stmt = self.db.query(DcrVisit).filter(counted_visit())
         if user_ids is not None:
             v_stmt = v_stmt.filter(DcrVisit.user_id.in_(user_ids))
         if start_date:

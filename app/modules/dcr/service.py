@@ -20,6 +20,7 @@ from app.modules.customers.access import (
 )
 from app.modules.customers.models import Chemist, Doctor, Hospital, Stockist
 from app.modules.customers.service import haversine_distance_meters
+from app.modules.dcr.counting import is_counted
 from app.modules.dcr.models import DcrVisit, DcrVisitPhoto, FollowUp, PlannedVisit
 from app.modules.dcr.photo_stamp import InvalidPhoto, photos_table_ready, stamp_visit_photo
 from app.modules.dcr.repository import DcrRepository
@@ -478,7 +479,11 @@ class DcrService:
     # 4. DAILY SUMMARY
     def get_daily_summary(self, current_user: User, target_date: date) -> DcrDailySummary:
         """Calculate daily KPI summary for MR."""
-        visits = self.repo.list_dcr_visits(user_id=current_user.id, dcr_date=target_date, limit=200)
+        visits = [
+            v
+            for v in self.repo.list_dcr_visits(user_id=current_user.id, dcr_date=target_date, limit=200)
+            if is_counted(v)  # a rejected visit stays listed but is not a call
+        ]
         plans = self.repo.list_planned_visits(
             user_id=current_user.id, plan_date=target_date, limit=200
         )

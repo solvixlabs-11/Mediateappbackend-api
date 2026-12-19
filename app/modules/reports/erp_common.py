@@ -22,6 +22,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.modules.customers.models import CustomerAssignment
+from app.modules.dcr.counting import EXCLUDED_VISIT_STATUSES
 from app.modules.dcr.models import DcrVisit
 from app.modules.hierarchy.models import EmployeeTerritoryMapping
 from app.modules.masters.models import TerritoryMaster
@@ -29,7 +30,6 @@ from app.modules.reports.utils import IST, id_values
 from app.modules.users.models import ManagerMRAssignment, Role, User
 
 FIELD_ROLES = ("MR", "MANAGER")
-EXCLUDED_VISIT_STATUSES = ("DRAFT", "REJECTED")
 VISIT_RULE = "Visits counted: not deleted, and not rejected or draft."
 LISTED_RULE = (
     "Listed = the customer was assigned to that employee (Customer Assignment) at the call time; "

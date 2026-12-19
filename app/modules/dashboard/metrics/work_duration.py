@@ -11,6 +11,7 @@ from app.modules.attendance.models import Attendance
 from app.modules.customers.naming import doctor_display_name
 from app.modules.dashboard.metrics.base import BaseMetricHandler, MetricHandlerContext
 from app.modules.dashboard.schemas import MetricDetailResponse, MetricTimelineEvent
+from app.modules.dcr.counting import counted_visit
 from app.modules.dcr.models import DcrVisit
 
 
@@ -60,6 +61,7 @@ class WorkDurationMetric(BaseMetricHandler):
             )
             .filter(
                 DcrVisit.user_id == ctx.employee.id,
+                counted_visit(),
                 DcrVisit.dcr_date >= ctx.from_date,
                 DcrVisit.dcr_date <= ctx.to_date,
                 DcrVisit.call_time.isnot(None),

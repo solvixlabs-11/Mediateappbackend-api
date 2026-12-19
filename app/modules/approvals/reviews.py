@@ -146,6 +146,12 @@ def decide(
         comments=(payload.comments or None),
     )
     db.add(review)
+    # The visit carries its latest decision, so every count (dashboard, reports, last visit) leaves a rejected
+    # visit out and takes it back in if an Admin later approves it. History stays in record_reviews.
+    if entity_type == "VISIT":
+        db.query(DcrVisit).filter(DcrVisit.id == entity_id).update(
+            {DcrVisit.status: payload.decision}, synchronize_session=False
+        )
     db.flush()
     AuditService.record(
         db,

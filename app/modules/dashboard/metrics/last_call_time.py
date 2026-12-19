@@ -14,6 +14,7 @@ from app.modules.dashboard.schemas import (
     MetricRecordData,
     MetricRecordField,
 )
+from app.modules.dcr.counting import counted_visit
 from app.modules.dcr.models import DcrVisit
 
 
@@ -34,6 +35,7 @@ class LastCallTimeMetric(BaseMetricHandler):
             )
             .filter(
                 DcrVisit.user_id == ctx.employee.id,
+                counted_visit(),
                 DcrVisit.dcr_date >= ctx.from_date,
                 DcrVisit.dcr_date <= ctx.to_date,
                 DcrVisit.call_time.isnot(None),

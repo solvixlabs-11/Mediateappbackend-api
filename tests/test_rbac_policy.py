@@ -404,6 +404,30 @@ def test_manager_decisions_are_audited(client: TestClient, org: Org, db_session:
     assert json.loads(rejected.after_json)["review"] == "REJECTED"
 
 
+def test_visit_review_sets_status_and_rejected_visit_is_not_counted(
+    client: TestClient, org: Org, db_session: Session
+) -> None:
+    from app.modules.dashboard.metrics import metric_registry
+    from app.modules.dashboard.metrics.base import MetricHandlerContext
+    from app.modules.dcr.models import DcrVisit
+    from app.modules.users.models import User
+
+    def state() -> tuple[str, int]:
+        db_session.expire_all()
+        visit = db_session.get(DcrVisit, org.visit_a)
+        ctx = MetricHandlerContext(db=db_session, employee=db_session.get(User, org.mr_a_id),
+                                   from_date=visit.dcr_date, to_date=visit.dcr_date)
+        return visit.status, metric_registry.get("doctor_visits").get_summary_value(ctx)[0]
+
+    assert state() == ("SUBMITTED", 1)
+    assert client.post(f"/api/v1/approvals/reviews/VISIT/{org.visit_a}/decision", headers=org.mgr_a,
+                       json={"decision": "REJECTED", "comments": "Wrong customer"}).status_code == 200
+    assert state() == ("REJECTED", 0)  # the visit carries the decision and the dashboard no longer counts it
+    assert client.post(f"/api/v1/approvals/reviews/VISIT/{org.visit_a}/decision", headers=org.admin,
+                       json={"decision": "APPROVED"}).status_code == 200
+    assert state() == ("APPROVED", 1)  # an Admin approval takes it back in
+
+
 def test_admin_modifications_are_audited_with_before_and_after(client: TestClient, org: Org, db_session: Session) -> None:
     did = client.post("/api/v1/customers/doctors", headers=org.admin, json={"full_name": "Dr Before"}).json()["id"]
     client.put(f"/api/v1/customers/doctors/{did}", headers=org.admin, json={"full_name": "Dr After"})

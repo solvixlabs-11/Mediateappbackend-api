@@ -16,6 +16,7 @@ from app.modules.dashboard.metrics.base import (
     visit_row_link,
 )
 from app.modules.dashboard.schemas import MetricColumnItem, MetricDetailResponse
+from app.modules.dcr.counting import counted_visit
 from app.modules.dcr.models import DcrVisit
 
 settings = get_settings()
@@ -33,6 +34,7 @@ class MorningCallsMetric(BaseMetricHandler):
             ctx.db.query(DcrVisit)
             .filter(
                 DcrVisit.user_id == ctx.employee.id,
+                counted_visit(),
                 DcrVisit.dcr_date >= ctx.from_date,
                 DcrVisit.dcr_date <= ctx.to_date,
                 DcrVisit.call_time.isnot(None),
@@ -46,6 +48,7 @@ class MorningCallsMetric(BaseMetricHandler):
             ctx.db.query(DcrVisit)
             .filter(
                 DcrVisit.user_id == ctx.employee.id,
+                counted_visit(),
                 DcrVisit.dcr_date >= ctx.from_date,
                 DcrVisit.dcr_date <= ctx.to_date,
                 DcrVisit.call_time.isnot(None),
@@ -67,6 +70,7 @@ class MorningCallsMetric(BaseMetricHandler):
             )
             .filter(
                 DcrVisit.user_id == ctx.employee.id,
+                counted_visit(),
                 DcrVisit.dcr_date >= ctx.from_date,
                 DcrVisit.dcr_date <= ctx.to_date,
                 DcrVisit.call_time.isnot(None),
