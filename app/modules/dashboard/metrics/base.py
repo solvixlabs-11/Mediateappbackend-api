@@ -10,6 +10,7 @@ from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
+from app.core.timezone import to_ist
 from app.modules.dashboard.schemas import (
     MetricCardRowItem,
     MetricColumnItem,
@@ -35,6 +36,13 @@ class MetricHandlerContext(BaseModel):
     territory_id: int | None = None
     page: int = 1
     page_size: int = 20
+
+
+def is_morning_call(call_time: datetime) -> bool:
+    """A call made before the morning cutoff hour in IST. ``call_time`` is stored in UTC, so it is converted first;
+    the employee card and the Morning / Evening drill-downs all use this one rule."""
+    ist_time = to_ist(call_time)
+    return ist_time is not None and ist_time.hour < settings.VISITS_MORNING_CUTOFF_HOUR
 
 
 def visit_ids_with_photo(db: Session, visit_ids: list[int]) -> set[int]:

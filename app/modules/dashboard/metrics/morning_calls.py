@@ -4,22 +4,20 @@ from __future__ import annotations
 
 from typing import Any
 
-from sqlalchemy import func
 from sqlalchemy.orm import selectinload
 
-from app.core.config import get_settings
+from app.core.timezone import format_ist
 from app.modules.customers.naming import doctor_display_name
 from app.modules.dashboard.metrics.base import (
     BaseMetricHandler,
     MetricHandlerContext,
+    is_morning_call,
     visit_ids_with_photo,
     visit_row_link,
 )
 from app.modules.dashboard.schemas import MetricColumnItem, MetricDetailResponse
 from app.modules.dcr.counting import counted_visit
 from app.modules.dcr.models import DcrVisit
-
-settings = get_settings()
 
 
 class MorningCallsMetric(BaseMetricHandler):
@@ -28,22 +26,8 @@ class MorningCallsMetric(BaseMetricHandler):
     kind = "TABLE"
     color_group = "primary"
 
-    def _get_base_query(self, ctx: MetricHandlerContext):
-        cutoff = getattr(settings, "VISITS_MORNING_CUTOFF_HOUR", 14)
-        return (
-            ctx.db.query(DcrVisit)
-            .filter(
-                DcrVisit.user_id == ctx.employee.id,
-                counted_visit(),
-                DcrVisit.dcr_date >= ctx.from_date,
-                DcrVisit.dcr_date <= ctx.to_date,
-                DcrVisit.call_time.isnot(None),
-                func.datepart(func.text("hour"), DcrVisit.call_time) < cutoff,
-            )
-        )
-
     def get_summary_value(self, ctx: MetricHandlerContext) -> tuple[Any, str]:
-        # Using Python filter to be safe across both SQLite & MSSQL
+        # Filtered in Python: the morning / evening split is by IST hour, and call_time is stored in UTC
         visits = (
             ctx.db.query(DcrVisit)
             .filter(
@@ -55,8 +39,7 @@ class MorningCallsMetric(BaseMetricHandler):
             )
             .all()
         )
-        cutoff = getattr(settings, "VISITS_MORNING_CUTOFF_HOUR", 14)
-        count = sum(1 for v in visits if v.call_time and v.call_time.hour < cutoff)
+        count = sum(1 for v in visits if v.call_time and is_morning_call(v.call_time))
         return count, str(count)
 
     def get_detail(self, ctx: MetricHandlerContext) -> MetricDetailResponse:
@@ -79,8 +62,7 @@ class MorningCallsMetric(BaseMetricHandler):
             .all()
         )
 
-        cutoff = getattr(settings, "VISITS_MORNING_CUTOFF_HOUR", 14)
-        filtered = [v for v in visits_all if v.call_time and v.call_time.hour < cutoff]
+        filtered = [v for v in visits_all if v.call_time and is_morning_call(v.call_time)]
         total = len(filtered)
 
         columns = [
@@ -117,7 +99,7 @@ class MorningCallsMetric(BaseMetricHandler):
                 "id": str(v.id),
                 **visit_row_link(v.id, with_photo),
                 "date": v.dcr_date.isoformat() if v.dcr_date else "-",
-                "time": v.call_time.strftime("%H:%M") if v.call_time else "-",
+                "time": format_ist(v.call_time, "%I:%M %p") if v.call_time else "-",
                 "customer_name": cust_name,
                 "customer_type": v.customer_type.title() if v.customer_type else "-",
                 "area": city,

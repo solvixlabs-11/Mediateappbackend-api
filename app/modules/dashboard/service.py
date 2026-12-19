@@ -10,13 +10,14 @@ from fastapi import HTTPException, status
 from sqlalchemy import extract, func
 from sqlalchemy.orm import Session, selectinload
 
-from app.core.timezone import format_ist, ist_today, to_ist
+from app.core.timezone import format_ist, ist_today
 from app.modules.approvals.models import ApprovalRequest
 from app.modules.attendance.models import Attendance
 from app.modules.customers.models import Chemist, Doctor, Stockist
 from app.modules.customers.naming import doctor_display_name
 from app.modules.customers.scope import owned_pairs
 from app.modules.dashboard.metrics import MetricHandlerContext, metric_registry
+from app.modules.dashboard.metrics.base import is_morning_call
 from app.modules.dashboard.metrics.call_average_base import (
     CALL_AVERAGE_TARGET,
     compute_call_average,
@@ -568,13 +569,9 @@ class DashboardService:
             chemist_visits = sum(1 for v in u_visits if v.customer_type == "CHEMIST")
             stockist_visits = sum(1 for v in u_visits if v.customer_type == "STOCKIST")
 
-            # Morning (<14:00) vs Evening (>=14:00)
-            morning_calls = sum(
-                1 for v in u_visits if v.call_time and (to_ist(v.call_time) or v.call_time).hour < 14
-            )
-            evening_calls = sum(
-                1 for v in u_visits if v.call_time and (to_ist(v.call_time) or v.call_time).hour >= 14
-            )
+            # Morning vs Evening by IST hour (same rule as the drill-down lists)
+            morning_calls = sum(1 for v in u_visits if v.call_time and is_morning_call(v.call_time))
+            evening_calls = sum(1 for v in u_visits if v.call_time and not is_morning_call(v.call_time))
 
             # Call times (IST)
             call_times = [v.call_time for v in u_visits if v.call_time]

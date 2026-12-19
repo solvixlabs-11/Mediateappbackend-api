@@ -6,20 +6,18 @@ from typing import Any
 
 from sqlalchemy.orm import selectinload
 
-from app.core.config import get_settings
 from app.core.timezone import format_ist
 from app.modules.customers.naming import doctor_display_name
 from app.modules.dashboard.metrics.base import (
     BaseMetricHandler,
     MetricHandlerContext,
+    is_morning_call,
     visit_ids_with_photo,
     visit_row_link,
 )
 from app.modules.dashboard.schemas import MetricColumnItem, MetricDetailResponse
 from app.modules.dcr.counting import counted_visit
 from app.modules.dcr.models import DcrVisit
-
-settings = get_settings()
 
 
 class EveningCallsMetric(BaseMetricHandler):
@@ -40,8 +38,7 @@ class EveningCallsMetric(BaseMetricHandler):
             )
             .all()
         )
-        cutoff = getattr(settings, "VISITS_MORNING_CUTOFF_HOUR", 14)
-        count = sum(1 for v in visits if v.call_time and v.call_time.hour >= cutoff)
+        count = sum(1 for v in visits if v.call_time and not is_morning_call(v.call_time))
         return count, str(count)
 
     def get_detail(self, ctx: MetricHandlerContext) -> MetricDetailResponse:
@@ -64,8 +61,7 @@ class EveningCallsMetric(BaseMetricHandler):
             .all()
         )
 
-        cutoff = getattr(settings, "VISITS_MORNING_CUTOFF_HOUR", 14)
-        filtered = [v for v in visits_all if v.call_time and v.call_time.hour >= cutoff]
+        filtered = [v for v in visits_all if v.call_time and not is_morning_call(v.call_time)]
         total = len(filtered)
 
         columns = [
