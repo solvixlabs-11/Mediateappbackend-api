@@ -214,6 +214,10 @@ class DcrService:
             distance_meters = 0.0
             is_verified = True
 
+        # 3b. A planned visit is linked (and completed) only when this visit is that plan: otherwise it is saved as
+        #     an unplanned visit and the plan stays open
+        plan = self._matching_plan(payload, current_user)
+
         # 4. Create DCR Visit, tagged with the Monthly Tour Plan day / area (tagging never blocks the visit)
         plan_tags = TourPlanEnforcement(self.db).plan_tags(current_user, payload.dcr_date, payload)
         dcr = self.repo.create_dcr_visit(
@@ -225,7 +229,7 @@ class DcrService:
             chemist_id=payload.chemist_id,
             hospital_id=payload.hospital_id,
             stockist_id=payload.stockist_id,
-            planned_visit_id=payload.planned_visit_id,
+            planned_visit_id=plan.id if plan else None,
             visit_type=payload.visit_type,
             call_purpose=payload.call_purpose,
             joint_manager_id=payload.joint_manager_id,
@@ -276,10 +280,8 @@ class DcrService:
                 )
 
         # 6. Complete linked planned visit
-        if payload.planned_visit_id:
-            plan = self.repo.get_planned_visit_by_id(payload.planned_visit_id)
-            if plan:
-                plan.status = "COMPLETED"
+        if plan:
+            plan.status = "COMPLETED"
 
         self.db.commit()
         self.db.refresh(dcr)
@@ -540,6 +542,32 @@ class DcrService:
             employee_code=plan.user.employee_code if plan.user else None,
             created_at=plan.created_at,
         )
+
+    def _matching_plan(self, payload: DcrVisitCreate, current_user: User) -> PlannedVisit | None:
+        """The planned visit this visit fulfils, or None.
+
+        It must be the caller's own, still open (PLANNED, not deleted), for the visit's date, and for the very same
+        customer. The app keeps the plan id when the MR switches to another doctor on the visit screen; such a visit
+        must not complete the plan of a customer nobody visited."""
+        if not payload.planned_visit_id:
+            return None
+        plan = self.repo.get_planned_visit_by_id(payload.planned_visit_id)
+        if (
+            plan is None
+            or plan.user_id != current_user.id
+            or plan.deleted_at is not None
+            or plan.status != "PLANNED"
+            or plan.plan_date != payload.dcr_date
+            or plan.customer_type != payload.customer_type
+        ):
+            return None
+        same_customer = (
+            plan.doctor_id == payload.doctor_id
+            and plan.chemist_id == payload.chemist_id
+            and plan.hospital_id == payload.hospital_id
+            and plan.stockist_id == payload.stockist_id
+        )
+        return plan if same_customer else None
 
     # Working With (joint call) ------------------------------------------------------------------------------
     def _validate_joint_manager(self, payload: DcrVisitCreate, current_user: User) -> None:

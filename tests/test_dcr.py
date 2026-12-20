@@ -211,6 +211,66 @@ def test_dcr_visit_flow_with_geofence_and_followup(client: TestClient) -> None:
     assert "total_pob_amount" not in summary
 
 
+def test_visit_to_other_doctor_does_not_complete_plan(client: TestClient) -> None:
+    """A visit carrying a plan id but for a different doctor must not close that plan."""
+    headers = {"Authorization": f"Bearer {get_token(client, 'mr')}"}
+    today_str = date.today().isoformat()
+
+    doctor_ids = []
+    for name in ("Dr. Planned Bug8", "Dr. Visited Bug8"):
+        resp = client.post(
+            "/api/v1/customers/doctors",
+            headers=headers,
+            json={"full_name": name, "specialization": "Cardiology", "category": "A"},
+        )
+        assert resp.status_code == 201, resp.text
+        doctor_ids.append(resp.json()["id"])
+    planned_doc, other_doc = doctor_ids
+
+    plan_resp = client.post(
+        "/api/v1/dcr/plans",
+        headers=headers,
+        json={
+            "plan_date": today_str,
+            "customer_type": "DOCTOR",
+            "doctor_id": planned_doc,
+            "client_uuid": "plan-bug8-001",
+        },
+    )
+    assert plan_resp.status_code == 201, plan_resp.text
+    plan_id = plan_resp.json()["id"]
+
+    def visit(doctor_id: int, uuid: str) -> dict:
+        resp = client.post(
+            "/api/v1/dcr/visits",
+            headers=headers,
+            json={
+                "dcr_date": today_str,
+                "customer_type": "DOCTOR",
+                "doctor_id": doctor_id,
+                "planned_visit_id": plan_id,
+                "visit_type": "INDEPENDENT",
+                "client_uuid": uuid,
+            },
+        )
+        assert resp.status_code == 201, resp.text
+        return resp.json()
+
+    def plan_status() -> str:
+        plans = client.get(f"/api/v1/dcr/plans?plan_date={today_str}", headers=headers).json()
+        return next(p for p in plans if p["id"] == plan_id)["status"]
+
+    # Wrong doctor: plan stays open and the visit is not linked to it.
+    wrong = visit(other_doc, "dcr-bug8-wrong")
+    assert wrong.get("planned_visit_id") is None
+    assert plan_status() == "PLANNED"
+
+    # Right doctor: plan is completed and linked.
+    right = visit(planned_doc, "dcr-bug8-right")
+    assert right.get("planned_visit_id") == plan_id
+    assert plan_status() == "COMPLETED"
+
+
 def test_multiple_dcr_visits_without_client_uuid_no_duplicate_error(client: TestClient) -> None:
     """Verify multiple DCR visits with client_uuid=None can be created without duplicate key error."""
     mr_token = get_token(client, "mr")
