@@ -11218,9 +11218,33 @@
         "tags": [
           "Tasks"
         ],
-        "summary": "Get task counters for badges and cards",
-        "description": "Return task summary counts.",
+        "summary": "Task counters for badges and cards",
         "operationId": "get_task_summary_api_v1_tasks_summary_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "view",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "mine = only tasks assigned to me; default = everything I can see",
+              "title": "View"
+            },
+            "description": "mine = only tasks assigned to me; default = everything I can see"
+          }
+        ],
         "responses": {
           "200": {
             "description": "Successful Response",
@@ -11231,13 +11255,18 @@
                 }
               }
             }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
           }
-        },
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ]
+        }
       }
     },
     "/api/v1/tasks": {
@@ -11245,8 +11274,7 @@
         "tags": [
           "Tasks"
         ],
-        "summary": "List tasks with filters and scoping",
-        "description": "List operational tasks.",
+        "summary": "List tasks the caller can see, with filters",
         "operationId": "list_tasks_api_v1_tasks_get",
         "security": [
           {
@@ -11254,6 +11282,24 @@
           }
         ],
         "parameters": [
+          {
+            "name": "view",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "mine | assigned (tasks I oversee, not mine) | all (default)",
+              "title": "View"
+            },
+            "description": "mine | assigned (tasks I oversee, not mine) | all (default)"
+          },
           {
             "name": "status",
             "in": "query",
@@ -11267,10 +11313,10 @@
                   "type": "null"
                 }
               ],
-              "description": "PENDING, IN_PROGRESS, COMPLETED, CANCELLED",
+              "description": "ASSIGNED, IN_PROGRESS, SUBMITTED, COMPLETED, REOPENED, CANCELLED, PENDING (not started), OPEN",
               "title": "Status"
             },
-            "description": "PENDING, IN_PROGRESS, COMPLETED, CANCELLED"
+            "description": "ASSIGNED, IN_PROGRESS, SUBMITTED, COMPLETED, REOPENED, CANCELLED, PENDING (not started), OPEN"
           },
           {
             "name": "priority",
@@ -11304,10 +11350,42 @@
                   "type": "null"
                 }
               ],
-              "description": "Exact due date filter",
               "title": "Due Date"
-            },
-            "description": "Exact due date filter"
+            }
+          },
+          {
+            "name": "due_from",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Due From"
+            }
+          },
+          {
+            "name": "due_to",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Due To"
+            }
           },
           {
             "name": "overdue_only",
@@ -11315,11 +11393,9 @@
             "required": false,
             "schema": {
               "type": "boolean",
-              "description": "Filter for overdue tasks",
               "default": false,
               "title": "Overdue Only"
-            },
-            "description": "Filter for overdue tasks"
+            }
           },
           {
             "name": "today_only",
@@ -11327,11 +11403,9 @@
             "required": false,
             "schema": {
               "type": "boolean",
-              "description": "Filter for tasks due today",
               "default": false,
               "title": "Today Only"
-            },
-            "description": "Filter for tasks due today"
+            }
           },
           {
             "name": "upcoming_only",
@@ -11339,11 +11413,93 @@
             "required": false,
             "schema": {
               "type": "boolean",
-              "description": "Filter for tasks due in the future",
               "default": false,
               "title": "Upcoming Only"
+            }
+          },
+          {
+            "name": "assignee_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Employee the task is assigned to",
+              "title": "Assignee Id"
             },
-            "description": "Filter for tasks due in the future"
+            "description": "Employee the task is assigned to"
+          },
+          {
+            "name": "manager_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Tasks of this Manager's current team (Admin)",
+              "title": "Manager Id"
+            },
+            "description": "Tasks of this Manager's current team (Admin)"
+          },
+          {
+            "name": "role",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Assignee role code, e.g. MR or MANAGER",
+              "title": "Role"
+            },
+            "description": "Assignee role code, e.g. MR or MANAGER"
+          },
+          {
+            "name": "group_uuid",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "All rows of one multi-assignee task",
+              "title": "Group Uuid"
+            },
+            "description": "All rows of one multi-assignee task"
+          },
+          {
+            "name": "awaiting_my_review",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "Submitted tasks the caller may approve or reject",
+              "default": false,
+              "title": "Awaiting My Review"
+            },
+            "description": "Submitted tasks the caller may approve or reject"
           },
           {
             "name": "search",
@@ -11358,10 +11514,8 @@
                   "type": "null"
                 }
               ],
-              "description": "Keyword search in title and description",
               "title": "Search"
-            },
-            "description": "Keyword search in title and description"
+            }
           },
           {
             "name": "skip",
@@ -11418,8 +11572,7 @@
         "tags": [
           "Tasks"
         ],
-        "summary": "Create a new task",
-        "description": "Create task.",
+        "summary": "Create and assign a task (one row per assignee)",
         "operationId": "create_task_api_v1_tasks_post",
         "security": [
           {
@@ -11442,7 +11595,97 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/TaskResponse"
+                  "$ref": "#/components/schemas/TaskCreateResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/tasks/assignable-employees": {
+      "get": {
+        "tags": [
+          "Tasks"
+        ],
+        "summary": "Employees the caller may assign a task to (Admin: all active; Manager: own active MRs; MR: none)",
+        "operationId": "assignable_employees_api_v1_tasks_assignable_employees_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "role",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Role"
+            }
+          },
+          {
+            "name": "manager_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Manager Id"
+            }
+          },
+          {
+            "name": "search",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Search"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/AssignableEmployee"
+                  },
+                  "title": "Response Assignable Employees Api V1 Tasks Assignable Employees Get"
                 }
               }
             }
@@ -11465,8 +11708,7 @@
         "tags": [
           "Tasks"
         ],
-        "summary": "Get task details and comments",
-        "description": "Get single task.",
+        "summary": "Task details, comments and history",
         "operationId": "get_task_api_v1_tasks__task_id__get",
         "security": [
           {
@@ -11511,8 +11753,7 @@
         "tags": [
           "Tasks"
         ],
-        "summary": "Update task details",
-        "description": "Update task.",
+        "summary": "Edit an open task's details (Admin)",
         "operationId": "update_task_api_v1_tasks__task_id__put",
         "security": [
           {
@@ -11562,14 +11803,15 @@
             }
           }
         }
-      },
-      "delete": {
+      }
+    },
+    "/api/v1/tasks/{task_id}/start": {
+      "post": {
         "tags": [
           "Tasks"
         ],
-        "summary": "Delete task",
-        "description": "Delete task.",
-        "operationId": "delete_task_api_v1_tasks__task_id__delete",
+        "summary": "Assignee starts the task",
+        "operationId": "start_task_api_v1_tasks__task_id__start_post",
         "security": [
           {
             "HTTPBearer": []
@@ -11587,8 +11829,300 @@
           }
         ],
         "responses": {
-          "204": {
-            "description": "Successful Response"
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaskResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/tasks/{task_id}/progress": {
+      "post": {
+        "tags": [
+          "Tasks"
+        ],
+        "summary": "Assignee records progress",
+        "operationId": "task_progress_api_v1_tasks__task_id__progress_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "task_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Task Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TaskProgressUpdate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaskResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/tasks/{task_id}/submit": {
+      "post": {
+        "tags": [
+          "Tasks"
+        ],
+        "summary": "Assignee submits the task for review",
+        "operationId": "submit_task_api_v1_tasks__task_id__submit_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "task_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Task Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TaskSubmit"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaskResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/tasks/{task_id}/review": {
+      "post": {
+        "tags": [
+          "Tasks"
+        ],
+        "summary": "Approve (complete) or reject (reopen, reason required) a submitted task",
+        "operationId": "review_task_api_v1_tasks__task_id__review_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "task_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Task Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TaskReview"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaskResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/tasks/{task_id}/cancel": {
+      "post": {
+        "tags": [
+          "Tasks"
+        ],
+        "summary": "Cancel a task (Admin, reason required)",
+        "operationId": "cancel_task_api_v1_tasks__task_id__cancel_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "task_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Task Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TaskReason"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaskResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/tasks/{task_id}/reopen": {
+      "post": {
+        "tags": [
+          "Tasks"
+        ],
+        "summary": "Reopen a completed or cancelled task (Admin, reason required)",
+        "operationId": "reopen_task_api_v1_tasks__task_id__reopen_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "task_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Task Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TaskReason"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaskResponse"
+                }
+              }
+            }
           },
           "422": {
             "description": "Validation Error",
@@ -11608,9 +12142,9 @@
         "tags": [
           "Tasks"
         ],
-        "summary": "Toggle task completion status",
-        "description": "Toggle completed state.",
-        "operationId": "toggle_complete_api_v1_tasks__task_id__complete_post",
+        "summary": "Older apps' 'mark done': submits the task for review (does not complete it)",
+        "operationId": "legacy_complete_api_v1_tasks__task_id__complete_post",
+        "deprecated": true,
         "security": [
           {
             "HTTPBearer": []
@@ -11656,8 +12190,7 @@
         "tags": [
           "Tasks"
         ],
-        "summary": "Post comment or chat reply to task",
-        "description": "Add a comment/message to a task.",
+        "summary": "Post a comment on a task",
         "operationId": "add_task_comment_api_v1_tasks__task_id__comments_post",
         "security": [
           {
@@ -18113,6 +18646,63 @@
         ],
         "title": "AssignTerritoryRequest",
         "description": "Request to assign an MR or Manager to a Territory."
+      },
+      "AssignableEmployee": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "full_name": {
+            "type": "string",
+            "title": "Full Name"
+          },
+          "employee_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Employee Code"
+          },
+          "role": {
+            "type": "string",
+            "title": "Role"
+          },
+          "manager_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Manager Id"
+          },
+          "manager_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Manager Name"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "full_name",
+          "role"
+        ],
+        "title": "AssignableEmployee",
+        "description": "An employee the caller may assign a task to."
       },
       "AssignmentClose": {
         "properties": {
@@ -32480,7 +33070,8 @@
           "description": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "string",
+                "maxLength": 4000
               },
               {
                 "type": "null"
@@ -32488,16 +33079,70 @@
             ],
             "title": "Description"
           },
-          "due_date": {
-            "type": "string",
-            "format": "date",
-            "title": "Due Date"
+          "instructions": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 4000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Instructions",
+            "description": "Additional instructions or remarks"
           },
           "priority": {
             "type": "string",
             "title": "Priority",
             "description": "LOW, MEDIUM, HIGH, URGENT",
             "default": "MEDIUM"
+          },
+          "start_date": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Start Date"
+          },
+          "due_date": {
+            "type": "string",
+            "format": "date",
+            "title": "Due Date"
+          },
+          "due_time": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Due Time",
+            "description": "Optional IST time on the due date"
+          },
+          "assignee_ids": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "maxItems": 500,
+            "title": "Assignee Ids"
+          },
+          "team_manager_ids": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "maxItems": 100,
+            "title": "Team Manager Ids"
           },
           "assigned_to_id": {
             "anyOf": [
@@ -32508,7 +33153,8 @@
                 "type": "null"
               }
             ],
-            "title": "Assigned To Id"
+            "title": "Assigned To Id",
+            "description": "Deprecated: use assignee_ids"
           },
           "customer_type": {
             "anyOf": [
@@ -32550,13 +33196,187 @@
           "due_date"
         ],
         "title": "TaskCreate",
-        "description": "Payload to create a new task."
+        "description": "Create and assign a task. One task row is created per assignee (they share a group id).\n\n``assignee_ids`` and/or ``team_manager_ids`` (Admin only: every active MR of those Managers). The old single\n``assigned_to_id`` is still accepted. A Manager may assign only to their own active MRs; an MR may not assign."
+      },
+      "TaskCreateResponse": {
+        "properties": {
+          "group_uuid": {
+            "type": "string",
+            "title": "Group Uuid"
+          },
+          "created_count": {
+            "type": "integer",
+            "title": "Created Count"
+          },
+          "tasks": {
+            "items": {
+              "$ref": "#/components/schemas/TaskResponse"
+            },
+            "type": "array",
+            "title": "Tasks"
+          }
+        },
+        "type": "object",
+        "required": [
+          "group_uuid",
+          "created_count",
+          "tasks"
+        ],
+        "title": "TaskCreateResponse",
+        "description": "The task rows created by one assignment (one per assignee)."
+      },
+      "TaskHistoryResponse": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "action": {
+            "type": "string",
+            "title": "Action"
+          },
+          "from_status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "From Status"
+          },
+          "to_status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "To Status"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "progress_percent": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Progress Percent"
+          },
+          "actor_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Actor Id"
+          },
+          "actor_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Actor Name"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "action",
+          "created_at"
+        ],
+        "title": "TaskHistoryResponse",
+        "description": "One event in a task's history."
+      },
+      "TaskProgressUpdate": {
+        "properties": {
+          "note": {
+            "type": "string",
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Note"
+          },
+          "progress_percent": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 100.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Progress Percent"
+          }
+        },
+        "type": "object",
+        "required": [
+          "note"
+        ],
+        "title": "TaskProgressUpdate",
+        "description": "Assignee's progress remark while working on the task."
+      },
+      "TaskReason": {
+        "properties": {
+          "reason": {
+            "type": "string",
+            "maxLength": 2000,
+            "minLength": 3,
+            "title": "Reason"
+          }
+        },
+        "type": "object",
+        "required": [
+          "reason"
+        ],
+        "title": "TaskReason",
+        "description": "Reason for cancelling or reopening a task (required)."
       },
       "TaskResponse": {
         "properties": {
           "id": {
             "type": "integer",
             "title": "Id"
+          },
+          "group_uuid": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Group Uuid"
           },
           "title": {
             "type": "string",
@@ -32573,10 +33393,45 @@
             ],
             "title": "Description"
           },
+          "instructions": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Instructions"
+          },
+          "start_date": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Start Date"
+          },
           "due_date": {
             "type": "string",
             "format": "date",
             "title": "Due Date"
+          },
+          "due_time": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Due Time"
           },
           "priority": {
             "type": "string",
@@ -32585,6 +33440,91 @@
           "status": {
             "type": "string",
             "title": "Status"
+          },
+          "is_overdue": {
+            "type": "boolean",
+            "title": "Is Overdue",
+            "default": false
+          },
+          "progress_percent": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Progress Percent"
+          },
+          "completion_note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Completion Note"
+          },
+          "started_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Started At"
+          },
+          "submitted_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Submitted At"
+          },
+          "reviewed_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reviewed At"
+          },
+          "reviewed_by_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reviewed By Id"
+          },
+          "reviewed_by_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reviewed By Name"
           },
           "completed_at": {
             "anyOf": [
@@ -32597,6 +33537,29 @@
               }
             ],
             "title": "Completed At"
+          },
+          "cancelled_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cancelled At"
+          },
+          "cancel_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cancel Reason"
           },
           "assigned_to_id": {
             "type": "integer",
@@ -32612,6 +33575,28 @@
               }
             ],
             "title": "Assigned To Name"
+          },
+          "assigned_to_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Assigned To Code"
+          },
+          "assigned_to_role": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Assigned To Role"
           },
           "created_by_id": {
             "anyOf": [
@@ -32681,6 +33666,22 @@
             "title": "Comments",
             "default": []
           },
+          "history": {
+            "items": {
+              "$ref": "#/components/schemas/TaskHistoryResponse"
+            },
+            "type": "array",
+            "title": "History",
+            "default": []
+          },
+          "allowed_actions": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Allowed Actions",
+            "description": "What the caller may do now: start, progress, submit, approve, reject, edit, cancel, reopen, comment"
+          },
           "created_at": {
             "type": "string",
             "format": "date-time",
@@ -32705,6 +33706,49 @@
         ],
         "title": "TaskResponse",
         "description": "Full task record response."
+      },
+      "TaskReview": {
+        "properties": {
+          "decision": {
+            "type": "string",
+            "title": "Decision",
+            "description": "APPROVED or REJECTED"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 2000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          }
+        },
+        "type": "object",
+        "required": [
+          "decision"
+        ],
+        "title": "TaskReview",
+        "description": "Reviewer's decision on a submitted task. A rejection needs a reason."
+      },
+      "TaskSubmit": {
+        "properties": {
+          "completion_note": {
+            "type": "string",
+            "maxLength": 4000,
+            "minLength": 2,
+            "title": "Completion Note"
+          }
+        },
+        "type": "object",
+        "required": [
+          "completion_note"
+        ],
+        "title": "TaskSubmit",
+        "description": "Assignee submits the task for completion review."
       },
       "TaskSummaryResponse": {
         "properties": {
@@ -32732,11 +33776,31 @@
             "type": "integer",
             "title": "Total Active",
             "default": 0
+          },
+          "pending_count": {
+            "type": "integer",
+            "title": "Pending Count",
+            "default": 0
+          },
+          "in_progress_count": {
+            "type": "integer",
+            "title": "In Progress Count",
+            "default": 0
+          },
+          "submitted_count": {
+            "type": "integer",
+            "title": "Submitted Count",
+            "default": 0
+          },
+          "awaiting_my_review_count": {
+            "type": "integer",
+            "title": "Awaiting My Review Count",
+            "default": 0
           }
         },
         "type": "object",
         "title": "TaskSummaryResponse",
-        "description": "Task counts by state for dashboard & tab badges."
+        "description": "Task counts by state for dashboard & tab badges (within the caller's view)."
       },
       "TaskUpdate": {
         "properties": {
@@ -32744,7 +33808,8 @@
             "anyOf": [
               {
                 "type": "string",
-                "maxLength": 200
+                "maxLength": 200,
+                "minLength": 2
               },
               {
                 "type": "null"
@@ -32755,13 +33820,49 @@
           "description": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "string",
+                "maxLength": 4000
               },
               {
                 "type": "null"
               }
             ],
             "title": "Description"
+          },
+          "instructions": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 4000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Instructions"
+          },
+          "priority": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Priority"
+          },
+          "start_date": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Start Date"
           },
           "due_date": {
             "anyOf": [
@@ -32775,43 +33876,22 @@
             ],
             "title": "Due Date"
           },
-          "priority": {
+          "due_time": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "string",
+                "format": "time"
               },
               {
                 "type": "null"
               }
             ],
-            "title": "Priority"
-          },
-          "status": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Status"
-          },
-          "assigned_to_id": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Assigned To Id"
+            "title": "Due Time"
           }
         },
         "type": "object",
         "title": "TaskUpdate",
-        "description": "Payload to update an existing task."
+        "description": "Admin edit of an open task's details. Status changes use the workflow actions, not this."
       },
       "TerritoryAssignmentResponse": {
         "properties": {

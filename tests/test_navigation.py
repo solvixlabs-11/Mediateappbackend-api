@@ -34,9 +34,10 @@ def test_navigation_menu_admin(client: TestClient) -> None:
     assert response.status_code == 200, response.text
     data = response.json()
 
-    # 58 inventory entries minus the five legacy Tour Plan screens replaced by "Monthly Tour Plans".
-    assert data["totalItems"] == 53
-    assert data["permittedItems"] == 53
+    # 59 inventory entries (Tasks added 2026-12-22) minus the five legacy Tour Plan screens replaced by
+    # "Monthly Tour Plans".
+    assert data["totalItems"] == 54
+    assert data["permittedItems"] == 54
     keys = {i["key"] for i in data["allItems"]}
     for removed in ("masters-customers-supplier", "masters-customers-attachment", "detail-reports-km-report"):
         assert removed not in keys

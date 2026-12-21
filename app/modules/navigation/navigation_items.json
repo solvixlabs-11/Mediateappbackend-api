@@ -329,6 +329,19 @@
     "purpose": "MR daily call reports on doctors, call outcome and feedback recorded."
   },
   {
+    "id": 597,
+    "key": "activities-tasks",
+    "label": "Tasks",
+    "path": "/activities/tasks",
+    "group": "activities",
+    "groupLabel": "Activities",
+    "requiredPermission": "tasks:read",
+    "status": "HAVE",
+    "tier": "T1",
+    "ourApp": "tasks",
+    "purpose": "Assign tasks to employees or teams, follow progress and review submitted work."
+  },
+  {
     "id": 49,
     "key": "activities-stockist-call-visits",
     "label": "Stockist Call Visits",

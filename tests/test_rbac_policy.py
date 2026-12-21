@@ -481,7 +481,7 @@ def test_other_modules_do_not_leak_objects_by_id(client: TestClient, org: Org) -
     task = client.post("/api/v1/tasks", headers=org.admin,
                        json={"title": "For B only", "due_date": due, "assigned_to_id": org.mr_b_id})
     assert task.status_code == 201, task.text
-    task_id = task.json()["id"]
+    task_id = task.json()["tasks"][0]["id"]
     up = client.post("/api/v1/files/upload", headers=org.mr_b, files={"file": ("b.png", b"\x89PNG\r\n\x1a\n" + b"0" * 32, "image/png")})
     file_id = up.json()["id"] if up.status_code == 201 else None
 

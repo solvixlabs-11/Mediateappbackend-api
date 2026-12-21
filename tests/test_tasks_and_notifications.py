@@ -54,14 +54,14 @@ def test_tasks_crud_and_comments(client: TestClient) -> None:
     tasks = list_resp.json()
     assert isinstance(tasks, list)
 
-    # 3. Create a new task: only ADMIN may create; MANAGER and MR get 403 (strict RBAC policy)
+    # 3. Create a new task: an MR may not assign; Admin (and a Manager, for own MRs) may
     due_date = dt.date.today() + dt.timedelta(days=3)
-    for denied in (mgr_token, mr_token):
-        assert client.post(
-            "/api/v1/tasks",
-            headers={"Authorization": f"Bearer {denied}"},
-            json={"title": "Not allowed", "due_date": due_date.isoformat(), "assigned_to_id": mr_user_id},
-        ).status_code == 403
+    assert client.post(
+        "/api/v1/tasks",
+        headers={"Authorization": f"Bearer {mr_token}"},
+        json={"title": "Not allowed", "due_date": due_date.isoformat(), "assigned_to_id": mr_user_id},
+    ).status_code == 403
+    assert mgr_token
     create_resp = client.post(
         "/api/v1/tasks",
         headers={"Authorization": f"Bearer {admin_token}"},
@@ -75,10 +75,11 @@ def test_tasks_crud_and_comments(client: TestClient) -> None:
         },
     )
     assert create_resp.status_code == 201, create_resp.text
-    created = create_resp.json()
+    assert create_resp.json()["created_count"] == 1
+    created = create_resp.json()["tasks"][0]
     task_id = created["id"]
     assert created["title"] == "Collect Clinical Feedback on Diabex 500"
-    assert created["status"] == "PENDING"
+    assert created["status"] == "ASSIGNED"
     assert created["priority"] == "HIGH"
     assert created["assigned_to_id"] == mr_user_id
 
@@ -102,14 +103,14 @@ def test_tasks_crud_and_comments(client: TestClient) -> None:
     assert detail["comments_count"] >= 1
     assert any("Acknowledged" in c["message"] for c in detail["comments"])
 
-    # 6. Toggle completion
+    # 6. The older apps' "mark done" now submits the task for review; it never completes it on its own
     comp_resp = client.post(
         f"/api/v1/tasks/{task_id}/complete",
         headers={"Authorization": f"Bearer {mr_token}"},
     )
     assert comp_resp.status_code == 200, comp_resp.text
-    assert comp_resp.json()["status"] == "COMPLETED"
-    assert comp_resp.json()["completed_at"] is not None
+    assert comp_resp.json()["status"] == "SUBMITTED"
+    assert comp_resp.json()["completed_at"] is None
 
 
 def test_notifications_flow(client: TestClient) -> None:

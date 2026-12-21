@@ -70,7 +70,11 @@ MR_SUBMIT: frozenset[tuple[str, str]] = frozenset(
         ("POST", "/tour-plans/area-requests/{}/withdraw"),
         ("POST", "/tour-plans/entries/{}/change-requests"),
         ("POST", "/meetings/{}/submit"),
-        ("POST", "/tasks/{}/complete"),
+        # Tasks: the assignee works their own task (the service checks it is assigned to the caller)
+        ("POST", "/tasks/{}/start"),
+        ("POST", "/tasks/{}/progress"),
+        ("POST", "/tasks/{}/submit"),
+        ("POST", "/tasks/{}/complete"),  # older apps: now submits for review
         ("POST", "/tasks/{}/comments"),
         ("POST", "/files/upload"),
         # A rep may register a new customer they meet in the field (create only; edit/delete stay Admin-only)
@@ -96,6 +100,9 @@ MANAGER_DECIDE: frozenset[tuple[str, str]] = frozenset(
         ("POST", "/tour-plans/{}/return"),
         # D3 (2026-12-14): an MR's area change request is decided by the MR's current Manager (service checks the team)
         ("POST", "/tour-plans/change-requests/{}/decide"),
+        # Tasks: a Manager assigns to their own active MRs and reviews tasks they assigned (service checks both)
+        ("POST", "/tasks"),
+        ("POST", "/tasks/{}/review"),
     }
 )
 
