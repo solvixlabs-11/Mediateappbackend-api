@@ -323,7 +323,7 @@
     "key": "deviation_report",
     "name": "MR_Deviation_Report",
     "group": "Field Activity",
-    "description": "Planned versus actual (outside tour plan, unplanned, missed).",
+    "description": "Calls on and off the approved Monthly Tour Plan, and deviation requests.",
     "sort_order": 9,
     "status": "AVAILABLE",
     "unavailable_reason": null,

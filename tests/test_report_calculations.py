@@ -126,7 +126,6 @@ def test_financial_year_is_no_longer_offered(client: TestClient, team: Team) -> 
 import uuid  # noqa: E402
 
 from app.core.timezone import ist_today  # noqa: E402
-from app.modules.dcr.models import PlannedVisit  # noqa: E402
 from app.modules.leaves.models import LeaveRequest  # noqa: E402
 from app.modules.territories.models import Territory, UserTerritoryAssignment  # noqa: E402
 
@@ -176,20 +175,21 @@ def test_doctor_quarters_and_doctor_type_wise_are_real(client: TestClient, team:
     assert body["meta"]["total_row"]["total_doc_visits"] == 1
 
 
-def test_deviation_report_uses_plans_off_plan_tags_and_period(client: TestClient, team: Team) -> None:
-    doc1, doc2 = _make(client, team.mr_a, "DOCTOR"), _make(client, team.mr_a, "DOCTOR")
+def test_deviation_report_uses_monthly_tour_plan_tags_and_period(client: TestClient, team: Team) -> None:
+    doc = _make(client, team.mr_a, "DOCTOR")
     day = dt.date(YEAR, MONTH, 16)
     with TestingSessionLocal() as db:
-        db.add(PlannedVisit(user_id=team.id_a, plan_date=day, customer_type="DOCTOR", doctor_id=doc1, status="PLANNED"))
-        db.add(PlannedVisit(user_id=team.id_a, plan_date=day, customer_type="DOCTOR", doctor_id=doc2, status="PLANNED"))
-        db.add(_visit_row(team.id_a, doc1, day))                     # plan 1 done
-        db.add(_visit_row(team.id_a, doc2, day + dt.timedelta(1), is_off_plan=True))  # wrong day, off-plan
+        db.add(_visit_row(team.id_a, doc, day, is_off_plan=False))                    # on the approved Tour Plan
+        db.add(_visit_row(team.id_a, doc, day + dt.timedelta(1), is_off_plan=True))   # off-plan
+        db.add(_visit_row(team.id_a, doc, day + dt.timedelta(2)))                     # not evaluated (NULL)
+        db.add(_visit_row(team.id_a, doc, dt.date(YEAR, MONTH + 1, 2), is_off_plan=True))  # outside the period
         db.commit()
     rows = _run(client, team.mr_a, "deviation_report",
                 {"date_range": {"from": f"{YEAR}-{MONTH:02d}-01", "to": f"{YEAR}-{MONTH:02d}-30"}}).json()["rows"]
     me = rows[0]
-    assert (me["planned"], me["completed"], me["adherence_pct"], me["off_plan_calls"]) == (2, 1, "50.0%", 1)
+    assert (me["total_calls"], me["on_plan_calls"], me["off_plan_calls"], me["adherence_pct"]) == (3, 1, 1, "50.0%")
     assert me["deviation_type"] == "MODERATE_DEVIATION"
+    assert "planned" not in me and "completed" not in me
 
 
 def test_pending_dcr_not_seen_leave_and_punching_follow_the_period(client: TestClient, team: Team) -> None:

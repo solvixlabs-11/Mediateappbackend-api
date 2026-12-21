@@ -16,7 +16,7 @@ Built as a robust modular monolith following clean architecture standards (Model
 | **Territories** | `/api/v1/territories` | Territory definitions, area bindings, and MR territory assignments. |
 | **Customers** | `/api/v1/customers` | Doctors, Chemists, Stockists, Hospitals directory with Haversine radius queries for nearby customers. |
 | **Attendance & GPS** | `/api/v1/attendance` | Field punch-in / punch-out, GPS location tagging, mock-location detection, work duration calculation, 409 idempotency. |
-| **DCR & Visits** | `/api/v1/dcr` | Planned visits, multi-step field call reporting with server-side geofencing, discussion notes, samples, and chemist order bookings (POB). |
+| **DCR & Visits** | `/api/v1/dcr` | Multi-step field call reporting with server-side geofencing, discussion notes, samples, and chemist order bookings (POB). |
 | **Approvals Engine** | `/api/v1/approvals` | Multi-step request workflows, Manager Inbox with pending badges, **BR-08** mandatory rejection comment rule. |
 | **Tour Program (TP)** | `/api/v1/tours` | Fortnightly/monthly beat planning, **BR-09** overlap prevention, automated manager approval linkage. |
 | **Expense Claims** | `/api/v1/expenses` | Daily Allowance (DA), Travel Fare (TA), Lodging claims, receipt uploads, and monthly summary metrics. |

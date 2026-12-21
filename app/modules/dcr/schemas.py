@@ -1,4 +1,4 @@
-"""Daily Call Report (DCR) and Planning Pydantic schemas."""
+"""Daily Call Report (DCR) Pydantic schemas."""
 
 from __future__ import annotations
 
@@ -6,46 +6,6 @@ from datetime import date, datetime
 from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
-
-
-# 1. Planned Visits (Feature 8)
-class PlannedVisitCreate(BaseModel):
-    """Payload to create a planned visit."""
-
-    plan_date: date = Field(..., description="Target visit date")
-    customer_type: str = Field(..., description="DOCTOR, CHEMIST, HOSPITAL, STOCKIST")
-    doctor_id: int | None = None
-    chemist_id: int | None = None
-    hospital_id: int | None = None
-    stockist_id: int | None = None
-    priority: str = Field(default="MEDIUM", description="HIGH, MEDIUM, LOW")
-    visit_purpose: str | None = None
-    notes: str | None = None
-    client_uuid: str | None = Field(default=None, max_length=64)
-
-
-class PlannedVisitResponse(BaseModel):
-    """Planned visit details response."""
-
-    model_config = ConfigDict(from_attributes=True)
-
-    id: int
-    user_id: int
-    plan_date: date
-    customer_type: str
-    doctor_id: int | None = None
-    chemist_id: int | None = None
-    hospital_id: int | None = None
-    stockist_id: int | None = None
-    customer_name: str | None = None
-    priority: str
-    visit_purpose: str | None = None
-    status: str
-    notes: str | None = None
-    client_uuid: str | None = None
-    user_name: str | None = None
-    employee_code: str | None = None
-    created_at: datetime
 
 
 # 3. Post-Call Analysis (Feature 9)
@@ -88,8 +48,6 @@ class DcrVisitCreate(BaseModel):
     chemist_id: int | None = None
     hospital_id: int | None = None
     stockist_id: int | None = None
-    planned_visit_id: int | None = None
-
     visit_type: str = Field(
         default="INDEPENDENT",
         description="INDEPENDENT, JOINT_WITH_MANAGER, HOSPITAL_OPD",
@@ -167,7 +125,6 @@ class DcrVisitResponse(BaseModel):
     city: str | None = None
     area: str | None = None
     address: str | None = None
-    planned_visit_id: int | None = None
     visit_type: str
     call_purpose: str | None = None
     joint_manager_id: int | None = None
@@ -272,5 +229,3 @@ class DcrDailySummary(BaseModel):
     hospital_calls: int
     stockist_calls: int
     geofence_verified_count: int
-    planned_calls_count: int
-    missed_calls_count: int

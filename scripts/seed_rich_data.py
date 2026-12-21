@@ -8,7 +8,6 @@ Seeds 50+ of each primary entity:
 - Hospital-Doctor mappings
 - 10 Territories across metro hubs
 - 12 Additional Field MRs & Team members
-- 50 Planned Visits (across past, today, and future dates)
 - 50 DCR Logged Calls (with POB amounts, talk points, geofence status)
 - 50 Post-call analyses
 - 50 Follow-ups (pending & completed)
@@ -31,7 +30,7 @@ from app.db.session import SessionLocal
 from app.modules.attendance.models import Attendance
 from app.modules.approvals.models import ApprovalHistory, ApprovalRequest
 from app.modules.customers.models import Chemist, Doctor, Hospital, HospitalDoctor, Stockist
-from app.modules.dcr.models import DcrPostCallAnalysis, DcrVisit, FollowUp, PlannedVisit
+from app.modules.dcr.models import DcrPostCallAnalysis, DcrVisit, FollowUp
 from app.modules.leaves.models import LeaveBalance, LeaveRequest
 from app.modules.masters.models import Area, City, MasterItem, State
 from app.modules.masters.seed import seed_masters
@@ -389,80 +388,7 @@ def seed_rich_data():
             stockists.append(s)
         db.commit()
 
-        # Step 8: Seed 50 Planned Visits
-        logger.info("Step 8: Seeding 50 Pre-Call Planned Visits...")
         today = date.today()
-        plan_statuses = ["PLANNED", "COMPLETED", "PLANNED", "PLANNED", "MISSED"]
-        purposes = [
-            "Promote CardioMet-50 clinical findings",
-            "Collect POB order & stock liquidation check",
-            "Introduce Rosuvastatin 20mg new packaging",
-            "Follow-up on hospital pharmacy supply",
-            "Quarterly review with Chief of Medicine",
-            "Share journal reprints",
-        ]
-
-        planned_visits = []
-        for i in range(1, 51):
-            client_uuid = f"plan-seed-{i:03d}"
-            existing_pv = db.query(PlannedVisit).filter_by(client_uuid=client_uuid).first()
-            if existing_pv:
-                planned_visits.append(existing_pv)
-                continue
-
-            day_offset = (i % 14) - 5  # past 5 days to next 8 days
-            p_date = today + timedelta(days=day_offset)
-            target_user = team_mrs[i % len(team_mrs)]
-            doc = doctors[(i - 1) % len(doctors)]
-            p_status = "COMPLETED" if day_offset < 0 else plan_statuses[i % len(plan_statuses)]
-
-            pv = PlannedVisit(
-                user_id=target_user.id,
-                plan_date=p_date,
-                customer_type="DOCTOR",
-                doctor_id=doc.id,
-                priority="HIGH" if i % 2 == 0 else "MEDIUM",
-                visit_purpose=purposes[i % len(purposes)],
-                status=p_status,
-                notes=f"Planned discussion on tier {doc.category} potential.",
-                client_uuid=client_uuid,
-            )
-            db.add(pv)
-            db.flush()
-            planned_visits.append(pv)
-
-        # Step 8b: Seed Today's Planned Visits specifically for mock.mr01@mediatehealthcare.com
-        logger.info("Step 8b: Seeding Today's Planned Visits for mock.mr01@mediatehealthcare.com...")
-        today_mr_targets = [
-            (doctors[0], "HIGH", "Discuss CardioMet-50 clinical trial findings and patient tolerance", "COMPLETED"),
-            (doctors[1], "HIGH", "Quarterly review and share journal reprints", "COMPLETED"),
-            (chemists[0], "MEDIUM", "Check inventory stock of CardioMet-50 and Azithro-500", "COMPLETED"),
-            (doctors[2], "HIGH", "Introduce Rosuvastatin 20mg new blister pack", "COMPLETED"),
-            (chemists[1], "MEDIUM", "Collect chemist POB order for Apollo pharmacy chain", "PLANNED"),
-            (doctors[3], "MEDIUM", "Follow-up on hospital pharmacy supply & patient compliance", "PLANNED"),
-            (doctors[4], "HIGH", "Detail DermaSoft cream and promote anti-inflammatory benefits", "PLANNED"),
-            (stockists[0], "MEDIUM", "Stock liquidation review and monthly settlement verification", "PLANNED"),
-        ]
-        for idx, (cust, prio, purp, st) in enumerate(today_mr_targets, start=1):
-            c_uuid = f"plan-today-mr-{idx:03d}"
-            existing_pv = db.query(PlannedVisit).filter_by(client_uuid=c_uuid).first()
-            if not existing_pv:
-                cust_type = "DOCTOR" if isinstance(cust, Doctor) else ("CHEMIST" if isinstance(cust, Chemist) else "STOCKIST")
-                pv = PlannedVisit(
-                    user_id=mr_user.id,
-                    plan_date=today,
-                    customer_type=cust_type,
-                    doctor_id=cust.id if cust_type == "DOCTOR" else None,
-                    chemist_id=cust.id if cust_type == "CHEMIST" else None,
-                    stockist_id=cust.id if cust_type == "STOCKIST" else None,
-                    priority=prio,
-                    visit_purpose=purp,
-                    status=st,
-                    notes="Today's high-priority field target",
-                    client_uuid=c_uuid,
-                )
-                db.add(pv)
-        db.commit()
 
         # Step 8c: Ensure Today's Attendance Check-in for mr_user
         logger.info("Step 8c: Ensuring Today's Attendance Check-in for mock.mr01@mediatehealthcare.com...")
@@ -923,7 +849,6 @@ def seed_rich_data():
         logger.info("Hospitals:      %d", db.query(Hospital).count())
         logger.info("Stockists:      %d", db.query(Stockist).count())
         logger.info("Territories:    %d", db.query(Territory).count())
-        logger.info("Planned Visits: %d", db.query(PlannedVisit).count())
         logger.info("DCR Visits:     %d", db.query(DcrVisit).count())
         logger.info("Follow-ups:     %d", db.query(FollowUp).count())
         logger.info("Leaves:         %d", db.query(LeaveRequest).count())

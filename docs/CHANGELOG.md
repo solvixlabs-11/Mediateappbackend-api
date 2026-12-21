@@ -1,5 +1,15 @@
 # Changelog - Mediate Healthcare MR Backend API
 
+## [Removal] - Daily Visits & Plan removed (2026-12-21)
+
+### Removed
+- `POST/GET /api/v1/dcr/plans`, the `PlannedVisit` model and `dcr_visits.planned_visit_id`; `planned_calls_count`/`missed_calls_count` from `/dcr/summary`; plan side effects and `planned_visits_reverted`/`planned_visits_restored` from admin delete/restore visits.
+- Migration `d7e1f2a3b4c5_remove_daily_planned_visits` (prepared, not applied) drops the column and table.
+
+### Changed
+- `deviation_report` now uses the Monthly Tour Plan tags (on/off-plan calls, adherence %, deviation requests).
+- See `project-docs/DAILY_PLAN_REMOVAL_REPORT.md`.
+
 ## [Phase 7.6] - Visits Summary Drill-Down Implementation (2026-11-19)
 
 ### Added

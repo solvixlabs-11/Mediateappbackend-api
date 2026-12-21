@@ -1,4 +1,4 @@
-"""Daily Call Report (DCR), Pre-call Planning, Post-call Analysis, and Follow-up ORM models."""
+"""Daily Call Report (DCR), Post-call Analysis, and Follow-up ORM models."""
 
 from datetime import date, datetime
 
@@ -17,64 +17,6 @@ from sqlalchemy import (
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base
-
-
-class PlannedVisit(Base):
-    """Pre-call planned visit for a customer."""
-
-    __tablename__ = "planned_visits"
-
-    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
-    user_id: Mapped[int] = mapped_column(
-        Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True
-    )
-    plan_date: Mapped[date] = mapped_column(Date, nullable=False, index=True)
-    customer_type: Mapped[str] = mapped_column(
-        String(50), nullable=False
-    )  # DOCTOR, CHEMIST, HOSPITAL, STOCKIST
-
-    doctor_id: Mapped[int | None] = mapped_column(
-        Integer, ForeignKey("doctors.id", ondelete="SET NULL"), nullable=True, index=True
-    )
-    chemist_id: Mapped[int | None] = mapped_column(
-        Integer, ForeignKey("chemists.id", ondelete="SET NULL"), nullable=True, index=True
-    )
-    hospital_id: Mapped[int | None] = mapped_column(
-        Integer, ForeignKey("hospitals.id", ondelete="SET NULL"), nullable=True, index=True
-    )
-    stockist_id: Mapped[int | None] = mapped_column(
-        Integer, ForeignKey("stockists.id", ondelete="SET NULL"), nullable=True, index=True
-    )
-
-    priority: Mapped[str] = mapped_column(String(50), default="MEDIUM")
-    visit_purpose: Mapped[str | None] = mapped_column(String(255), nullable=True)
-    status: Mapped[str] = mapped_column(
-        String(50), default="PLANNED", index=True
-    )  # PLANNED, COMPLETED, MISSED, CANCELLED
-    notes: Mapped[str | None] = mapped_column(Text, nullable=True)
-    client_uuid: Mapped[str | None] = mapped_column(
-        String(64), unique=True, index=True, nullable=True
-    )
-
-    created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
-    updated_at: Mapped[datetime] = mapped_column(
-        DateTime, default=datetime.utcnow, onupdate=datetime.utcnow
-    )
-
-    # Soft Delete Audit Columns (Wave W7)
-    deleted_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True, index=True)
-    deleted_by_id: Mapped[int | None] = mapped_column(
-        Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True
-    )
-    deletion_reason: Mapped[str | None] = mapped_column(Text, nullable=True)
-    deletion_token: Mapped[str | None] = mapped_column(String(100), nullable=True, index=True)
-
-    # Relationships
-    user: Mapped["User"] = relationship("User", foreign_keys=[user_id])  # type: ignore # noqa: F821
-    doctor: Mapped["Doctor"] = relationship("Doctor", foreign_keys=[doctor_id])  # type: ignore # noqa: F821
-    chemist: Mapped["Chemist"] = relationship("Chemist", foreign_keys=[chemist_id])  # type: ignore # noqa: F821
-    hospital: Mapped["Hospital"] = relationship("Hospital", foreign_keys=[hospital_id])  # type: ignore # noqa: F821
-    stockist: Mapped["Stockist"] = relationship("Stockist", foreign_keys=[stockist_id])  # type: ignore # noqa: F821
 
 
 class DcrVisit(Base):
@@ -102,9 +44,6 @@ class DcrVisit(Base):
     )
     stockist_id: Mapped[int | None] = mapped_column(
         Integer, ForeignKey("stockists.id", ondelete="SET NULL"), nullable=True, index=True
-    )
-    planned_visit_id: Mapped[int | None] = mapped_column(
-        Integer, ForeignKey("planned_visits.id", ondelete="SET NULL"), nullable=True, index=True
     )
 
     visit_type: Mapped[str] = mapped_column(

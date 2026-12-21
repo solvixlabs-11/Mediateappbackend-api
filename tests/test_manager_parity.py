@@ -133,7 +133,7 @@ def test_manager_approves_only_their_team_and_never_their_own_work(client: TestC
 def test_manager_a_cannot_reach_manager_b_team_by_changing_ids(client: TestClient, org: Org) -> None:  # noqa: F811
     h = org.mgr_a
     # list endpoints with someone else's user id
-    for path in ("/attendance/history", "/dcr/visits", "/dcr/plans"):
+    for path in ("/attendance/history", "/dcr/visits", "/dcr/follow-ups"):
         res = client.get(f"{API}{path}", headers=h, params={"user_id": org.mr_b_id})
         assert res.status_code in (403, 404) or not _contains_user(res, org.mr_b_id), (path, res.status_code)
     # direct record ids

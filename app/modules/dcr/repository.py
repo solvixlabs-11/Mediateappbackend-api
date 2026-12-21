@@ -9,7 +9,6 @@ from app.modules.dcr.models import (
     DcrPostCallAnalysis,
     DcrVisit,
     FollowUp,
-    PlannedVisit,
 )
 
 
@@ -29,86 +28,12 @@ def _visit_load_options():
 
 
 class DcrRepository:
-    """Repository handling database operations for DCR, Planning, and Follow-ups."""
+    """Repository handling database operations for DCR visits and Follow-ups."""
 
     def __init__(self, db: Session) -> None:
         self.db = db
 
-    # 1. PLANNED VISITS
-    def get_planned_visit_by_id(self, plan_id: int) -> PlannedVisit | None:
-        """Fetch planned visit by ID."""
-        return self.db.query(PlannedVisit).filter(PlannedVisit.id == plan_id).first()
-
-    def get_planned_visit_by_uuid(self, client_uuid: str, user_id: int) -> PlannedVisit | None:
-        """Fetch the caller's own plan by client_uuid for idempotency."""
-        return (
-            self.db.query(PlannedVisit)
-            .filter(PlannedVisit.client_uuid == client_uuid, PlannedVisit.user_id == user_id)
-            .first()
-        )
-
-    def create_planned_visit(
-        self,
-        user_id: int,
-        plan_date: date,
-        customer_type: str,
-        doctor_id: int | None = None,
-        chemist_id: int | None = None,
-        hospital_id: int | None = None,
-        stockist_id: int | None = None,
-        priority: str = "MEDIUM",
-        visit_purpose: str | None = None,
-        notes: str | None = None,
-        client_uuid: str | None = None,
-    ) -> PlannedVisit:
-        """Create a planned customer call."""
-        plan = PlannedVisit(
-            user_id=user_id,
-            plan_date=plan_date,
-            customer_type=customer_type,
-            doctor_id=doctor_id,
-            chemist_id=chemist_id,
-            hospital_id=hospital_id,
-            stockist_id=stockist_id,
-            priority=priority,
-            visit_purpose=visit_purpose,
-            notes=notes,
-            client_uuid=client_uuid or str(uuid.uuid4()),
-        )
-        self.db.add(plan)
-        self.db.flush()
-        return plan
-
-    def list_planned_visits(
-        self,
-        user_id: int | None = None,
-        plan_date: date | None = None,
-        status: str | None = None,
-        skip: int = 0,
-        limit: int = 50,
-    ) -> list[PlannedVisit]:
-        """List planned visits with filters."""
-        query = self.db.query(PlannedVisit)
-        if user_id:
-            query = query.filter(PlannedVisit.user_id == user_id)
-        if plan_date:
-            query = query.filter(PlannedVisit.plan_date == plan_date)
-        if status:
-            query = query.filter(PlannedVisit.status == status)
-        return (
-            query.options(
-                joinedload(PlannedVisit.doctor),
-                joinedload(PlannedVisit.chemist),
-                joinedload(PlannedVisit.hospital),
-                joinedload(PlannedVisit.stockist),
-            )
-            .order_by(PlannedVisit.plan_date.desc(), PlannedVisit.id.desc())
-            .offset(skip)
-            .limit(limit)
-            .all()
-        )
-
-    # 2. DCR VISITS
+    # 1. DCR VISITS
     def get_dcr_visit_by_id(self, dcr_id: int) -> DcrVisit | None:
         """Fetch DCR visit by ID with relations."""
         return (
@@ -136,7 +61,6 @@ class DcrRepository:
         chemist_id: int | None = None,
         hospital_id: int | None = None,
         stockist_id: int | None = None,
-        planned_visit_id: int | None = None,
         visit_type: str = "INDEPENDENT",
         call_purpose: str | None = None,
         joint_manager_id: int | None = None,
@@ -167,7 +91,6 @@ class DcrRepository:
             chemist_id=chemist_id,
             hospital_id=hospital_id,
             stockist_id=stockist_id,
-            planned_visit_id=planned_visit_id,
             visit_type=visit_type,
             call_purpose=call_purpose,
             joint_manager_id=joint_manager_id,

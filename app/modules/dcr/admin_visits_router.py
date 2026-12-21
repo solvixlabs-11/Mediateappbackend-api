@@ -45,7 +45,7 @@ def execute_delete_visits(
     db: Session = Depends(get_db),
     current_user: User = Depends(require_permission("visits:delete")),
 ) -> DeleteVisitsExecuteResponse:
-    """Soft delete up to 5,000 visits with atomic rollback of planned visits and follow-ups."""
+    """Soft delete up to 5,000 visits and cancel the follow-ups those visits created."""
     service = AdminVisitsService(db)
     return service.execute_delete(payload, admin_user=current_user)
 

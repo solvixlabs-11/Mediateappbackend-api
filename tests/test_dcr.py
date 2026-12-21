@@ -1,4 +1,4 @@
-"""Tests for Attendance, Pre-call Planning, DCR Visits, and Follow-ups."""
+"""Tests for Attendance, DCR Visits, and Follow-ups."""
 
 from datetime import date, datetime, timedelta
 
@@ -109,30 +109,14 @@ def test_dcr_visit_flow_with_geofence_and_followup(client: TestClient) -> None:
     assert doc_resp.status_code == 201, doc_resp.text
     doctor_id = doc_resp.json()["id"]
 
-    # 2. Create Pre-call Plan for today
     today_str = date.today().isoformat()
-    plan_resp = client.post(
-        "/api/v1/dcr/plans",
-        headers={"Authorization": f"Bearer {mr_token}"},
-        json={
-            "plan_date": today_str,
-            "customer_type": "DOCTOR",
-            "doctor_id": doctor_id,
-            "priority": "HIGH",
-            "visit_purpose": "Discuss new cardiology line",
-            "client_uuid": "plan-uuid-001",
-        },
-    )
-    assert plan_resp.status_code == 201, plan_resp.text
-    plan_id = plan_resp.json()["id"]
 
-    # 3. Submit DCR Visit (Located right next to doctor: 19.05205, 72.82912)
+    # 2. Submit DCR Visit (Located right next to doctor: 19.05205, 72.82912)
     next_week = (date.today() + timedelta(days=7)).isoformat()
     dcr_payload = {
         "dcr_date": today_str,
         "customer_type": "DOCTOR",
         "doctor_id": doctor_id,
-        "planned_visit_id": plan_id,
         "visit_type": "INDEPENDENT",
         "call_time": datetime.utcnow().isoformat(),
         "call_duration_minutes": 20,
@@ -169,16 +153,7 @@ def test_dcr_visit_flow_with_geofence_and_followup(client: TestClient) -> None:
     assert dcr_data["post_call_analysis"]["call_outcome"] == "HIGHLY_INTERESTED"
     assert "product_details" not in dcr_data
 
-    # 4. Verify Linked Planned Visit was marked as COMPLETED
-    plans_list = client.get(
-        f"/api/v1/dcr/plans?plan_date={today_str}",
-        headers={"Authorization": f"Bearer {mr_token}"},
-    ).json()
-    completed_plan = next((p for p in plans_list if p["id"] == plan_id), None)
-    assert completed_plan is not None
-    assert completed_plan["status"] == "COMPLETED"
-
-    # 5. Verify Auto-created Follow-up (Feature 23)
+    # 3. Verify Auto-created Follow-up (Feature 23)
     fu_resp = client.get(
         "/api/v1/dcr/follow-ups",
         headers={"Authorization": f"Bearer {mr_token}"},
@@ -190,7 +165,7 @@ def test_dcr_visit_flow_with_geofence_and_followup(client: TestClient) -> None:
     assert created_fu["doctor_id"] == doctor_id
     assert created_fu["status"] == "PENDING"
 
-    # 6. Complete the follow-up
+    # 4. Complete the follow-up
     comp_resp = client.post(
         f"/api/v1/dcr/follow-ups/{created_fu['id']}/complete",
         headers={"Authorization": f"Bearer {mr_token}"},
@@ -198,7 +173,7 @@ def test_dcr_visit_flow_with_geofence_and_followup(client: TestClient) -> None:
     assert comp_resp.status_code == 200
     assert comp_resp.json()["status"] == "COMPLETED"
 
-    # 7. Check Daily Summary
+    # 5. Check Daily Summary
     summary_resp = client.get(
         f"/api/v1/dcr/summary?dcr_date={today_str}",
         headers={"Authorization": f"Bearer {mr_token}"},
@@ -211,64 +186,32 @@ def test_dcr_visit_flow_with_geofence_and_followup(client: TestClient) -> None:
     assert "total_pob_amount" not in summary
 
 
-def test_visit_to_other_doctor_does_not_complete_plan(client: TestClient) -> None:
-    """A visit carrying a plan id but for a different doctor must not close that plan."""
+def test_daily_plan_api_is_removed_and_old_apps_still_record_visits(client: TestClient) -> None:
+    """The separate daily Visits & Plan feature is gone; the Monthly Tour Plan covers planning.
+
+    The /dcr/plans endpoints no longer exist, and a visit from an older app that still sends ``planned_visit_id``
+    is recorded normally (the field is ignored)."""
     headers = {"Authorization": f"Bearer {get_token(client, 'mr')}"}
     today_str = date.today().isoformat()
+    assert client.get("/api/v1/dcr/plans", headers=headers).status_code in (404, 405)
+    assert client.post("/api/v1/dcr/plans", headers=headers, json={}).status_code in (403, 404, 405)
 
-    doctor_ids = []
-    for name in ("Dr. Planned Bug8", "Dr. Visited Bug8"):
-        resp = client.post(
-            "/api/v1/customers/doctors",
-            headers=headers,
-            json={"full_name": name, "specialization": "Cardiology", "category": "A"},
-        )
-        assert resp.status_code == 201, resp.text
-        doctor_ids.append(resp.json()["id"])
-    planned_doc, other_doc = doctor_ids
-
-    plan_resp = client.post(
-        "/api/v1/dcr/plans",
-        headers=headers,
+    doc = client.post(
+        "/api/v1/customers/doctors", headers=headers,
+        json={"full_name": "Dr. Old App", "specialization": "ENT", "category": "B"},
+    ).json()["id"]
+    res = client.post(
+        "/api/v1/dcr/visits", headers=headers,
         json={
-            "plan_date": today_str,
-            "customer_type": "DOCTOR",
-            "doctor_id": planned_doc,
-            "client_uuid": "plan-bug8-001",
+            "dcr_date": today_str, "customer_type": "DOCTOR", "doctor_id": doc,
+            "planned_visit_id": 12345, "visit_type": "INDEPENDENT", "client_uuid": "old-app-visit-001",
         },
     )
-    assert plan_resp.status_code == 201, plan_resp.text
-    plan_id = plan_resp.json()["id"]
-
-    def visit(doctor_id: int, uuid: str) -> dict:
-        resp = client.post(
-            "/api/v1/dcr/visits",
-            headers=headers,
-            json={
-                "dcr_date": today_str,
-                "customer_type": "DOCTOR",
-                "doctor_id": doctor_id,
-                "planned_visit_id": plan_id,
-                "visit_type": "INDEPENDENT",
-                "client_uuid": uuid,
-            },
-        )
-        assert resp.status_code == 201, resp.text
-        return resp.json()
-
-    def plan_status() -> str:
-        plans = client.get(f"/api/v1/dcr/plans?plan_date={today_str}", headers=headers).json()
-        return next(p for p in plans if p["id"] == plan_id)["status"]
-
-    # Wrong doctor: plan stays open and the visit is not linked to it.
-    wrong = visit(other_doc, "dcr-bug8-wrong")
-    assert wrong.get("planned_visit_id") is None
-    assert plan_status() == "PLANNED"
-
-    # Right doctor: plan is completed and linked.
-    right = visit(planned_doc, "dcr-bug8-right")
-    assert right.get("planned_visit_id") == plan_id
-    assert plan_status() == "COMPLETED"
+    assert res.status_code == 201, res.text
+    assert "planned_visit_id" not in res.json()
+    summary = client.get(f"/api/v1/dcr/summary?dcr_date={today_str}", headers=headers).json()
+    assert summary["total_calls"] >= 1
+    assert "planned_calls_count" not in summary and "missed_calls_count" not in summary
 
 
 def test_multiple_dcr_visits_without_client_uuid_no_duplicate_error(client: TestClient) -> None:

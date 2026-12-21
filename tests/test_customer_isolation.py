@@ -4,8 +4,8 @@
   reporting-line membership never grants access to another MR's customers.
 * A Manager sees only customers created by themselves and by their *currently* assigned MRs.
 * Admin sees everything.
-* Out-of-scope access is 403 (never silently empty) for ids, visits, plans and follow-ups; an inactive customer
-  is 409 for a *new* visit/plan/follow-up; a deleted or missing one is 404.
+* Out-of-scope access is 403 (never silently empty) for ids, visits and follow-ups; an inactive customer
+  is 409 for a *new* visit/follow-up; a deleted or missing one is 404.
 * Historical records are never rewritten: a visit already stored stays readable by its owner and by the people
   who may see that owner's records.
 """
@@ -73,12 +73,6 @@ def _visit(client: TestClient, headers: dict[str, str], ctype: str, cid: int, **
         "client_uuid": uuid.uuid4().hex, **extra,
     }
     return client.post("/api/v1/dcr/visits", headers=headers, json=body)
-
-
-def _plan(client: TestClient, headers: dict[str, str], ctype: str, cid: int):
-    return client.post("/api/v1/dcr/plans", headers=headers, json={
-        "plan_date": TOMORROW, "customer_type": ctype, TYPES[ctype][1]: cid,
-    })
 
 
 def _follow_up(client: TestClient, headers: dict[str, str], ctype: str, cid: int):
@@ -195,16 +189,14 @@ def test_mr_still_cannot_edit_or_delete_even_their_own_customer(client: TestClie
     assert client.delete(f"/api/v1/customers/doctors/{cid}", headers=team.mr_a).status_code == 403
 
 
-# ---------------------------------------------------------------- visits, plans, follow-ups
+# ---------------------------------------------------------------- visits, follow-ups
 @pytest.mark.parametrize("ctype", list(TYPES))
-def test_mr_cannot_visit_plan_or_follow_up_another_mrs_customer(client: TestClient, team: Team, ctype: str) -> None:
+def test_mr_cannot_visit_or_follow_up_another_mrs_customer(client: TestClient, team: Team, ctype: str) -> None:
     foreign = _make(client, team.mr_b, ctype)
     assert _visit(client, team.mr_a, ctype, foreign).status_code == 403
-    assert _plan(client, team.mr_a, ctype, foreign).status_code == 403
     assert _follow_up(client, team.mr_a, ctype, foreign).status_code == 403
     own = _make(client, team.mr_a, ctype)
     assert _visit(client, team.mr_a, ctype, own).status_code == 201
-    assert _plan(client, team.mr_a, ctype, own).status_code == 201
     assert _follow_up(client, team.mr_a, ctype, own).status_code == 201
 
 
@@ -216,7 +208,6 @@ def test_admin_created_and_territory_customers_cannot_be_used_by_an_mr(
     _give(client, team.admin, tid, team.id_a)
     cid = _make(client, team.admin, ctype, territory_id=tid)
     assert _visit(client, team.mr_a, ctype, cid).status_code == 403
-    assert _plan(client, team.mr_a, ctype, cid).status_code == 403
     assert _follow_up(client, team.mr_a, ctype, cid).status_code == 403
     assert client.get("/api/v1/dcr/last-visit", headers=team.mr_a,
                       params={"customer_type": ctype, "customer_id": cid}).status_code == 403
@@ -226,16 +217,13 @@ def test_manager_may_use_team_customers_but_not_another_teams(client: TestClient
     team_doc = _make(client, team.mr_a, "DOCTOR")
     other_doc = _make(client, team.mr_c, "DOCTOR")
     assert _visit(client, team.mgr_a, "DOCTOR", team_doc).status_code == 201
-    assert _plan(client, team.mgr_a, "DOCTOR", team_doc).status_code == 201
     assert _visit(client, team.mgr_a, "DOCTOR", other_doc).status_code == 403
-    assert _plan(client, team.mgr_a, "DOCTOR", other_doc).status_code == 403
     assert _follow_up(client, team.mgr_a, "DOCTOR", other_doc).status_code == 403
 
 
-def test_admin_can_visit_plan_and_follow_up_any_customer(client: TestClient, team: Team) -> None:
+def test_admin_can_visit_and_follow_up_any_customer(client: TestClient, team: Team) -> None:
     cid = _make(client, team.mr_a, "DOCTOR")
     assert _visit(client, team.admin, "DOCTOR", cid).status_code == 201
-    assert _plan(client, team.admin, "DOCTOR", cid).status_code == 201
     assert _follow_up(client, team.admin, "DOCTOR", cid).status_code == 201
 
 
@@ -252,7 +240,6 @@ def test_customer_type_must_match_the_id_supplied(client: TestClient, team: Team
     # a DOCTOR request that carries a chemist id, and a request with two ids, are both malformed
     bodies = {
         "/api/v1/dcr/visits": {"dcr_date": TODAY, **SPOT},
-        "/api/v1/dcr/plans": {"plan_date": TOMORROW},
         "/api/v1/dcr/follow-ups": {"due_date": TOMORROW, "title": "x"},
     }
     for url, base in bodies.items():
@@ -265,7 +252,7 @@ def test_customer_type_must_match_the_id_supplied(client: TestClient, team: Team
 
 
 # ---------------------------------------------------------------- inactive / deleted / missing
-@pytest.mark.parametrize("make_request", [_visit, _plan, _follow_up])
+@pytest.mark.parametrize("make_request", [_visit, _follow_up])
 def test_inactive_deleted_and_missing_customers(client: TestClient, team: Team, make_request) -> None:
     inactive = _make(client, team.mr_a, "DOCTOR")
     deleted = _make(client, team.mr_a, "DOCTOR")
@@ -414,14 +401,12 @@ def test_existing_visits_stay_readable_after_the_customer_becomes_out_of_scope(
         assert db.get(Doctor, admin_doc) is not None  # the customer row was not touched
 
 
-def test_existing_plans_and_follow_ups_stay_listed_for_their_owner(client: TestClient, team: Team) -> None:
+def test_existing_follow_ups_stay_listed_for_their_owner(client: TestClient, team: Team) -> None:
     own = _make(client, team.mr_a, "DOCTOR")
-    plan_id = _plan(client, team.mr_a, "DOCTOR", own).json()["id"]
     fu_id = _follow_up(client, team.mr_a, "DOCTOR", own).json()["id"]
     client.put(f"/api/v1/customers/doctors/{own}", headers=team.admin, json={"is_active": False})
-    assert plan_id in {p["id"] for p in client.get("/api/v1/dcr/plans", headers=team.mr_a).json()}
     assert fu_id in {f["id"] for f in client.get("/api/v1/dcr/follow-ups", headers=team.mr_a).json()}
-    assert plan_id not in {p["id"] for p in client.get("/api/v1/dcr/plans", headers=team.mr_b).json()}
+    assert fu_id not in {f["id"] for f in client.get("/api/v1/dcr/follow-ups", headers=team.mr_b).json()}
 
 
 # ---------------------------------------------------------------- reports

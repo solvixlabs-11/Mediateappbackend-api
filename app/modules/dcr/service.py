@@ -21,7 +21,7 @@ from app.modules.customers.access import (
 from app.modules.customers.models import Chemist, Doctor, Hospital, Stockist
 from app.modules.customers.service import haversine_distance_meters
 from app.modules.dcr.counting import is_counted
-from app.modules.dcr.models import DcrVisit, DcrVisitPhoto, FollowUp, PlannedVisit
+from app.modules.dcr.models import DcrVisit, DcrVisitPhoto, FollowUp
 from app.modules.dcr.photo_stamp import InvalidPhoto, photos_table_ready, stamp_visit_photo
 from app.modules.dcr.repository import DcrRepository
 from app.modules.dcr.schemas import (
@@ -32,8 +32,6 @@ from app.modules.dcr.schemas import (
     FollowUpCreate,
     FollowUpResponse,
     LastVisitResponse,
-    PlannedVisitCreate,
-    PlannedVisitResponse,
     VisitPhotoSummary,
 )
 from app.modules.files.service import FileService
@@ -47,66 +45,14 @@ settings = get_settings()
 
 
 class DcrService:
-    """Service handling DCR submission, server geofence verification,
-    pre-call planning, and follow-ups.
-    """
+    """Service handling DCR submission, server geofence verification and follow-ups."""
 
     def __init__(self, db: Session) -> None:
         self.db = db
         self.repo = DcrRepository(db)
         self.attendance_repo = AttendanceRepository(db)
 
-    # 1. PRE-CALL PLANNING
-    def create_planned_visit(
-        self, payload: PlannedVisitCreate, current_user: User
-    ) -> PlannedVisitResponse:
-        """Create planned call with idempotency check."""
-        if payload.client_uuid:
-            existing = self.repo.get_planned_visit_by_uuid(payload.client_uuid, current_user.id)
-            if existing:
-                return self._map_plan_response(existing)
-
-        require_customer_for_new_record(
-            self.db, current_user, payload.customer_type,
-            doctor_id=payload.doctor_id, chemist_id=payload.chemist_id,
-            hospital_id=payload.hospital_id, stockist_id=payload.stockist_id,
-        )
-        plan = self.repo.create_planned_visit(
-            user_id=current_user.id,
-            plan_date=payload.plan_date,
-            customer_type=payload.customer_type,
-            doctor_id=payload.doctor_id,
-            chemist_id=payload.chemist_id,
-            hospital_id=payload.hospital_id,
-            stockist_id=payload.stockist_id,
-            priority=payload.priority,
-            visit_purpose=payload.visit_purpose,
-            notes=payload.notes,
-            client_uuid=payload.client_uuid or str(uuid.uuid4()),
-        )
-        self.db.commit()
-        self.db.refresh(plan)
-        return self._map_plan_response(plan)
-
-    def list_planned_visits(
-        self,
-        current_user: User,
-        plan_date: date | None = None,
-        status: str | None = None,
-        skip: int = 0,
-        limit: int = 50,
-    ) -> list[PlannedVisitResponse]:
-        """List planned visits scoped to current user."""
-        plans = self.repo.list_planned_visits(
-            user_id=current_user.id,
-            plan_date=plan_date,
-            status=status,
-            skip=skip,
-            limit=limit,
-        )
-        return [self._map_plan_response(p) for p in plans]
-
-    # 2. DCR SUBMISSION & GEOFENCE (P4-B-02 & P4-B-03)
+    # 1. DCR SUBMISSION & GEOFENCE (P4-B-02 & P4-B-03)
     def submit_dcr_visit(self, payload: DcrVisitCreate, current_user: User) -> DcrVisitResponse:
         """Submit call report with server geofence verification and check-in validation."""
         # 1. Idempotency Check (BR-12)
@@ -214,10 +160,6 @@ class DcrService:
             distance_meters = 0.0
             is_verified = True
 
-        # 3b. A planned visit is linked (and completed) only when this visit is that plan: otherwise it is saved as
-        #     an unplanned visit and the plan stays open
-        plan = self._matching_plan(payload, current_user)
-
         # 4. Create DCR Visit, tagged with the Monthly Tour Plan day / area (tagging never blocks the visit)
         plan_tags = TourPlanEnforcement(self.db).plan_tags(current_user, payload.dcr_date, payload)
         dcr = self.repo.create_dcr_visit(
@@ -229,7 +171,6 @@ class DcrService:
             chemist_id=payload.chemist_id,
             hospital_id=payload.hospital_id,
             stockist_id=payload.stockist_id,
-            planned_visit_id=plan.id if plan else None,
             visit_type=payload.visit_type,
             call_purpose=payload.call_purpose,
             joint_manager_id=payload.joint_manager_id,
@@ -278,10 +219,6 @@ class DcrService:
                     title=f"Follow-up: {payload.remarks or 'Visit Follow-up'}",
                     notes=payload.post_call_analysis.follow_up_notes,
                 )
-
-        # 6. Complete linked planned visit
-        if plan:
-            plan.status = "COMPLETED"
 
         self.db.commit()
         self.db.refresh(dcr)
@@ -410,7 +347,7 @@ class DcrService:
         self.db.refresh(dcr)
         return self._map_dcr_response(dcr)
 
-    # 3. FOLLOW-UPS
+    # 2. FOLLOW-UPS
     def create_follow_up(self, payload: FollowUpCreate, current_user: User) -> FollowUpResponse:
         """Manually schedule a customer follow-up."""
         require_customer_for_new_record(
@@ -478,7 +415,7 @@ class DcrService:
         self.db.refresh(fu)
         return self._map_follow_up_response(fu)
 
-    # 4. DAILY SUMMARY
+    # 3. DAILY SUMMARY
     def get_daily_summary(self, current_user: User, target_date: date) -> DcrDailySummary:
         """Calculate daily KPI summary for MR."""
         visits = [
@@ -486,18 +423,11 @@ class DcrService:
             for v in self.repo.list_dcr_visits(user_id=current_user.id, dcr_date=target_date, limit=200)
             if is_counted(v)  # a rejected visit stays listed but is not a call
         ]
-        plans = self.repo.list_planned_visits(
-            user_id=current_user.id, plan_date=target_date, limit=200
-        )
-
         doc_count = sum(1 for v in visits if v.customer_type == "DOCTOR")
         chm_count = sum(1 for v in visits if v.customer_type == "CHEMIST")
         hsp_count = sum(1 for v in visits if v.customer_type == "HOSPITAL")
         stk_count = sum(1 for v in visits if v.customer_type == "STOCKIST")
         verified_count = sum(1 for v in visits if v.is_geofence_verified)
-
-        planned_count = len(plans)
-        missed_count = sum(1 for p in plans if p.status == "MISSED")
 
         return DcrDailySummary(
             dcr_date=target_date,
@@ -507,68 +437,9 @@ class DcrService:
             hospital_calls=hsp_count,
             stockist_calls=stk_count,
             geofence_verified_count=verified_count,
-            planned_calls_count=planned_count,
-            missed_calls_count=missed_count,
         )
 
     # MAPPING HELPERS
-    def _map_plan_response(self, plan: PlannedVisit) -> PlannedVisitResponse:
-        name = None
-        if plan.doctor:
-            name = plan.doctor.full_name
-        elif plan.chemist:
-            name = plan.chemist.shop_name
-        elif plan.hospital:
-            name = plan.hospital.name
-        elif plan.stockist:
-            name = plan.stockist.agency_name
-
-        return PlannedVisitResponse(
-            id=plan.id,
-            user_id=plan.user_id,
-            plan_date=plan.plan_date,
-            customer_type=plan.customer_type,
-            doctor_id=plan.doctor_id,
-            chemist_id=plan.chemist_id,
-            hospital_id=plan.hospital_id,
-            stockist_id=plan.stockist_id,
-            customer_name=name,
-            priority=plan.priority,
-            visit_purpose=plan.visit_purpose,
-            status=plan.status,
-            notes=plan.notes,
-            client_uuid=plan.client_uuid,
-            user_name=plan.user.full_name if plan.user else None,
-            employee_code=plan.user.employee_code if plan.user else None,
-            created_at=plan.created_at,
-        )
-
-    def _matching_plan(self, payload: DcrVisitCreate, current_user: User) -> PlannedVisit | None:
-        """The planned visit this visit fulfils, or None.
-
-        It must be the caller's own, still open (PLANNED, not deleted), for the visit's date, and for the very same
-        customer. The app keeps the plan id when the MR switches to another doctor on the visit screen; such a visit
-        must not complete the plan of a customer nobody visited."""
-        if not payload.planned_visit_id:
-            return None
-        plan = self.repo.get_planned_visit_by_id(payload.planned_visit_id)
-        if (
-            plan is None
-            or plan.user_id != current_user.id
-            or plan.deleted_at is not None
-            or plan.status != "PLANNED"
-            or plan.plan_date != payload.dcr_date
-            or plan.customer_type != payload.customer_type
-        ):
-            return None
-        same_customer = (
-            plan.doctor_id == payload.doctor_id
-            and plan.chemist_id == payload.chemist_id
-            and plan.hospital_id == payload.hospital_id
-            and plan.stockist_id == payload.stockist_id
-        )
-        return plan if same_customer else None
-
     # Working With (joint call) ------------------------------------------------------------------------------
     def _validate_joint_manager(self, payload: DcrVisitCreate, current_user: User) -> None:
         """An MR may only record a joint call with their own assigned Manager (active Manager–MR link).
@@ -708,7 +579,6 @@ class DcrService:
             city=city,
             area=area,
             address=address,
-            planned_visit_id=dcr.planned_visit_id,
             visit_type=dcr.visit_type,
             call_purpose=dcr.call_purpose,
             joint_manager_id=dcr.joint_manager_id,

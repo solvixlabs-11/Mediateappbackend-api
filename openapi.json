@@ -7607,150 +7607,6 @@
         }
       }
     },
-    "/api/v1/dcr/plans": {
-      "post": {
-        "tags": [
-          "Daily Call Report (DCR)"
-        ],
-        "summary": "Create planned customer visit",
-        "description": "Add a customer to today or future plan.",
-        "operationId": "create_planned_visit_api_v1_dcr_plans_post",
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/PlannedVisitCreate"
-              }
-            }
-          }
-        },
-        "responses": {
-          "201": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/PlannedVisitResponse"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      },
-      "get": {
-        "tags": [
-          "Daily Call Report (DCR)"
-        ],
-        "summary": "List planned visits",
-        "description": "Fetch user's planned calls.",
-        "operationId": "list_planned_visits_api_v1_dcr_plans_get",
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ],
-        "parameters": [
-          {
-            "name": "plan_date",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string",
-                  "format": "date"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Plan Date"
-            }
-          },
-          {
-            "name": "status",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Status"
-            }
-          },
-          {
-            "name": "skip",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "integer",
-              "minimum": 0,
-              "default": 0,
-              "title": "Skip"
-            }
-          },
-          {
-            "name": "limit",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "integer",
-              "maximum": 500,
-              "minimum": 1,
-              "default": 50,
-              "title": "Limit"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/PlannedVisitResponse"
-                  },
-                  "title": "Response List Planned Visits Api V1 Dcr Plans Get"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/api/v1/dcr/follow-ups": {
       "post": {
         "tags": [
@@ -15422,7 +15278,7 @@
           "Admin Visits Management"
         ],
         "summary": "Execute transactional soft delete with side-effect rollback (Admin only)",
-        "description": "Soft delete up to 5,000 visits with atomic rollback of planned visits and follow-ups.",
+        "description": "Soft delete up to 5,000 visits and cancel the follow-ups those visits created.",
         "operationId": "execute_delete_visits_api_v1_admin_visits_delete_post",
         "requestBody": {
           "content": {
@@ -20717,14 +20573,6 @@
           "geofence_verified_count": {
             "type": "integer",
             "title": "Geofence Verified Count"
-          },
-          "planned_calls_count": {
-            "type": "integer",
-            "title": "Planned Calls Count"
-          },
-          "missed_calls_count": {
-            "type": "integer",
-            "title": "Missed Calls Count"
           }
         },
         "type": "object",
@@ -20735,9 +20583,7 @@
           "chemist_calls",
           "hospital_calls",
           "stockist_calls",
-          "geofence_verified_count",
-          "planned_calls_count",
-          "missed_calls_count"
+          "geofence_verified_count"
         ],
         "title": "DcrDailySummary",
         "description": "Daily summary metrics for MR."
@@ -20925,17 +20771,6 @@
               }
             ],
             "title": "Stockist Id"
-          },
-          "planned_visit_id": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Planned Visit Id"
           },
           "visit_type": {
             "type": "string",
@@ -21213,17 +21048,6 @@
             ],
             "title": "Address"
           },
-          "planned_visit_id": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Planned Visit Id"
-          },
           "visit_type": {
             "type": "string",
             "title": "Visit Type"
@@ -21447,10 +21271,6 @@
             "type": "integer",
             "title": "Deleted Count"
           },
-          "planned_visits_reverted": {
-            "type": "integer",
-            "title": "Planned Visits Reverted"
-          },
           "follow_ups_cancelled": {
             "type": "integer",
             "title": "Follow Ups Cancelled"
@@ -21467,7 +21287,6 @@
         "type": "object",
         "required": [
           "deleted_count",
-          "planned_visits_reverted",
           "follow_ups_cancelled",
           "deletion_token",
           "message"
@@ -30409,268 +30228,6 @@
         "title": "PlanSummaryStats",
         "description": "Real counts for the dashboard (within the caller's visibility)."
       },
-      "PlannedVisitCreate": {
-        "properties": {
-          "plan_date": {
-            "type": "string",
-            "format": "date",
-            "title": "Plan Date",
-            "description": "Target visit date"
-          },
-          "customer_type": {
-            "type": "string",
-            "title": "Customer Type",
-            "description": "DOCTOR, CHEMIST, HOSPITAL, STOCKIST"
-          },
-          "doctor_id": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Doctor Id"
-          },
-          "chemist_id": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Chemist Id"
-          },
-          "hospital_id": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Hospital Id"
-          },
-          "stockist_id": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Stockist Id"
-          },
-          "priority": {
-            "type": "string",
-            "title": "Priority",
-            "description": "HIGH, MEDIUM, LOW",
-            "default": "MEDIUM"
-          },
-          "visit_purpose": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Visit Purpose"
-          },
-          "notes": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Notes"
-          },
-          "client_uuid": {
-            "anyOf": [
-              {
-                "type": "string",
-                "maxLength": 64
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Client Uuid"
-          }
-        },
-        "type": "object",
-        "required": [
-          "plan_date",
-          "customer_type"
-        ],
-        "title": "PlannedVisitCreate",
-        "description": "Payload to create a planned visit."
-      },
-      "PlannedVisitResponse": {
-        "properties": {
-          "id": {
-            "type": "integer",
-            "title": "Id"
-          },
-          "user_id": {
-            "type": "integer",
-            "title": "User Id"
-          },
-          "plan_date": {
-            "type": "string",
-            "format": "date",
-            "title": "Plan Date"
-          },
-          "customer_type": {
-            "type": "string",
-            "title": "Customer Type"
-          },
-          "doctor_id": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Doctor Id"
-          },
-          "chemist_id": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Chemist Id"
-          },
-          "hospital_id": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Hospital Id"
-          },
-          "stockist_id": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Stockist Id"
-          },
-          "customer_name": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Customer Name"
-          },
-          "priority": {
-            "type": "string",
-            "title": "Priority"
-          },
-          "visit_purpose": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Visit Purpose"
-          },
-          "status": {
-            "type": "string",
-            "title": "Status"
-          },
-          "notes": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Notes"
-          },
-          "client_uuid": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Client Uuid"
-          },
-          "user_name": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "User Name"
-          },
-          "employee_code": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Employee Code"
-          },
-          "created_at": {
-            "type": "string",
-            "format": "date-time",
-            "title": "Created At"
-          }
-        },
-        "type": "object",
-        "required": [
-          "id",
-          "user_id",
-          "plan_date",
-          "customer_type",
-          "priority",
-          "status",
-          "created_at"
-        ],
-        "title": "PlannedVisitResponse",
-        "description": "Planned visit details response."
-      },
       "PrefillDay": {
         "properties": {
           "work_date": {
@@ -31399,10 +30956,6 @@
             "type": "integer",
             "title": "Restored Count"
           },
-          "planned_visits_restored": {
-            "type": "integer",
-            "title": "Planned Visits Restored"
-          },
           "follow_ups_restored": {
             "type": "integer",
             "title": "Follow Ups Restored"
@@ -31415,7 +30968,6 @@
         "type": "object",
         "required": [
           "restored_count",
-          "planned_visits_restored",
           "follow_ups_restored",
           "message"
         ],

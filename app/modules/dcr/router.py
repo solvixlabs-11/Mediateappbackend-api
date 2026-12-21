@@ -16,8 +16,6 @@ from app.modules.dcr.schemas import (
     FollowUpCreate,
     FollowUpResponse,
     LastVisitResponse,
-    PlannedVisitCreate,
-    PlannedVisitResponse,
 )
 from app.modules.dcr.service import DcrService
 from app.modules.hierarchy.service import require_territory_assignment
@@ -152,49 +150,7 @@ def get_daily_summary(
     return service.get_daily_summary(current_user, dcr_date)
 
 
-# 2. PRE-CALL PLANNING (Feature 8)
-@router.post(
-    "/plans",
-    dependencies=[Depends(require_territory_assignment)],
-    response_model=PlannedVisitResponse,
-    status_code=status.HTTP_201_CREATED,
-    summary="Create planned customer visit",
-)
-def create_planned_visit(
-    payload: PlannedVisitCreate,
-    db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
-) -> PlannedVisitResponse:
-    """Add a customer to today or future plan."""
-    service = DcrService(db)
-    return service.create_planned_visit(payload, current_user)
-
-
-@router.get(
-    "/plans",
-    response_model=list[PlannedVisitResponse],
-    summary="List planned visits",
-)
-def list_planned_visits(
-    plan_date: date | None = Query(default=None),
-    status: str | None = Query(default=None),
-    skip: int = Query(default=0, ge=0),
-    limit: int = Query(default=50, ge=1, le=500),
-    db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
-) -> list[PlannedVisitResponse]:
-    """Fetch user's planned calls."""
-    service = DcrService(db)
-    return service.list_planned_visits(
-        current_user=current_user,
-        plan_date=plan_date,
-        status=status,
-        skip=skip,
-        limit=limit,
-    )
-
-
-# 3. FOLLOW-UPS (Feature 23)
+# 2. FOLLOW-UPS (Feature 23)
 @router.post(
     "/follow-ups",
     dependencies=[Depends(require_territory_assignment)],

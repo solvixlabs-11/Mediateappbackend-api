@@ -1,9 +1,9 @@
-"""Seeder for Visits (DCR and Planned Visits - 35+ records per customer type)."""
+"""Seeder for DCR Visits (35+ records per customer type)."""
 
 from datetime import date, datetime, timedelta
 from sqlalchemy.orm import Session
 from app.modules.customers.models import Doctor, Chemist, Stockist, Hospital
-from app.modules.dcr.models import DcrVisit, PlannedVisit, DcrPostCallAnalysis
+from app.modules.dcr.models import DcrVisit, DcrPostCallAnalysis
 from app.modules.users.models import User, Role
 from seed.base import SeedResult
 
@@ -29,105 +29,6 @@ def run(session: Session, dev: bool = False) -> SeedResult:
     today = date.today()
     now = datetime.utcnow()
 
-    visit_plans = []
-
-    # 1. Doctor Planned Visits (35 records)
-    for i in range(min(35, len(doctors))):
-        doc = doctors[i]
-        user = users[i % len(users)]
-        offset = (i % 7) - 3  # -3 to +3 days
-        p_date = today + timedelta(days=offset)
-        status = "COMPLETED" if offset < 0 else ("PLANNED" if offset >= 0 else "MISSED")
-        visit_plans.append({
-            "user_id": user.id,
-            "customer_type": "DOCTOR",
-            "doctor_id": doc.id,
-            "chemist_id": None,
-            "stockist_id": None,
-            "hospital_id": None,
-            "plan_date": p_date,
-            "status": status,
-            "priority": "HIGH" if i % 2 == 0 else "MEDIUM",
-            "visit_purpose": "Product detailing & sample distribution" if i % 2 == 0 else "Monthly review & feedback",
-            "client_uuid": f"seed-pv-doc-{doc.id}-{p_date.isoformat()}-{user.id}",
-        })
-
-    # 2. Chemist Planned Visits (35 records)
-    for i in range(min(35, len(chemists))):
-        chm = chemists[i]
-        user = users[(i + 3) % len(users)]
-        offset = (i % 7) - 3
-        p_date = today + timedelta(days=offset)
-        status = "COMPLETED" if offset < 0 else "PLANNED"
-        visit_plans.append({
-            "user_id": user.id,
-            "customer_type": "CHEMIST",
-            "doctor_id": None,
-            "chemist_id": chm.id,
-            "stockist_id": None,
-            "hospital_id": None,
-            "plan_date": p_date,
-            "status": status,
-            "priority": "MEDIUM",
-            "visit_purpose": "Stock movement reconciliation & relationship review",
-            "client_uuid": f"seed-pv-chm-{chm.id}-{p_date.isoformat()}-{user.id}",
-        })
-
-    # 3. Stockist Planned Visits (35 records)
-    for i in range(min(35, len(stockists))):
-        stk = stockists[i]
-        user = users[(i + 7) % len(users)]
-        offset = (i % 7) - 3
-        p_date = today + timedelta(days=offset)
-        status = "COMPLETED" if offset < 0 else "PLANNED"
-        visit_plans.append({
-            "user_id": user.id,
-            "customer_type": "STOCKIST",
-            "doctor_id": None,
-            "chemist_id": None,
-            "stockist_id": stk.id,
-            "hospital_id": None,
-            "plan_date": p_date,
-            "status": status,
-            "priority": "HIGH",
-            "visit_purpose": "Order closing, statement reconciliation & secondary sales review",
-            "client_uuid": f"seed-pv-stk-{stk.id}-{p_date.isoformat()}-{user.id}",
-        })
-
-    # 4. Hospital Planned Visits (35 records)
-    for i in range(min(35, len(hospitals))):
-        hsp = hospitals[i]
-        user = users[(i + 11) % len(users)]
-        offset = (i % 7) - 3
-        p_date = today + timedelta(days=offset)
-        status = "COMPLETED" if offset < 0 else "PLANNED"
-        visit_plans.append({
-            "user_id": user.id,
-            "customer_type": "HOSPITAL",
-            "doctor_id": None,
-            "chemist_id": None,
-            "stockist_id": None,
-            "hospital_id": hsp.id,
-            "plan_date": p_date,
-            "status": status,
-            "priority": "HIGH",
-            "visit_purpose": "Institutional tender review & pharmacy formulary inclusion",
-            "client_uuid": f"seed-pv-hsp-{hsp.id}-{p_date.isoformat()}-{user.id}",
-        })
-
-    pv_mapping = {}
-    for plan in visit_plans:
-        existing = session.query(PlannedVisit).filter(PlannedVisit.client_uuid == plan["client_uuid"]).first()
-        if not existing:
-            pv = PlannedVisit(**plan)
-            session.add(pv)
-            session.flush()
-            pv_mapping[plan["client_uuid"]] = pv.id
-            result.created += 1
-        else:
-            pv_mapping[plan["client_uuid"]] = existing.id
-            result.unchanged += 1
-
     # Generate at least 35 DCR Completed Visits for EACH Customer Type
     dcr_visits = []
 
@@ -137,8 +38,6 @@ def run(session: Session, dev: bool = False) -> SeedResult:
         user = users[i % len(users)]
         day_offset = (i % 5)
         d_date = today - timedelta(days=day_offset)
-        pv_key = f"seed-pv-doc-{doc.id}-{(today + timedelta(days=(i % 7) - 3)).isoformat()}-{user.id}"
-        pv_id = pv_mapping.get(pv_key)
 
         status = "APPROVED" if day_offset > 2 else ("SUBMITTED" if day_offset > 0 else "DRAFT")
 
@@ -149,7 +48,6 @@ def run(session: Session, dev: bool = False) -> SeedResult:
             "chemist_id": None,
             "stockist_id": None,
             "hospital_id": None,
-            "planned_visit_id": pv_id,
             "dcr_date": d_date,
             "call_time": now - timedelta(days=day_offset, hours=(i % 8) + 1),
             "call_duration_minutes": 15 + (i % 15),
@@ -169,8 +67,6 @@ def run(session: Session, dev: bool = False) -> SeedResult:
         user = users[(i + 3) % len(users)]
         day_offset = (i % 5)
         d_date = today - timedelta(days=day_offset)
-        pv_key = f"seed-pv-chm-{chm.id}-{(today + timedelta(days=(i % 7) - 3)).isoformat()}-{user.id}"
-        pv_id = pv_mapping.get(pv_key)
 
         dcr_visits.append({
             "user_id": user.id,
@@ -179,7 +75,6 @@ def run(session: Session, dev: bool = False) -> SeedResult:
             "chemist_id": chm.id,
             "stockist_id": None,
             "hospital_id": None,
-            "planned_visit_id": pv_id,
             "dcr_date": d_date,
             "call_time": now - timedelta(days=day_offset, hours=(i % 6) + 2),
             "call_duration_minutes": 12 + (i % 8),
@@ -199,8 +94,6 @@ def run(session: Session, dev: bool = False) -> SeedResult:
         user = users[(i + 7) % len(users)]
         day_offset = (i % 4)
         d_date = today - timedelta(days=day_offset)
-        pv_key = f"seed-pv-stk-{stk.id}-{(today + timedelta(days=(i % 7) - 3)).isoformat()}-{user.id}"
-        pv_id = pv_mapping.get(pv_key)
 
         dcr_visits.append({
             "user_id": user.id,
@@ -209,7 +102,6 @@ def run(session: Session, dev: bool = False) -> SeedResult:
             "chemist_id": None,
             "stockist_id": stk.id,
             "hospital_id": None,
-            "planned_visit_id": pv_id,
             "dcr_date": d_date,
             "call_time": now - timedelta(days=day_offset, hours=3),
             "call_duration_minutes": 30 + (i % 15),
@@ -229,8 +121,6 @@ def run(session: Session, dev: bool = False) -> SeedResult:
         user = users[(i + 11) % len(users)]
         day_offset = (i % 4)
         d_date = today - timedelta(days=day_offset)
-        pv_key = f"seed-pv-hsp-{hsp.id}-{(today + timedelta(days=(i % 7) - 3)).isoformat()}-{user.id}"
-        pv_id = pv_mapping.get(pv_key)
 
         dcr_visits.append({
             "user_id": user.id,
@@ -239,7 +129,6 @@ def run(session: Session, dev: bool = False) -> SeedResult:
             "chemist_id": None,
             "stockist_id": None,
             "hospital_id": hsp.id,
-            "planned_visit_id": pv_id,
             "dcr_date": d_date,
             "call_time": now - timedelta(days=day_offset, hours=4),
             "call_duration_minutes": 25 + (i % 10),

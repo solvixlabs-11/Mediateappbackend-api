@@ -28,7 +28,6 @@ from tests.test_customer_isolation import (  # noqa: F401  (fixtures are collect
     _listed,
     _make,
     _open,
-    _plan,
     _remove_territory_masters_created_here,
     _visit,
     team,
@@ -243,7 +242,6 @@ def test_previous_mr_cannot_start_new_work_but_history_stays_readable(client: Te
     visit_id = visit.json()["id"]
     _assign_customer(client, team.admin, "DOCTOR", cid, team.id_b)  # reassigned to MR B
     assert _visit(client, team.mr_a, "DOCTOR", cid).status_code == 403
-    assert _plan(client, team.mr_a, "DOCTOR", cid).status_code == 403
     assert _follow_up(client, team.mr_a, "DOCTOR", cid).status_code == 403
     assert _visit(client, team.mr_b, "DOCTOR", cid).status_code in (200, 201)
     old = client.get(f"/api/v1/dcr/visits/{visit_id}", headers=team.mr_a)  # the old record is untouched
@@ -343,7 +341,6 @@ def test_full_assignment_lifecycle_across_the_team(client: TestClient, team: Tea
 
     assert cid in near(team.mr_a) and cid in near(team.mgr_a) and cid not in near(team.mr_b) and cid not in near(team.mgr_b)
     visit_id = _visit(client, team.mr_a, "DOCTOR", cid).json()["id"]
-    assert _plan(client, team.mr_a, "DOCTOR", cid).status_code in (200, 201)
     assert _open(client, team.mgr_a, "DOCTOR", cid).status_code == 200
     for h in (team.mr_b, team.mr_c, team.mgr_b):
         assert _open(client, h, "DOCTOR", cid).status_code == 403

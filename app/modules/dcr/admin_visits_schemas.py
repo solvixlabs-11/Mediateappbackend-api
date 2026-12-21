@@ -55,7 +55,6 @@ class DeleteVisitsExecuteResponse(BaseModel):
     """Execution summary of deleted visits and side effect rollbacks."""
 
     deleted_count: int
-    planned_visits_reverted: int
     follow_ups_cancelled: int
     deletion_token: str
     message: str
@@ -73,6 +72,5 @@ class RestoreVisitsResponse(BaseModel):
     """Execution summary of restored visits."""
 
     restored_count: int
-    planned_visits_restored: int
     follow_ups_restored: int
     message: str

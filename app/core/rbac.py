@@ -58,7 +58,6 @@ MR_SUBMIT: frozenset[tuple[str, str]] = frozenset(
         ("POST", "/attendance/pending-punch-out"),  # close a forgotten previous day (own record only)
         ("POST", "/dcr/visits"),
         ("POST", "/dcr/visits/{}/photo"),
-        ("POST", "/dcr/plans"),
         ("POST", "/dcr/follow-ups"),
         ("POST", "/dcr/follow-ups/{}/complete"),
         ("POST", "/leaves"),

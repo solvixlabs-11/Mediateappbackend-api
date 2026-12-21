@@ -1,7 +1,7 @@
 """Test suite for Wave W7 backend features.
 
 Features tested:
-1. Delete My Visits: preview token, atomic soft-delete, side-effect rollbacks (planned visits & follow-ups), restore window.
+1. Delete My Visits: preview token, atomic soft-delete, follow-up side effects, restore window.
 2. Tour Plan Lock: cutoff enforcement, scope checks, admin override, lock & unlock lifecycle.
 """
 
@@ -10,7 +10,7 @@ from datetime import date
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
-from app.modules.dcr.models import DcrVisit, FollowUp, PlannedVisit
+from app.modules.dcr.models import DcrVisit, FollowUp
 from app.modules.users.models import User
 from tests.auth_helpers import sign_in
 
@@ -23,27 +23,17 @@ def get_token(client: TestClient, email: str = "admin@mediatehealthcare.com", pa
 
 
 def test_delete_my_visits_with_side_effects_and_restore(client: TestClient, db_session: Session) -> None:
-    """Test preview token, soft-delete with rollback of planned visit & follow-up, and restore."""
+    """Test preview token, soft-delete with follow-up cancellation, and restore."""
     admin_token = get_token(client)
     headers = {"Authorization": f"Bearer {admin_token}"}
 
     user = db_session.query(User).filter(User.email == "admin@mediatehealthcare.com").first()
 
-    # Create linked PlannedVisit, DcrVisit, and FollowUp
-    planned = PlannedVisit(
-        user_id=user.id,
-        plan_date=date(2026, 11, 20),
-        customer_type="DOCTOR",
-        status="COMPLETED",
-    )
-    db_session.add(planned)
-    db_session.flush()
-
+    # Create a DcrVisit and its FollowUp
     visit = DcrVisit(
         user_id=user.id,
         dcr_date=date(2026, 11, 20),
         customer_type="DOCTOR",
-        planned_visit_id=planned.id,
         status="SUBMITTED",
     )
     db_session.add(visit)
@@ -81,16 +71,14 @@ def test_delete_my_visits_with_side_effects_and_restore(client: TestClient, db_s
     assert del_res.status_code == 200
     del_data = del_res.json()
     assert del_data["deleted_count"] >= 1
-    assert del_data["planned_visits_reverted"] >= 1
+    assert "planned_visits_reverted" not in del_data
     assert del_data["follow_ups_cancelled"] >= 1
 
     # Verify database state after soft delete
     db_session.refresh(visit)
-    db_session.refresh(planned)
     db_session.refresh(follow_up)
     assert visit.deleted_at is not None
     assert visit.deletion_token == token
-    assert planned.status == "PLANNED"  # Reverted back
     assert follow_up.status == "CANCELLED"  # Cancelled
 
     # 3. Token reuse should fail
@@ -112,10 +100,9 @@ def test_delete_my_visits_with_side_effects_and_restore(client: TestClient, db_s
     assert rest_data["restored_count"] >= 1
 
     db_session.refresh(visit)
-    db_session.refresh(planned)
     db_session.refresh(follow_up)
     assert visit.deleted_at is None
-    assert planned.status == "COMPLETED"
+    assert "planned_visits_restored" not in rest_data
     assert follow_up.status == "PENDING"
 
 
