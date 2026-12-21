@@ -2,17 +2,19 @@
 
 from __future__ import annotations
 
-import datetime as dt
 import uuid
 
 from fastapi.testclient import TestClient
 
+from app.core.timezone import ist_today
 from tests.test_rbac_policy import PUNE, _assign, _create_user
+from tests.visit_helpers import punch_in
 
-TODAY = dt.date.today().isoformat()
+TODAY = ist_today().isoformat()
 
 
 def _visit(client: TestClient, headers: dict[str, str], **extra):
+    punch_in(client, headers, latitude=PUNE["latitude"], longitude=PUNE["longitude"])
     body = {
         "dcr_date": TODAY,
         "customer_type": "DOCTOR",

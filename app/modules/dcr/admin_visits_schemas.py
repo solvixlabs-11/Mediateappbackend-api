@@ -72,5 +72,6 @@ class RestoreVisitsResponse(BaseModel):
     """Execution summary of restored visits."""
 
     restored_count: int
+    skipped_expired: int = Field(default=0, description="Visits not restored: deleted more than 30 days ago")
     follow_ups_restored: int
     message: str

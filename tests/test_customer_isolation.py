@@ -29,6 +29,7 @@ from tests.legacy_tours import legacy_tour
 from tests.test_customer_scope import SPOT, _give, _territory
 from tests.test_rbac_policy import _assign
 from tests.test_security_phase1 import _create_user
+from tests.visit_helpers import punch_in
 
 TODAY = ist_today().isoformat()
 TOMORROW = (ist_today() + dt.timedelta(days=1)).isoformat()
@@ -66,7 +67,9 @@ def _listed(client: TestClient, headers: dict[str, str], ctype: str) -> set[int]
         skip += 100
 
 
-def _visit(client: TestClient, headers: dict[str, str], ctype: str, cid: int, **extra):
+def _visit(client: TestClient, headers: dict[str, str], ctype: str, cid: int, *, punch_in_first: bool = True, **extra):
+    if punch_in_first:  # a visit needs the day's punch-in (repeat calls the same day are a no-op 409)
+        punch_in(client, headers)
     body = {
         "dcr_date": TODAY, "customer_type": ctype, TYPES[ctype][1]: cid,
         "latitude": SPOT["latitude"], "longitude": SPOT["longitude"], "location_accuracy": 12.0,
@@ -237,6 +240,7 @@ def test_last_visit_lookup_follows_the_same_rule(client: TestClient, team: Team)
 def test_customer_type_must_match_the_id_supplied(client: TestClient, team: Team) -> None:
     doc = _make(client, team.mr_a, "DOCTOR")
     chm = _make(client, team.mr_a, "CHEMIST")
+    punch_in(client, team.mr_a)  # the valid visit below needs the day's punch-in
     # a DOCTOR request that carries a chemist id, and a request with two ids, are both malformed
     bodies = {
         "/api/v1/dcr/visits": {"dcr_date": TODAY, **SPOT},

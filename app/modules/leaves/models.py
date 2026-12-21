@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from datetime import date, datetime
 
-from sqlalchemy import Date, DateTime, Float, ForeignKey, Integer, String, Text
+from sqlalchemy import Date, DateTime, Float, ForeignKey, Index, Integer, String, Text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base
@@ -14,6 +14,8 @@ class LeaveBalance(Base):
     """Annual leave entitlement and remaining balances per user."""
 
     __tablename__ = "leave_balances"
+    # One balance row per user per year (migration e1a2b3c4d5f6)
+    __table_args__ = (Index("uq_leave_balances_user_year", "user_id", "year", unique=True),)
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
     user_id: Mapped[int] = mapped_column(

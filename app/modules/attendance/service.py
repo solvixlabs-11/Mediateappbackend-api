@@ -5,6 +5,7 @@
 from datetime import date, datetime, timedelta
 
 from fastapi import HTTPException, status
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
@@ -247,6 +248,21 @@ class AttendanceService:
         # Device posture (blocked device, Developer Options, root, emulator) and GPS plausibility
         enforce_device_posture(self.db, user, "Attendance check-in")
         self._enforce_gps(user, "ATTENDANCE_IN", payload, at=punch_at)
+        # The GPS evidence was committed above, which ended the row lock: take it again and re-check, so a
+        # double tap or a network retry that waited on the lock cannot create a second row for the same day.
+        lock_user(self.db, user.id)
+        if payload.client_uuid:
+            replay = self.repo.get_by_client_uuid(payload.client_uuid, user.id)
+            if replay:
+                mapped = self._map_response(replay, user)
+                if mapped:
+                    return mapped
+        again = self.repo.get_by_date(user.id, target_date)
+        if again and again.check_in_time:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail=f"Attendance check-in already recorded for {target_date}.",
+            )
 
         now = punch_at
         self._log_offline(user, "ATTENDANCE_IN", payload, now)
@@ -272,7 +288,14 @@ class AttendanceService:
             summary=f"Check-in recorded for {user.full_name} at {format_ist(now, '%I:%M:%S %p')} IST (mock={payload.mock_location_flag})",
             channel="MOBILE",
         )
-        self.db.commit()
+        try:
+            self.db.commit()
+        except IntegrityError:  # uq_attendances_user_date: a parallel request won the race
+            self.db.rollback()
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail=f"Attendance check-in already recorded for {target_date}.",
+            ) from None
         self.db.refresh(attendance)
         res = self._map_response(attendance, user)
         if not res:
@@ -281,6 +304,7 @@ class AttendanceService:
 
     def check_out(self, payload: AttendanceCheckOutRequest, user: User) -> AttendanceResponse:
         """Record end-of-day check-out."""
+        lock_user(self.db, user.id)  # two check-outs at once must not both write
         punch_at = self._punch_time(payload)
         # An offline punch-out belongs to the day it was made (23:50 synced at 00:10 closes yesterday).
         today = to_ist(punch_at).date()
@@ -305,6 +329,13 @@ class AttendanceService:
 
         enforce_device_posture(self.db, user, "Attendance check-out")
         self._enforce_gps(user, "ATTENDANCE_OUT", payload, at=punch_at)
+        # The GPS commit ended the lock: take it again; if a parallel check-out finished meanwhile, return it.
+        lock_user(self.db, user.id)
+        self.db.refresh(existing)
+        if existing.check_out_time:
+            mapped = self._map_response(existing, user)
+            if mapped:
+                return mapped
 
         now = punch_at
         self._log_offline(user, "ATTENDANCE_OUT", payload, now)

@@ -5,7 +5,7 @@ Features tested:
 2. Tour Plan Lock: cutoff enforcement, scope checks, admin override, lock & unlock lifecycle.
 """
 
-from datetime import date
+from datetime import UTC, date, datetime, timedelta
 
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
@@ -47,7 +47,12 @@ def test_delete_my_visits_with_side_effects_and_restore(client: TestClient, db_s
         title="Collect order payment",
         status="PENDING",
     )
-    db_session.add(follow_up)
+    # Bug 9: finished work and the MR's own cancellations must survive a delete + restore unchanged
+    done = FollowUp(user_id=user.id, customer_type="DOCTOR", dcr_visit_id=visit.id, due_date=date(2026, 11, 22),
+                    title="Brochure delivered", status="COMPLETED")
+    dropped = FollowUp(user_id=user.id, customer_type="DOCTOR", dcr_visit_id=visit.id, due_date=date(2026, 11, 23),
+                       title="Not needed any more", status="CANCELLED")
+    db_session.add_all([follow_up, done, dropped])
     db_session.commit()
 
     # 1. Preview deletion
@@ -72,14 +77,17 @@ def test_delete_my_visits_with_side_effects_and_restore(client: TestClient, db_s
     del_data = del_res.json()
     assert del_data["deleted_count"] >= 1
     assert "planned_visits_reverted" not in del_data
-    assert del_data["follow_ups_cancelled"] >= 1
+    assert del_data["follow_ups_cancelled"] == 1  # only the PENDING one
+    batch = del_data["deletion_token"]
+    assert batch.startswith("DEL-")
 
     # Verify database state after soft delete
-    db_session.refresh(visit)
-    db_session.refresh(follow_up)
+    for row in (visit, follow_up, done, dropped):
+        db_session.refresh(row)
     assert visit.deleted_at is not None
-    assert visit.deletion_token == token
-    assert follow_up.status == "CANCELLED"  # Cancelled
+    assert visit.deletion_token == batch
+    assert follow_up.status == "CANCELLED"  # Cancelled by the delete
+    assert done.status == "COMPLETED"  # finished work is not touched
 
     # 3. Token reuse should fail
     repeat_res = client.post(
@@ -92,18 +100,81 @@ def test_delete_my_visits_with_side_effects_and_restore(client: TestClient, db_s
     # 4. Restore visits
     restore_res = client.post(
         "/api/v1/admin/visits/restore",
-        json={"deletion_token": token, "reason": "Accidental deletion restored"},
+        json={"deletion_token": batch, "reason": "Accidental deletion restored"},
         headers=headers,
     )
     assert restore_res.status_code == 200
     rest_data = restore_res.json()
-    assert rest_data["restored_count"] >= 1
+    assert rest_data["restored_count"] == 1
+    assert rest_data["follow_ups_restored"] == 1
 
-    db_session.refresh(visit)
-    db_session.refresh(follow_up)
+    for row in (visit, follow_up, done, dropped):
+        db_session.refresh(row)
     assert visit.deleted_at is None
     assert "planned_visits_restored" not in rest_data
-    assert follow_up.status == "PENDING"
+    assert follow_up.status == "PENDING"  # re-opened: this delete had cancelled it
+    assert done.status == "COMPLETED"
+    assert dropped.status == "CANCELLED"  # the MR's own cancellation is kept
+
+
+def test_delete_refuses_when_the_previewed_set_changed(client: TestClient, db_session: Session) -> None:
+    """Bug 9c: confirm never deletes a visit the admin did not see in the preview (and the token is not memory-bound)."""
+    headers = {"Authorization": f"Bearer {get_token(client)}"}
+    user = db_session.query(User).filter(User.email == "admin@mediatehealthcare.com").first()
+    db_session.add(DcrVisit(user_id=user.id, dcr_date=date(2026, 10, 5), customer_type="DOCTOR", status="SUBMITTED"))
+    db_session.commit()
+    flt = {"employee_ids": [user.id], "start_date": "2026-10-01", "end_date": "2026-10-31"}
+    prev = client.post("/api/v1/admin/visits/delete-preview", json=flt, headers=headers).json()
+    assert prev["total_matching_visits"] == 1
+
+    # A visit recorded after the preview is never included: the preview's set is fixed by the token
+    late = DcrVisit(user_id=user.id, dcr_date=date(2026, 10, 6), customer_type="DOCTOR", status="SUBMITTED")
+    db_session.add(late)
+    db_session.commit()
+    res = client.post("/api/v1/admin/visits/delete",
+                      json={"preview_token": prev["preview_token"], "reason": "Cleaning October"}, headers=headers)
+    assert res.status_code == 200, res.text
+    assert res.json()["deleted_count"] == 1
+    db_session.refresh(late)
+    assert late.deleted_at is None
+
+    # A set that shrank since the preview is refused (409), and a tampered token is rejected (400)
+    db_session.add(DcrVisit(user_id=user.id, dcr_date=date(2026, 9, 5), customer_type="DOCTOR", status="SUBMITTED"))
+    db_session.add(DcrVisit(user_id=user.id, dcr_date=date(2026, 9, 6), customer_type="DOCTOR", status="SUBMITTED"))
+    db_session.commit()
+    flt = {"employee_ids": [user.id], "start_date": "2026-09-01", "end_date": "2026-09-30"}
+    prev = client.post("/api/v1/admin/visits/delete-preview", json=flt, headers=headers).json()
+    one = db_session.query(DcrVisit).filter(DcrVisit.dcr_date == date(2026, 9, 5)).first()
+    one.deleted_at = datetime.now(UTC)
+    db_session.commit()
+    res = client.post("/api/v1/admin/visits/delete",
+                      json={"preview_token": prev["preview_token"], "reason": "Cleaning September"}, headers=headers)
+    assert res.status_code == 409, res.text
+    bad = prev["preview_token"][:-2] + ("00" if not prev["preview_token"].endswith("00") else "11")
+    res = client.post("/api/v1/admin/visits/delete",
+                      json={"preview_token": bad, "reason": "Cleaning September"}, headers=headers)
+    assert res.status_code == 400
+
+
+def test_restore_reports_only_what_it_restored(client: TestClient, db_session: Session) -> None:
+    """Bug 9b: visits past the 30-day window are skipped and the reply says so."""
+    headers = {"Authorization": f"Bearer {get_token(client)}"}
+    user = db_session.query(User).filter(User.email == "admin@mediatehealthcare.com").first()
+    now = datetime.now(UTC)
+    fresh = DcrVisit(user_id=user.id, dcr_date=date(2026, 8, 1), customer_type="DOCTOR", status="SUBMITTED",
+                     deleted_at=now - timedelta(days=2), deletion_token="DEL-TESTBATCH")
+    old = DcrVisit(user_id=user.id, dcr_date=date(2026, 8, 2), customer_type="DOCTOR", status="SUBMITTED",
+                   deleted_at=now - timedelta(days=45), deletion_token="DEL-TESTBATCH")
+    db_session.add_all([fresh, old])
+    db_session.commit()
+    res = client.post("/api/v1/admin/visits/restore", json={"deletion_token": "DEL-TESTBATCH"}, headers=headers)
+    assert res.status_code == 200, res.text
+    body = res.json()
+    assert (body["restored_count"], body["skipped_expired"]) == (1, 1)
+    assert "1 visit(s) were not restored" in body["message"]
+    # Only expired visits left: nothing can be restored, and the reply says why
+    res = client.post("/api/v1/admin/visits/restore", json={"deletion_token": "DEL-TESTBATCH"}, headers=headers)
+    assert res.status_code == 409
 
 
 def test_tour_plan_lock_enforcement_and_admin_override(client: TestClient, db_session: Session) -> None:

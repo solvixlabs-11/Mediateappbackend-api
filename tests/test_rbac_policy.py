@@ -18,13 +18,15 @@ from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
 from app.core import rbac
+from app.core.timezone import ist_today
 from app.main import app
 from app.modules.common.models import AuditLog
 from tests.legacy_tours import legacy_tour
 from tests.test_security_phase1 import _create_user, _submit_leave
+from tests.visit_helpers import punch_in
 
 PUNE = {"latitude": 18.5204, "longitude": 73.8567, "accuracy": 12.0}
-TODAY = dt.date.today().isoformat()
+TODAY = ist_today().isoformat()
 
 
 @dataclass
@@ -52,6 +54,7 @@ def _assign(client: TestClient, admin: dict[str, str], mr_id: int, mgr_id: int) 
 
 
 def _visit(client: TestClient, headers: dict[str, str]) -> int:
+    punch_in(client, headers, latitude=PUNE["latitude"], longitude=PUNE["longitude"])
     res = client.post(
         "/api/v1/dcr/visits",
         headers=headers,

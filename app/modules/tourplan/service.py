@@ -679,6 +679,12 @@ class TourPlanService:
             # Visits, refusal records and deviations keep their history but lose the link to a date that no
             # longer exists (the foreign keys have no ON DELETE action: SQL Server rejects multiple cascade paths).
             ids = [row.id for row in dropped]
+            # Visits that had an on/off-plan verdict now have no plan day behind them: they become off plan
+            # (NO_APPROVED_PLAN, the reason a new visit on a date without a plan day gets). Visits without a verdict
+            # (hospitals, admin) only lose the link. Before, they kept is_off_plan = 0 and looked on plan.
+            self.db.query(DcrVisit).filter(DcrVisit.plan_entry_id.in_(ids), DcrVisit.is_off_plan.isnot(None)).update(
+                {DcrVisit.plan_entry_id: None, DcrVisit.is_off_plan: True, DcrVisit.off_plan_reason: "NO_APPROVED_PLAN"},
+                synchronize_session=False)
             self.db.query(DcrVisit).filter(DcrVisit.plan_entry_id.in_(ids)).update(
                 {DcrVisit.plan_entry_id: None}, synchronize_session=False)
             self.db.query(TpVisitRejection).filter(TpVisitRejection.plan_entry_id.in_(ids)).update(

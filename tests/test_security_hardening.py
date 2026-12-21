@@ -15,6 +15,7 @@ from sqlalchemy.orm import Session
 from app.core import http_security
 from app.core.config import get_settings
 from app.core.security import create_access_token
+from app.core.timezone import ist_today
 from app.modules.security.events import SecurityEventService
 from app.modules.security.models import GpsEvidence, SecurityEvent
 from tests.auth_helpers import create_account, sign_in
@@ -307,7 +308,7 @@ def test_developer_options_block_attendance_and_visits(
     assert blocked.headers.get("X-Error-Code") == "DEVICE_DEVELOPER_OPTIONS_ENABLED"
     visit = client.post(
         "/api/v1/dcr/visits",
-        json={"dcr_date": datetime.now(UTC).date().isoformat(), "customer_type": "DOCTOR", **PUNE,
+        json={"dcr_date": ist_today().isoformat(), "customer_type": "DOCTOR", **PUNE,
               "location_accuracy": 10},
         headers=headers,
     )

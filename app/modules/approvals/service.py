@@ -5,6 +5,7 @@ from __future__ import annotations
 from fastapi import HTTPException, status
 from sqlalchemy.orm import Session
 
+from app.core.locking import lock_user
 from app.modules.approvals.models import ApprovalRequest
 from app.modules.approvals.repository import ApprovalRepository
 from app.modules.approvals.schemas import (
@@ -14,7 +15,9 @@ from app.modules.approvals.schemas import (
     ApprovalRequestResponse,
 )
 from app.modules.audit.service import AuditService
-from app.modules.leaves.models import LeaveBalance, LeaveRequest
+from app.modules.leaves.models import LeaveRequest
+from app.modules.leaves.repository import LeaveRepository
+from app.modules.leaves.service import BALANCE_FIELD
 from app.modules.notifications.events import notify_once
 from app.modules.tours.models import TourProgram
 from app.modules.users.models import ManagerMRAssignment, User
@@ -254,6 +257,20 @@ class ApprovalService:
                 detail="The underlying request is no longer awaiting approval.",
             )
 
+        # BR-10: an approval deducts the leave's full days, so the balance must cover them (no silent cap at 0).
+        balance = None
+        if isinstance(entity, LeaveRequest) and decision == "APPROVED" and entity.leave_type in BALANCE_FIELD:
+            lock_user(self.db, entity.user_id)
+            balance = LeaveRepository(self.db).get_or_create_balance(entity.user_id, entity.start_date.year)
+            have = getattr(balance, BALANCE_FIELD[entity.leave_type])
+            if entity.days_count > have:
+                self.db.rollback()
+                raise HTTPException(
+                    status_code=status.HTTP_409_CONFLICT,
+                    detail=f"Not enough {entity.leave_type.lower()} leave balance: {have:g} day(s) left, this leave "
+                           f"needs {entity.days_count:g}. Reject it, or ask the employee to apply for fewer days.",
+                )
+
         # Atomic PENDING -> final transition: a concurrent duplicate loses with 409.
         updated = (
             self.db.query(ApprovalRequest)
@@ -277,29 +294,10 @@ class ApprovalService:
         entity.status = decision
         entity.rejection_reason = payload.comments if decision == "REJECTED" else None
 
-        # BR-10: Deduct leave balance upon approval
-        if isinstance(entity, LeaveRequest) and decision == "APPROVED":
-            balance = (
-                self.db.query(LeaveBalance)
-                .filter(
-                    LeaveBalance.user_id == entity.user_id,
-                    LeaveBalance.year == entity.start_date.year,
-                )
-                .first()
-            )
-            if balance:
-                if entity.leave_type == "CASUAL":
-                    balance.casual_leave_balance = max(
-                        0.0, balance.casual_leave_balance - entity.days_count
-                    )
-                elif entity.leave_type == "SICK":
-                    balance.sick_leave_balance = max(
-                        0.0, balance.sick_leave_balance - entity.days_count
-                    )
-                elif entity.leave_type == "EARNED":
-                    balance.earned_leave_balance = max(
-                        0.0, balance.earned_leave_balance - entity.days_count
-                    )
+        # BR-10: Deduct the leave's full days (checked above); cancelling gives back exactly this amount
+        if balance is not None:
+            field = BALANCE_FIELD[entity.leave_type]
+            setattr(balance, field, getattr(balance, field) - entity.days_count)
 
         AuditService.record(
             self.db,

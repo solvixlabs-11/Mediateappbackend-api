@@ -92,7 +92,7 @@ def test_tour_plan_report_counts_visits_and_off_plan_visits(
     assert (row["visits"], row["off_plan_visits"]) == (2, 1)
 
 
-def test_dropping_a_plan_date_keeps_the_visit_and_clears_its_link(client: TestClient, team: Team) -> None:
+def test_dropping_a_plan_date_keeps_the_visit_and_makes_it_off_plan(client: TestClient, team: Team) -> None:
     (a1,) = _areas(1)
     _give(client, team.admin, team.id_a, a1)
     today = ist_today()
@@ -105,7 +105,7 @@ def test_dropping_a_plan_date_keeps_the_visit_and_clears_its_link(client: TestCl
     put = client.put(f"{API}/admin/{team.id_a}/{today.year}/{today.month}", headers=team.admin,
                      json={"entries": [_entry(other.isoformat(), a1)], "remarks": "moved"})
     assert put.status_code == 200, put.text  # the foreign key does not block removing today's date
-    assert _tags(vid) == (None, a1, False, None)  # visit kept, history of its verdict kept, link cleared
+    assert _tags(vid) == (None, a1, True, "NO_APPROVED_PLAN")  # visit kept; no plan day behind it any more
 
 
 def test_migration_adds_nullable_columns_without_touching_existing_visits(tmp_path: Path) -> None:

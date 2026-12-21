@@ -5,9 +5,11 @@ from __future__ import annotations
 from datetime import date
 
 from fastapi import HTTPException, status
+from sqlalchemy import func
 from sqlalchemy.orm import Session
 
-from app.core.locking import lock_user
+from app.core.locking import lock_row, lock_user
+from app.core.timezone import ist_today
 from app.core.visibility import visible_user_ids
 from app.modules.approvals.models import ApprovalRequest
 from app.modules.approvals.repository import ApprovalRepository
@@ -20,6 +22,36 @@ from app.modules.leaves.schemas import (
 )
 from app.modules.notifications.events import approver_ids_for, notify_once
 from app.modules.users.models import User
+
+BALANCE_FIELD = {
+    "CASUAL": "casual_leave_balance",
+    "SICK": "sick_leave_balance",
+    "EARNED": "earned_leave_balance",
+}
+
+
+def leave_days(start: date, end: date, requested: float | None) -> float:
+    """Days a leave takes from the balance, decided by the server (owner decision: calendar days, Sundays included).
+
+    A one-day leave may be a half day (0.5); any longer leave counts every date from start to end. The number typed
+    in the app is not trusted (a 10-day leave sent as "1 day" used to deduct 1)."""
+    if end == start:
+        return 0.5 if requested is not None and requested <= 0.5 else 1.0
+    return float((end - start).days + 1)
+
+
+def pending_days(db: Session, user_id: int, leave_type: str, year: int, exclude_id: int | None = None) -> float:
+    """Days already asked for in PENDING leaves of this type and year; they are reserved against the balance."""
+    q = db.query(func.coalesce(func.sum(LeaveRequest.days_count), 0.0)).filter(
+        LeaveRequest.user_id == user_id,
+        LeaveRequest.leave_type == leave_type,
+        LeaveRequest.status == "PENDING",
+        LeaveRequest.start_date >= date(year, 1, 1),
+        LeaveRequest.start_date <= date(year, 12, 31),
+    )
+    if exclude_id is not None:
+        q = q.filter(LeaveRequest.id != exclude_id)
+    return float(q.scalar() or 0.0)
 
 
 class LeaveService:
@@ -49,7 +81,7 @@ class LeaveService:
 
     def get_balances(self, user: User, year: int | None = None) -> LeaveBalanceResponse:
         """Fetch current annual leave balances."""
-        target_year = year or date.today().year
+        target_year = year or ist_today().year
         bal = self.repo.get_or_create_balance(user.id, target_year)
         self.db.commit()
         self.db.refresh(bal)
@@ -92,19 +124,19 @@ class LeaveService:
                 detail="Leave type must be 'CASUAL', 'SICK', or 'EARNED'.",
             )
 
+        days = leave_days(payload.start_date, payload.end_date, payload.days_count)
         bal = self.repo.get_or_create_balance(user.id, payload.start_date.year)
-        available = (
-            bal.casual_leave_balance
-            if l_type == "CASUAL"
-            else bal.sick_leave_balance
-            if l_type == "SICK"
-            else bal.earned_leave_balance
-        )
+        balance = getattr(bal, BALANCE_FIELD[l_type])
+        reserved = pending_days(self.db, user.id, l_type, payload.start_date.year)
+        available = balance - reserved
 
-        if payload.days_count > available:
+        if days > available:
+            detail = f"Insufficient {l_type} leave balance. Available: {available:g} day(s)"
+            if reserved:
+                detail += f" ({balance:g} minus {reserved:g} already requested in pending leaves)"
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
-                detail=f"Insufficient {l_type} leave balance. Available: {available} days.",
+                detail=detail + f"; this leave needs {days:g}.",
             )
 
         leave = self.repo.create(
@@ -112,7 +144,7 @@ class LeaveService:
             leave_type=l_type,
             start_date=payload.start_date,
             end_date=payload.end_date,
-            days_count=payload.days_count,
+            days_count=days,
             reason=payload.reason,
             client_uuid=payload.client_uuid,
         )
@@ -148,7 +180,7 @@ class LeaveService:
 
     def cancel_leave(self, leave_id: int, user: User) -> LeaveResponse:
         """Cancel a leave request and restore balance if already approved (BR-10)."""
-        leave = self.repo.get_by_id(leave_id)
+        leave = lock_row(self.db, LeaveRequest, leave_id)  # two cancels at once must not both give days back
         if not leave:
             raise HTTPException(
                 status_code=status.HTTP_404_NOT_FOUND,
@@ -183,15 +215,11 @@ class LeaveService:
             if pending_req:
                 pending_req.status = "CANCELLED"
 
-        # BR-10: Restore deducted balance on cancel
-        if was_approved:
+        # BR-10: give back exactly what the approval deducted (approval deducts the full days_count, never capped)
+        if was_approved and leave.leave_type in BALANCE_FIELD:
             bal = self.repo.get_or_create_balance(leave.user_id, leave.start_date.year)
-            if leave.leave_type == "CASUAL":
-                bal.casual_leave_balance += leave.days_count
-            elif leave.leave_type == "SICK":
-                bal.sick_leave_balance += leave.days_count
-            elif leave.leave_type == "EARNED":
-                bal.earned_leave_balance += leave.days_count
+            field = BALANCE_FIELD[leave.leave_type]
+            setattr(bal, field, getattr(bal, field) + leave.days_count)
 
         self.db.commit()
         self.db.refresh(leave)

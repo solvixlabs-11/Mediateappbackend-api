@@ -2,7 +2,7 @@
 
 from datetime import date, datetime
 
-from sqlalchemy import Boolean, Date, DateTime, Float, ForeignKey, Integer, String, Text
+from sqlalchemy import Boolean, Date, DateTime, Float, ForeignKey, Index, Integer, String, Text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base
@@ -12,6 +12,8 @@ class Attendance(Base):
     """Daily field attendance and check-in / check-out record."""
 
     __tablename__ = "attendances"
+    # One attendance per user per day, also under parallel requests (migration e1a2b3c4d5f6)
+    __table_args__ = (Index("uq_attendances_user_date", "user_id", "date", unique=True),)
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
     user_id: Mapped[int] = mapped_column(

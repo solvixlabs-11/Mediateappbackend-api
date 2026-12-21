@@ -11,6 +11,7 @@ from sqlalchemy.orm import Session
 from app.core.timezone import ist_today
 from app.modules.dcr.models import DcrVisit
 from tests.test_rbac_policy import PUNE, _assign, _create_user
+from tests.visit_helpers import punch_in
 
 TODAY = ist_today().isoformat()
 
@@ -42,6 +43,7 @@ def _stockist(client: TestClient, admin: dict[str, str]) -> int:
 
 def _visit(client: TestClient, headers: dict[str, str], ctype: str, cid: int, **extra):
     key = {"DOCTOR": "doctor_id", "CHEMIST": "chemist_id", "STOCKIST": "stockist_id"}[ctype]
+    punch_in(client, headers, latitude=PUNE["latitude"], longitude=PUNE["longitude"])
     body = {
         "dcr_date": TODAY, "customer_type": ctype, key: cid,
         "latitude": PUNE["latitude"], "longitude": PUNE["longitude"], "location_accuracy": PUNE["accuracy"],

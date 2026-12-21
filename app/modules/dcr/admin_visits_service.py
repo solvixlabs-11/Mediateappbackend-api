@@ -2,14 +2,19 @@
 
 from __future__ import annotations
 
+import base64
+import hashlib
+import hmac
+import json
 import uuid
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from fastapi import HTTPException, status
-from sqlalchemy import desc
+from sqlalchemy import desc, func
 from sqlalchemy.orm import Session, joinedload
 
+from app.core.config import get_settings
 from app.modules.audit.service import AuditService
 from app.modules.customers.naming import doctor_display_name
 from app.modules.dcr.admin_visits_schemas import (
@@ -24,9 +29,40 @@ from app.modules.dcr.admin_visits_schemas import (
 from app.modules.dcr.models import DcrVisit, FollowUp
 from app.modules.users.models import User
 
-# In-memory TTL cache for preview tokens: {token: {"filters": dict, "expires_at": datetime, "count": int}}
-PREVIEW_TOKENS_CACHE: dict[str, dict[str, Any]] = {}
 MAX_DELETION_LIMIT = 5000
+PREVIEW_TTL = timedelta(minutes=15)
+RESTORE_WINDOW_DAYS = 30
+
+
+def _b64(raw: bytes) -> str:
+    return base64.urlsafe_b64encode(raw).decode().rstrip("=")
+
+
+def _unb64(text: str) -> bytes:
+    return base64.urlsafe_b64decode(text + "=" * (-len(text) % 4))
+
+
+def _sign(body: str) -> str:
+    key = get_settings().SECRET_KEY.encode()
+    return hmac.new(key, body.encode(), hashlib.sha256).hexdigest()[:32]
+
+
+def _make_preview_token(data: dict[str, Any]) -> str:
+    """A signed, self-contained preview token: valid on any worker and after a server restart."""
+    body = _b64(json.dumps(data, default=str, separators=(",", ":")).encode())
+    return f"PV-{body}.{_sign(body)}"
+
+
+def _read_preview_token(token: str) -> dict[str, Any] | None:
+    if not token.startswith("PV-") or "." not in token:
+        return None
+    body, sig = token[3:].rsplit(".", 1)
+    if not hmac.compare_digest(sig, _sign(body)):
+        return None
+    try:
+        return json.loads(_unb64(body))
+    except ValueError:
+        return None
 
 
 class AdminVisitsService:
@@ -98,15 +134,17 @@ class AdminVisitsService:
                 )
             )
 
-        token = f"PV-{uuid.uuid4().hex[:12].upper()}"
-        expires_at = datetime.now(UTC) + timedelta(minutes=15)
-
-        PREVIEW_TOKENS_CACHE[token] = {
-            "filters": filters.model_dump(),
+        expires_at = datetime.now(UTC) + PREVIEW_TTL
+        # The token fixes the previewed set: same filters, only visits that already existed (id <= max_id),
+        # and the same count. Confirm refuses if that set changed, so it never deletes a visit the admin did not see.
+        max_id = self.db.query(func.max(DcrVisit.id)).scalar() or 0  # visits recorded later are never included
+        token = _make_preview_token({
+            "filters": filters.model_dump(mode="json"),
+            "max_id": max_id,
             "count": total_count,
-            "expires_at": expires_at,
             "admin_id": admin_user.id,
-        }
+            "exp": int(expires_at.timestamp()),
+        })
 
         return DeleteVisitsPreviewResponse(
             total_matching_visits=total_count,
@@ -122,27 +160,39 @@ class AdminVisitsService:
         admin_user: User,
     ) -> DeleteVisitsExecuteResponse:
         """Execute soft delete in ONE atomic transaction with side-effect reversals (BR-11)."""
-        cached = PREVIEW_TOKENS_CACHE.get(payload.preview_token)
+        cached = _read_preview_token(payload.preview_token)
         now = datetime.now(UTC)
 
-        if not cached or cached.get("expires_at") < now:
+        if not cached or cached.get("exp", 0) < now.timestamp() or cached.get("admin_id") != admin_user.id:
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
                 detail="Deletion preview token has expired or is invalid. Please request a new preview.",
             )
 
         filters = DeleteVisitsPreviewRequest(**cached["filters"])
-        query = self._build_preview_query(filters)
-        visits = query.limit(MAX_DELETION_LIMIT).all()
+        query = self._build_preview_query(filters).filter(DcrVisit.id <= int(cached["max_id"]))
+        visits = query.limit(MAX_DELETION_LIMIT + 1).all()
 
         if not visits:
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
                 detail="No active visits matched the deletion criteria.",
             )
+        if len(visits) > MAX_DELETION_LIMIT:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                detail=f"More than {MAX_DELETION_LIMIT} visits match. Narrow the filters and preview again.",
+            )
+        if len(visits) != int(cached["count"]):
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail=f"The matching visits changed since the preview ({cached['count']} then, {len(visits)} now). "
+                       "Please preview again.",
+            )
 
         follow_ups_cancelled = 0
-        deletion_token = payload.preview_token
+        # The batch id stored on the visits and on the follow-ups this delete cancels (used by restore)
+        deletion_token = f"DEL-{uuid.uuid4().hex[:16].upper()}"
 
         for v in visits:
             v.deleted_at = now
@@ -150,14 +200,16 @@ class AdminVisitsService:
             v.deletion_reason = payload.reason
             v.deletion_token = deletion_token
 
-            # Side effect: Cancel Follow-ups generated by this visit
+            # Side effect: cancel only the still-open follow-ups of this visit. COMPLETED ones are finished work and
+            # stay as they are. Each one cancelled here is tagged with the batch so restore re-opens exactly these.
             follow_ups = (
                 self.db.query(FollowUp)
-                .filter(FollowUp.dcr_visit_id == v.id, FollowUp.status != "CANCELLED")
+                .filter(FollowUp.dcr_visit_id == v.id, FollowUp.status == "PENDING")
                 .all()
             )
             for f in follow_ups:
                 f.status = "CANCELLED"
+                f.deletion_token = deletion_token
                 follow_ups_cancelled += 1
 
         # Audit logging (mandatory for admin destructive operations)
@@ -178,9 +230,6 @@ class AdminVisitsService:
         )
 
         self.db.commit()
-
-        # Remove used token
-        PREVIEW_TOKENS_CACHE.pop(payload.preview_token, None)
 
         return DeleteVisitsExecuteResponse(
             deleted_count=len(visits),
@@ -214,32 +263,50 @@ class AdminVisitsService:
                 detail="No soft-deleted visits found matching the criteria.",
             )
 
-        # Check retention window (e.g., 30 days)
+        # Only visits deleted within the retention window can be restored
         now = datetime.now(UTC)
-        restore_window_days = 30
         follow_ups_restored = 0
+        restored = 0
+        expired = 0
 
         for v in visits:
             if v.deleted_at:
                 # Naive or tz-aware safety
                 del_time = v.deleted_at.replace(tzinfo=UTC) if v.deleted_at.tzinfo is None else v.deleted_at
-                if (now - del_time).days > restore_window_days:
+                if (now - del_time).days > RESTORE_WINDOW_DAYS:
+                    expired += 1
                     continue
 
+            batch = v.deletion_token
             v.deleted_at = None
             v.deleted_by_id = None
             v.deletion_reason = None
             v.deletion_token = None
+            restored += 1
 
-            # Restore Follow-ups status
-            follow_ups = (
-                self.db.query(FollowUp)
-                .filter(FollowUp.dcr_visit_id == v.id, FollowUp.status == "CANCELLED")
-                .all()
+            # Re-open only the follow-ups that this visit's delete cancelled (tagged with its batch). Follow-ups the
+            # MR completed or cancelled themselves keep their status.
+            if batch:
+                follow_ups = (
+                    self.db.query(FollowUp)
+                    .filter(
+                        FollowUp.dcr_visit_id == v.id,
+                        FollowUp.status == "CANCELLED",
+                        FollowUp.deletion_token == batch,
+                    )
+                    .all()
+                )
+                for f in follow_ups:
+                    f.status = "PENDING"
+                    f.deletion_token = None
+                    follow_ups_restored += 1
+
+        if restored == 0:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail=f"None of these {expired} visit(s) can be restored: they were deleted more than "
+                       f"{RESTORE_WINDOW_DAYS} days ago.",
             )
-            for f in follow_ups:
-                f.status = "PENDING"
-                follow_ups_restored += 1
 
         AuditService.record(
             self.db,
@@ -248,17 +315,23 @@ class AdminVisitsService:
             action="RESTORE_MY_VISITS",
             entity_type="dcr_visit",
             entity_id=None,
-            summary=f"Admin restored {len(visits)} field visits. Reason: {payload.reason or 'User requested restore'}",
+            summary=f"Admin restored {restored} field visits. Reason: {payload.reason or 'User requested restore'}",
             after={
-                "restored_count": len(visits),
+                "restored_count": restored,
+                "skipped_expired": expired,
                 "follow_ups_restored": follow_ups_restored,
             },
         )
 
         self.db.commit()
 
+        message = f"Restored {restored} visit(s)."
+        if expired:
+            message += (f" {expired} visit(s) were not restored: they were deleted more than "
+                        f"{RESTORE_WINDOW_DAYS} days ago.")
         return RestoreVisitsResponse(
-            restored_count=len(visits),
+            restored_count=restored,
+            skipped_expired=expired,
             follow_ups_restored=follow_ups_restored,
-            message=f"Successfully restored {len(visits)} visits.",
+            message=message,
         )

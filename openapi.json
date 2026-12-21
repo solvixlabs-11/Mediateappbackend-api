@@ -30956,6 +30956,12 @@
             "type": "integer",
             "title": "Restored Count"
           },
+          "skipped_expired": {
+            "type": "integer",
+            "title": "Skipped Expired",
+            "description": "Visits not restored: deleted more than 30 days ago",
+            "default": 0
+          },
           "follow_ups_restored": {
             "type": "integer",
             "title": "Follow Ups Restored"

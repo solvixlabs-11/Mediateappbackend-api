@@ -71,8 +71,9 @@ class DcrService:
         self._apply_server_time_rules(payload, current_user)
         self._validate_joint_manager(payload, current_user)
 
-        # 1b. Device posture and GPS plausibility (evidence is stored even when the visit is refused)
+        # 1b. Device posture, punch-in, and GPS plausibility (evidence is stored even when the visit is refused)
         enforce_device_posture(self.db, current_user, "Visit submission")
+        self._require_punch_in(payload, current_user)
         if payload.latitude is not None and payload.longitude is not None:
             mock_blocked = False
             if payload.is_mock_location:
@@ -105,19 +106,6 @@ class DcrService:
 
         # 1c. Monthly Tour Plan: when enforcement is on the visit must follow today's approved plan (area, working day)
         TourPlanEnforcement(self.db).check_visit(current_user, payload)
-
-        # 2. Check-in validation rule (BR-03)
-        today_att = self.attendance_repo.get_by_date(current_user.id, payload.dcr_date)
-        if not today_att or not today_att.check_in_time:
-            # Auto-create attendance check-in if missing so MR is never blocked in field
-            self.attendance_repo.create_check_in(
-                user_id=current_user.id,
-                target_date=payload.dcr_date,
-                check_in_time=payload.call_time or datetime.utcnow(),
-                latitude=payload.latitude or 0.0,
-                longitude=payload.longitude or 0.0,
-                remarks="Auto check-in on DCR submit",
-            )
 
         # 3. Customer GPS lookup & Server Geofence calculation (BR-04, BR-05)
         cust_lat: float | None = None
@@ -155,10 +143,8 @@ class DcrService:
                 payload.latitude, payload.longitude, cust_lat, cust_lon
             )
             is_verified = distance_meters <= radius
-        elif payload.latitude is not None and payload.longitude is not None:
-            # Customer has no GPS coords registered; distance is 0 and verified
-            distance_meters = 0.0
-            is_verified = True
+        # A customer without a saved location cannot be checked: the visit stays "not verified" with no distance
+        # (it used to be stored as distance 0 and verified, which raised geofence compliance for unchecked visits).
 
         # 4. Create DCR Visit, tagged with the Monthly Tour Plan day / area (tagging never blocks the visit)
         plan_tags = TourPlanEnforcement(self.db).plan_tags(current_user, payload.dcr_date, payload)
@@ -488,15 +474,31 @@ class DcrService:
         role = current_user.role.code if current_user.role else ""
         if role not in ("MR", "MANAGER"):
             return
-        # "Today" is the calendar date of the server clock in IST; the UTC / server-local date is accepted as well so
-        # a call made around midnight (or in a differently configured environment) is not refused for a time-zone reason.
-        if payload.dcr_date not in {ist_today(), datetime.utcnow().date(), date.today()}:
+        # "Today" is the IST calendar date only. Accepting the UTC or server-local date as well let a visit made
+        # between 00:00 and 05:30 IST be filed under yesterday.
+        if payload.dcr_date != ist_today():
             raise HTTPException(
                 status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
                 detail="A visit can only be recorded for today's date.",
                 headers={"X-Error-Code": "VISIT_DATE_NOT_TODAY"},
             )
         payload.call_time = datetime.utcnow()
+
+    def _require_punch_in(self, payload: DcrVisitCreate, current_user: User) -> None:
+        """An MR or Manager must have punched in for the visit's day; a visit never creates attendance.
+
+        The old automatic check-in stored 0.0/0.0 coordinates and skipped the device, GPS and
+        "punch out the previous day first" checks of a real punch-in. Admin entries (data corrections) need none."""
+        role = current_user.role.code if current_user.role else ""
+        if role not in ("MR", "MANAGER"):
+            return
+        att = self.attendance_repo.get_by_date(current_user.id, payload.dcr_date)
+        if att is None or att.check_in_time is None:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="Please punch in for today before recording a visit.",
+                headers={"X-Error-Code": "PUNCH_IN_REQUIRED"},
+            )
 
     # Last visit ----------------------------------------------------------------------------------------------
     def get_last_visit(self, current_user: User, customer_type: str, customer_id: int) -> LastVisitResponse:

@@ -6,14 +6,15 @@ API no longer exposes them.
 
 from __future__ import annotations
 
-import datetime as dt
 import uuid
 
 from fastapi.testclient import TestClient
 
+from app.core.timezone import ist_today
 from tests.test_rbac_policy import PUNE, _create_user
+from tests.visit_helpers import punch_in
 
-TODAY = dt.date.today().isoformat()
+TODAY = ist_today().isoformat()
 LEGACY_LINES = [{"product_name": "Legacy brand", "sample_quantity": 2, "gift_quantity": 1, "remarks": "x"}]
 
 
@@ -31,6 +32,7 @@ def _body(**extra):
 
 def test_visit_response_has_no_product_lines(client: TestClient, admin_headers: dict[str, str]) -> None:
     _, _, mr = _create_user(client, admin_headers, "MR")
+    punch_in(client, mr, latitude=PUNE["latitude"], longitude=PUNE["longitude"])
     res = client.post("/api/v1/dcr/visits", headers=mr, json=_body())
     assert res.status_code in (200, 201), res.text
     assert "product_details" not in res.json()
@@ -38,6 +40,7 @@ def test_visit_response_has_no_product_lines(client: TestClient, admin_headers: 
 
 def test_old_client_sending_product_lines_is_accepted_and_ignored(client: TestClient, admin_headers: dict[str, str]) -> None:
     _, _, mr = _create_user(client, admin_headers, "MR")
+    punch_in(client, mr, latitude=PUNE["latitude"], longitude=PUNE["longitude"])
     res = client.post("/api/v1/dcr/visits", headers=mr, json=_body(product_details=LEGACY_LINES))
     assert res.status_code in (200, 201), res.text  # not a breaking change for old app builds
     assert "product_details" not in res.json()
