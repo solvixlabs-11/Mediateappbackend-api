@@ -25,6 +25,15 @@ from app.modules.customers.models import Doctor  # noqa: E402
 from app.modules.masters.models import Area  # noqa: E402
 from app.modules.territories.models import Territory  # noqa: E402
 
+TERRITORY_CODE_ALIASES: dict[str, str] = {
+    "9": "GJ-AHMEDABAD",
+}
+TERRITORY_NAME_ALIASES: dict[str, str] = {
+    "SATELITTE HQ": "GJ-AHMEDABAD",
+    "SATELLITE HQ": "GJ-AHMEDABAD",
+}
+VALID_CATEGORIES: set[str] = {"A+", "A", "B", "C"}
+
 
 def _parse_iso_date(val: str | None) -> date | None:
     return date.fromisoformat(val) if val else None
@@ -82,6 +91,13 @@ def main() -> int:
                 territory_id = terr_by_code[terr_code.upper()]
             elif terr_name and terr_name.upper() in terr_by_name:
                 territory_id = terr_by_name[terr_name.upper()]
+            elif terr_code and terr_code.upper() in TERRITORY_CODE_ALIASES:
+                territory_id = terr_by_code.get(TERRITORY_CODE_ALIASES[terr_code.upper()])
+            elif terr_name and terr_name.upper() in TERRITORY_NAME_ALIASES:
+                territory_id = terr_by_code.get(TERRITORY_NAME_ALIASES[terr_name.upper()])
+
+            raw_cat = (row.get("category") or "A").upper()
+            category = raw_cat if raw_cat in VALID_CATEGORIES else "A"
 
             area_name = row.get("area")
             area_id = area_by_name.get(area_name.upper()) if area_name else None
@@ -94,7 +110,7 @@ def main() -> int:
                 existing.full_name = row["full_name"] or ""
                 existing.qualification = row.get("qualification")
                 existing.specialization = row.get("specialization")
-                existing.category = row.get("category") or "A"
+                existing.category = category
                 existing.phone = row.get("phone")
                 existing.email = row.get("email")
                 existing.clinic_name = row.get("clinic_name")
@@ -116,7 +132,7 @@ def main() -> int:
                         full_name=row["full_name"] or "",
                         qualification=row.get("qualification"),
                         specialization=row.get("specialization"),
-                        category=row.get("category") or "A",
+                        category=category,
                         phone=row.get("phone"),
                         email=row.get("email"),
                         clinic_name=row.get("clinic_name"),
