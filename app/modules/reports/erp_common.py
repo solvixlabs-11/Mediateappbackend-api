@@ -21,13 +21,14 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.core.visibility import team_subtree_ids
 from app.modules.customers.models import CustomerAssignment
 from app.modules.dcr.counting import EXCLUDED_VISIT_STATUSES
 from app.modules.dcr.models import DcrVisit
 from app.modules.hierarchy.models import EmployeeTerritoryMapping
 from app.modules.masters.models import TerritoryMaster
 from app.modules.reports.utils import IST, id_values
-from app.modules.users.models import ManagerMRAssignment, Role, User
+from app.modules.users.models import Role, User
 
 FIELD_ROLES = ("MR", "MANAGER")
 VISIT_RULE = "Visits counted: not deleted, and not rejected or draft."
@@ -94,18 +95,11 @@ def days_between(first: date, last: date) -> list[date]:
 
 # ------------------------------------------------------------------------------------------- people
 def managers_team(db: Session, manager_ids: list[int]) -> set[int]:
-    """The Managers themselves plus their currently assigned MRs."""
-    if not manager_ids:
-        return set()
-    rows = db.execute(
-        select(ManagerMRAssignment.mr_id).where(
-            ManagerMRAssignment.manager_id.in_(manager_ids),
-            ManagerMRAssignment.is_active == True,  # noqa: E712
-            ManagerMRAssignment.is_deleted == False,  # noqa: E712
-            ManagerMRAssignment.unassigned_at.is_(None),
-        )
-    ).scalars()
-    return set(manager_ids) | {int(r) for r in rows}
+    """The Managers themselves plus everyone below them (every reporting level)."""
+    out = set(manager_ids)
+    for manager_id in manager_ids:
+        out.update(team_subtree_ids(db, manager_id))
+    return out
 
 
 def employees_in_territories(db: Session, territory_ids: list[int]) -> set[int]:

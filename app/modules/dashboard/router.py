@@ -12,6 +12,7 @@ from sqlalchemy.orm import Session
 from app.core.dependencies import get_current_user
 from app.core.scope import UserRole
 from app.core.timezone import ist_today
+from app.core.visibility import is_in_team_subtree
 from app.db.session import get_db
 from app.modules.dashboard.schemas import (
     AdminLiveActivityResponse,
@@ -21,7 +22,7 @@ from app.modules.dashboard.schemas import (
     VisitsSummaryResponse,
 )
 from app.modules.dashboard.service import DashboardService
-from app.modules.users.models import ManagerMRAssignment, User
+from app.modules.users.models import User
 from app.modules.users.service import UserService
 
 router = APIRouter(prefix="/dashboard", tags=["Dashboard"])
@@ -54,16 +55,7 @@ def _enforce_drilldown_scope(current_user: User, target_employee_id: int, db: Se
     if role_code == "MANAGER":
         if current_user.id == target_employee_id:
             return
-        assigned = (
-            db.query(ManagerMRAssignment)
-            .filter(
-                ManagerMRAssignment.manager_id == current_user.id,
-                ManagerMRAssignment.mr_id == target_employee_id,
-                ManagerMRAssignment.unassigned_at.is_(None),
-            )
-            .first()
-        )
-        if not assigned:
+        if not is_in_team_subtree(db, current_user.id, target_employee_id):
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
                 detail="REPORT_SCOPE_DENIED: Manager cannot access metrics outside their assigned team.",

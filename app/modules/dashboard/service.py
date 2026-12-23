@@ -11,6 +11,7 @@ from sqlalchemy import extract, func
 from sqlalchemy.orm import Session, selectinload
 
 from app.core.timezone import format_ist, ist_today
+from app.core.visibility import active_team_mr_ids, team_subtree_ids
 from app.modules.approvals.models import ApprovalRequest
 from app.modules.attendance.models import Attendance
 from app.modules.customers.models import Chemist, Doctor, Stockist
@@ -39,7 +40,7 @@ from app.modules.dcr.models import DcrVisit, FollowUp
 from app.modules.leaves.models import LeaveRequest
 from app.modules.security.gps import valid_coordinates
 from app.modules.territories.models import Territory, UserTerritoryAssignment
-from app.modules.users.models import ManagerMRAssignment, Role, User
+from app.modules.users.models import Role, User
 
 
 class DashboardService:
@@ -341,25 +342,10 @@ class DashboardService:
         """Fetch team performance and pending approvals overview for Manager."""
         today = ist_today()
 
-        # 1. Fetch assigned MRs
-        assigned_mrs = (
-            self.db.query(ManagerMRAssignment)
-            .filter(
-                ManagerMRAssignment.manager_id == manager_id,
-                ManagerMRAssignment.unassigned_at.is_(None),
-            )
-            .all()
-        )
-        mr_ids = [a.mr_id for a in assigned_mrs]
-        if not mr_ids:
-            # Fallback to all MR users if no explicit 1-1 assignment table rows
-            mr_ids = [
-                u.id
-                for u in self.db.query(User)
-                .join(User.role)
-                .filter(Role.code == "MR", User.is_active == True)  # noqa: E712
-                .all()
-            ]
+        # 1. The whole team below this Manager (every reporting level). No team = an empty dashboard: a Manager
+        #    must never fall back to seeing every MR in the company.
+        mr_ids = team_subtree_ids(self.db, manager_id)
+        direct_ids = active_team_mr_ids(self.db, manager_id)
 
         team_size = len(mr_ids)
         if not mr_ids:
@@ -389,7 +375,8 @@ class DashboardService:
         pending_approvals = (
             self.db.query(func.count(ApprovalRequest.id))
             .filter(
-                ApprovalRequest.requester_id.in_(mr_ids),
+                # only what this Manager can decide: requests of their DIRECT reports
+                ApprovalRequest.requester_id.in_(direct_ids or [0]),
                 ApprovalRequest.status == "PENDING",
             )
             .scalar()

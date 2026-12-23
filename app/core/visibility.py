@@ -1,4 +1,12 @@
-"""Who may read whose operational records (visits, attendance) - shared by list endpoints."""
+"""Who may read whose operational records (visits, attendance) - shared by list endpoints.
+
+Two different "teams" exist and must not be mixed up:
+
+* **direct team** (``active_team_mr_ids`` / ``is_active_team_member``): the people who report straight to a
+  Manager. Every *decision* (approve/reject, tour-plan review, task assignment, deviations) uses this set only.
+* **whole team** (``team_subtree_ids`` / ``is_in_team_subtree``): everyone below a Manager through any number of
+  reporting levels (ZBH -> RBH -> ARBH -> BH). *Viewing* records (lists, reports, dashboards, tracking) uses this.
+"""
 
 from __future__ import annotations
 
@@ -46,6 +54,52 @@ def is_active_team_member(db: Session, manager_id: int, mr_id: int) -> bool:
     )
 
 
+def team_subtree_ids(db: Session, manager_id: int) -> list[int]:
+    """Everyone below ``manager_id`` through open reporting links, at any depth (never the manager themselves).
+
+    Walks the links one level per query (the chart is a few levels deep). Safe against bad data: a loop in the
+    links stops the walk instead of running forever.
+    """
+    seen: set[int] = set()
+    order: list[int] = []
+    frontier = [manager_id]
+    while frontier:
+        rows = (
+            db.query(ManagerMRAssignment.mr_id)
+            .filter(
+                ManagerMRAssignment.manager_id.in_(frontier),
+                ManagerMRAssignment.is_active == True,  # noqa: E712
+                ManagerMRAssignment.is_deleted == False,  # noqa: E712
+                ManagerMRAssignment.unassigned_at.is_(None),
+            )
+            .all()
+        )
+        frontier = []
+        for (member,) in rows:
+            if member != manager_id and member not in seen:
+                seen.add(member)
+                order.append(member)
+                frontier.append(member)
+    return order
+
+
+def is_in_team_subtree(db: Session, manager_id: int, user_id: int) -> bool:
+    """True when ``user_id`` sits anywhere below ``manager_id`` (same rule as ``team_subtree_ids``)."""
+    return user_id in set(team_subtree_ids(db, manager_id))
+
+
+def can_decide_for_user(db: Session, current_user: User, owner_id: int | None) -> bool:
+    """True when ``current_user`` may approve/reject ``owner_id``'s record: Admin, or the owner's DIRECT Manager."""
+    if owner_id is None:
+        return False
+    role = current_user.role.code if current_user.role else ""
+    if role in ADMIN_CODES:
+        return True
+    if role == "MANAGER":
+        return is_active_team_member(db, current_user.id, owner_id)
+    return False
+
+
 def resolve_record_scope(
     db: Session,
     current_user: User,
@@ -54,15 +108,15 @@ def resolve_record_scope(
     """Return ``(single_user_id, allowed_user_ids)`` filters for a list query.
 
     * ADMIN: any requested user, or everyone.
-    * MANAGER: themselves and their active team only. Asking for someone else is 403; with no
-      request the list is limited to that set.
+    * MANAGER: themselves and their whole team (every level below them). Asking for someone else is 403; with
+      no request the list is limited to that set.
     * everyone else (MR): always their own records, whatever was requested.
     """
     role = current_user.role.code if current_user.role else ""
     if role in ADMIN_CODES:
         return requested_user_id, None
     if role == "MANAGER":
-        team = active_team_mr_ids(db, current_user.id)
+        team = team_subtree_ids(db, current_user.id)
         allowed = [current_user.id, *team]
         if requested_user_id is not None:
             if requested_user_id not in allowed:
@@ -76,23 +130,26 @@ def resolve_record_scope(
 
 
 def can_view_user(db: Session, current_user: User, owner_id: int | None) -> bool:
-    """True when ``current_user`` may see records owned by ``owner_id`` (self, own active team, or admin)."""
+    """True when ``current_user`` may see records owned by ``owner_id`` (self, whole team below them, or admin).
+
+    Viewing only: use ``can_decide_for_user`` for approve/reject decisions.
+    """
     if owner_id is None:
         return False
     role = current_user.role.code if current_user.role else ""
     if role in ADMIN_CODES or owner_id == current_user.id:
         return True
     if role == "MANAGER":
-        return is_active_team_member(db, current_user.id, owner_id)
+        return is_in_team_subtree(db, current_user.id, owner_id)
     return False
 
 
 def visible_user_ids(db: Session, current_user: User) -> list[int] | None:
-    """User ids whose records ``current_user`` may list: ``None`` = everyone (admin), else self (+ team for managers)."""
+    """User ids whose records ``current_user`` may list: ``None`` = everyone (admin), else self (+ whole team for managers)."""
     role = current_user.role.code if current_user.role else ""
     if role in ADMIN_CODES:
         return None
     if role == "MANAGER":
-        team = active_team_mr_ids(db, current_user.id)
+        team = team_subtree_ids(db, current_user.id)
         return [current_user.id, *team]
     return [current_user.id]

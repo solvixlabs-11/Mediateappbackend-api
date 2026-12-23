@@ -20,7 +20,7 @@ from app.core.config import get_settings
 from app.core.logging import get_logger
 from app.core.scope import ScopeContext, UserRole, get_accessible_user_ids
 from app.core.security import hash_password
-from app.core.visibility import active_team_mr_ids
+from app.core.visibility import team_subtree_ids
 from app.modules.common.models import AuditLog
 from app.modules.users.models import EmployeeProfile, Role, User
 from app.modules.users.repository import UserRepository
@@ -174,8 +174,8 @@ class UserService:
 
         team_member_ids: list[int] = []
         if role_enum == UserRole.MANAGER:
-            # same "open link" rule as every other gate (is_active, not deleted, unassigned_at empty)
-            team_member_ids = active_team_mr_ids(self.db, current_user.id)
+            # whole team (every level below), same "open link" rule as every other gate
+            team_member_ids = team_subtree_ids(self.db, current_user.id)
 
         return ScopeContext(
             user_id=current_user.id,

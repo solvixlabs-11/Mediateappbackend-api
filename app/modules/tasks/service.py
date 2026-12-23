@@ -21,7 +21,12 @@ from fastapi import HTTPException, status
 from sqlalchemy.orm import Session
 
 from app.core.timezone import ist_today, to_ist
-from app.core.visibility import ADMIN_CODES, active_team_mr_ids, is_active_team_member
+from app.core.visibility import (
+    ADMIN_CODES,
+    active_team_mr_ids,
+    is_in_team_subtree,
+    team_subtree_ids,
+)
 from app.modules.audit.service import AuditService
 from app.modules.notifications.events import notify_once
 from app.modules.tasks.models import (
@@ -90,8 +95,10 @@ class TaskService:
 
     # ------------------------------------------------------------------ visibility
     def _team(self, user: User) -> list[int] | None:
-        """The Manager's current MRs; ``None`` for anyone else."""
-        return active_team_mr_ids(self.db, user.id) if _role(user) == "MANAGER" else None
+        """Everyone below the Manager (all levels) whose tasks they may SEE; ``None`` for anyone else.
+
+        Assigning tasks still uses the direct team only (``active_team_mr_ids``)."""
+        return team_subtree_ids(self.db, user.id) if _role(user) == "MANAGER" else None
 
     def _visible_query(self, user: User):
         return TaskRepository.visible(self.db.query(Task), user.id, self._team(user), is_admin=_is_admin(user))
@@ -100,7 +107,7 @@ class TaskService:
         if _is_admin(user) or task.assigned_to_id == user.id:
             return True
         if _role(user) == "MANAGER":
-            return task.created_by_id == user.id or is_active_team_member(self.db, user.id, task.assigned_to_id)
+            return task.created_by_id == user.id or is_in_team_subtree(self.db, user.id, task.assigned_to_id)
         return False
 
     def _get_visible(self, user: User, task_id: int) -> Task:
@@ -236,10 +243,10 @@ class TaskService:
                 base = base.filter(Task.created_by_id == user.id, Task.assigned_to_id != user.id)
         team_filter = None
         if manager_id is not None:
-            # Admin: tasks of that Manager's current team (a Manager may only name themselves)
+            # Admin: tasks of that Manager's whole team (a Manager may only name themselves)
             if not _is_admin(user) and manager_id != user.id:
                 raise _err(status.HTTP_403_FORBIDDEN, "You can only filter by your own team.")
-            team_filter = active_team_mr_ids(self.db, manager_id)
+            team_filter = team_subtree_ids(self.db, manager_id)
         today, now_t = _now_ist()
         tasks = self.repo.list_tasks(
             base, today=today, now_time=now_t, status=status_filter, priority=priority, due_date=due_date,

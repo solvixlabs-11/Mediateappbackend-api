@@ -7,6 +7,7 @@ from sqlalchemy import func, or_
 from sqlalchemy.orm import Session
 
 from app.core.locking import lock_row
+from app.core.visibility import team_subtree_ids
 from app.modules.audit.service import AuditService
 from app.modules.meetings.models import Meeting
 from app.modules.meetings.schemas import (
@@ -45,14 +46,14 @@ class MeetingService:
         )
 
     def _involvement(self, user: User):
-        """Meetings a non-admin may see: ones they created or organise, plus their team's (managers)."""
+        """Meetings a non-admin may see: ones they created or organise, plus their whole team's (managers)."""
         clauses = [Meeting.created_by_id == user.id, Meeting.organiser_id == user.id]
         if self._role(user) == "MANAGER":
-            clauses.append(Meeting.created_by_id.in_(self._team_ids(user.id)))
+            clauses.append(Meeting.created_by_id.in_(team_subtree_ids(self.db, user.id) or [0]))
         return or_(*clauses)
 
     def _can_decide_scope(self, meeting: Meeting, user: User) -> bool:
-        """Admins decide any meeting; managers those they organise or their active team created."""
+        """Admins decide any meeting; managers those they organise or their DIRECT team created."""
         if self._role(user) in ADMIN_CODES:
             return True
         if self._role(user) != "MANAGER":
