@@ -188,9 +188,13 @@ class TourService:
         self.db.refresh(tour)
         return self._to_response(tour)
 
-    def list_tours(self, current_user: User) -> list[TourProgramResponse]:
-        """List tours scoped to user (MR sees own, Manager/Admin sees team/all)."""
-        tours = self.repo.list_tours(user_ids=visible_user_ids(self.db, current_user))
+    def list_tours(
+        self, current_user: User, limit: int | None = None, offset: int = 0
+    ) -> list[TourProgramResponse]:
+        """List tours scoped to user (MR sees own, Manager/Admin sees team/all); one page when ``limit`` is given."""
+        tours = self.repo.list_tours(
+            user_ids=visible_user_ids(self.db, current_user), limit=limit, offset=offset
+        )
         return [self._to_response(t) for t in tours]
 
     def get_tour(self, tour_id: int, current_user: User) -> TourProgramResponse:

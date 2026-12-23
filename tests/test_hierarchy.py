@@ -185,7 +185,7 @@ def test_future_effective_date_stays_pending(client: TestClient) -> None:
 
 
 # ------------------------------------------------------------------ validation
-def test_validation_rules(client: TestClient) -> None:
+def test_validation_rules(client: TestClient, db_session) -> None:
     admin = _h(client, ADMIN)
     m, r = _uid(MANAGER), _uid(MR1)
     # an MR needs a manager; the manager needs a territory first
@@ -207,6 +207,9 @@ def test_validation_rules(client: TestClient) -> None:
     with SessionLocal() as db:
         db.get(TerritoryMaster, _terr("12")).is_active = False
         db.commit()
+    # In tests the API shares ``db_session`` across requests; drop its cached rows after editing the
+    # database through another session (production opens a fresh session per request).
+    db_session.expire_all()
     try:
         assert _map(client, admin, r, _terr("12"), manager_id=m).status_code == 422
     finally:
@@ -217,6 +220,7 @@ def test_validation_rules(client: TestClient) -> None:
     with SessionLocal() as db:
         db.get(User, m).is_active = False
         db.commit()
+    db_session.expire_all()
     try:
         assert _map(client, admin, r, _terr("10"), manager_id=m).status_code == 422
     finally:

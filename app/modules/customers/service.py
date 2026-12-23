@@ -5,7 +5,8 @@ import io
 import math
 
 from fastapi import HTTPException, status
-from sqlalchemy.orm import Session
+from sqlalchemy import and_, not_, or_
+from sqlalchemy.orm import Session, lazyload, load_only
 
 from app.core.config import get_settings
 from app.modules.customers.assignments import CustomerAssignmentService
@@ -58,6 +59,55 @@ def haversine_distance_meters(lat1: float, lon1: float, lat2: float, lon2: float
     )
     c = 2.0 * math.atan2(math.sqrt(a), math.sqrt(1.0 - a))
     return radius_earth_m * c
+
+
+_EARTH_RADIUS_M = 6371000.0
+# Widen the box slightly so floating-point rounding can never drop a row the exact distance check keeps.
+_BOX_MARGIN = 1.01
+_BOX_EPSILON_DEG = 1e-6
+
+
+def nearby_bounding_box(
+    latitude: float, longitude: float, radius_meters: float
+) -> tuple[float, float, float | None, float | None] | None:
+    """Lat/long box that contains every point within ``radius_meters`` (great-circle) of the centre.
+
+    Returns ``(min_lat, max_lat, min_lon, max_lon)``; the longitude bounds are ``None`` when the circle
+    reaches a pole or crosses the 180th meridian (latitude-only box). Returns ``None`` (no box: scan all)
+    when the centre is not a valid coordinate. The box only pre-filters; the Haversine check still decides.
+
+    Why it is a superset: for stored points with valid latitudes the Haversine distance is at least
+    ``R * |delta latitude|``, and the largest longitude offset of a point within angular distance ``d`` of
+    latitude ``phi`` is ``asin(sin d / cos phi)`` (when ``|phi| + d < 90 degrees``).
+    """
+    if not all(math.isfinite(v) for v in (latitude, longitude, radius_meters)):
+        return None
+    if abs(latitude) > 90 or abs(longitude) > 180 or radius_meters < 0:
+        return None
+    ang = radius_meters / _EARTH_RADIUS_M  # angular radius (radians)
+    dlat = math.degrees(ang) * _BOX_MARGIN + _BOX_EPSILON_DEG
+    min_lat, max_lat = latitude - dlat, latitude + dlat
+    phi = math.radians(abs(latitude))
+    if phi + ang >= math.pi / 2:
+        return min_lat, max_lat, None, None
+    dlon = math.degrees(math.asin(min(1.0, math.sin(ang) / math.cos(phi)))) * _BOX_MARGIN + _BOX_EPSILON_DEG
+    min_lon, max_lon = longitude - dlon, longitude + dlon
+    if min_lon < -180 or max_lon > 180:
+        return min_lat, max_lat, None, None
+    return min_lat, max_lat, min_lon, max_lon
+
+
+def _box_conditions(model: type, box: tuple[float, float, float | None, float | None] | None) -> list:
+    """SQL pre-filter for ``nearby_bounding_box``. Rows whose stored coordinates are out of the valid range
+    (where the box reasoning does not hold) are always passed through to the exact distance check."""
+    if box is None:
+        return []
+    min_lat, max_lat, min_lon, max_lon = box
+    inside = [model.latitude.between(min_lat, max_lat)]
+    if min_lon is not None:
+        inside.append(model.longitude.between(min_lon, max_lon))
+    valid = and_(model.latitude.between(-90, 90), model.longitude.between(-180, 180))
+    return [or_(and_(*inside), not_(valid))]
 
 
 def _scope_conditions(model: type, scope: CustomerScope | None) -> list:
@@ -600,15 +650,20 @@ class CustomerService:
         settings_svc = SettingsService(self.db)
         doc_radius = settings_svc.get_geofence_radius("DOCTOR")
         chm_radius = settings_svc.get_geofence_radius("CHEMIST")
+        # SQL pre-filter to a box around the circle (only the columns the response needs are loaded);
+        # the exact Haversine check below still decides which rows are returned.
+        box = nearby_bounding_box(latitude, longitude, radius_meters)
 
         # 1. Doctors
         doctors = (
             self.db.query(Doctor)
+            .options(load_only(Doctor.id, Doctor.full_name, Doctor.specialization, Doctor.category, Doctor.clinic_name, Doctor.address, Doctor.phone, Doctor.latitude, Doctor.longitude), lazyload("*"))
             .filter(
                 Doctor.is_active == True,  # noqa: E712
                 Doctor.is_deleted == False,  # noqa: E712
                 Doctor.latitude.isnot(None),
                 Doctor.longitude.isnot(None),
+                *_box_conditions(Doctor, box),
                 *_scope_conditions(Doctor, scope),
             )
             .all()
@@ -635,11 +690,13 @@ class CustomerService:
         # 2. Chemists
         chemists = (
             self.db.query(Chemist)
+            .options(load_only(Chemist.id, Chemist.shop_name, Chemist.address, Chemist.phone, Chemist.latitude, Chemist.longitude), lazyload("*"))
             .filter(
                 Chemist.is_active == True,  # noqa: E712
                 Chemist.is_deleted == False,  # noqa: E712
                 Chemist.latitude.isnot(None),
                 Chemist.longitude.isnot(None),
+                *_box_conditions(Chemist, box),
                 *_scope_conditions(Chemist, scope),
             )
             .all()
@@ -666,11 +723,13 @@ class CustomerService:
         # 3. Hospitals
         hospitals = (
             self.db.query(Hospital)
+            .options(load_only(Hospital.id, Hospital.name, Hospital.type, Hospital.address, Hospital.phone, Hospital.latitude, Hospital.longitude), lazyload("*"))
             .filter(
                 Hospital.is_active == True,  # noqa: E712
                 Hospital.is_deleted == False,  # noqa: E712
                 Hospital.latitude.isnot(None),
                 Hospital.longitude.isnot(None),
+                *_box_conditions(Hospital, box),
                 *_scope_conditions(Hospital, scope),
             )
             .all()
@@ -697,11 +756,13 @@ class CustomerService:
         # 4. Stockists
         stockists = (
             self.db.query(Stockist)
+            .options(load_only(Stockist.id, Stockist.agency_name, Stockist.address, Stockist.phone, Stockist.latitude, Stockist.longitude), lazyload("*"))
             .filter(
                 Stockist.is_active == True,  # noqa: E712
                 Stockist.is_deleted == False,  # noqa: E712
                 Stockist.latitude.isnot(None),
                 Stockist.longitude.isnot(None),
+                *_box_conditions(Stockist, box),
                 *_scope_conditions(Stockist, scope),
             )
             .all()

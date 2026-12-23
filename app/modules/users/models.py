@@ -38,7 +38,10 @@ class Role(Base, StandardAuditMixin):
         "Permission",
         secondary="role_permissions",
         back_populates="roles",
-        lazy="selectin",
+        # Loaded on first access, not with every Role/User (P1-5). Read only by permission checks
+        # (require_permission for non-admins, navigation menu, auth summary, approvals), each for one
+        # role inside a live request session.
+        lazy="select",
     )
     users: Mapped[list["User"]] = relationship("User", back_populates="role")
 
@@ -121,7 +124,9 @@ class User(Base, StandardAuditMixin):
         "UserTerritoryAssignment",
         back_populates="user",
         foreign_keys="UserTerritoryAssignment.user_id",
-        lazy="selectin",
+        # Loaded on first access, not with every User (P1-5). List readers (users list, my-team,
+        # dashboard visits summary, MR activity report) request it with an explicit selectinload.
+        lazy="select",
     )
     employee_profile: Mapped["EmployeeProfile | None"] = relationship(
         "EmployeeProfile",

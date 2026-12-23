@@ -15,10 +15,11 @@ from __future__ import annotations
 import calendar
 from datetime import date, datetime, time, timedelta
 
-from sqlalchemy import or_
+from sqlalchemy import or_, true
 from sqlalchemy.orm import Session
 
 from app.core.timezone import ist_today
+from app.modules.employee_areas.models import EmployeeAreaAssignment
 from app.modules.employee_areas.service import active_assigned_area_ids
 from app.modules.holidays.models import Holiday
 from app.modules.leaves.models import LeaveRequest
@@ -26,6 +27,7 @@ from app.modules.masters.models import Area, City
 from app.modules.meetings.models import Meeting
 from app.modules.settings.service import SettingsService
 from app.modules.tourplan.schemas import PrefillDay
+from app.modules.users.models import User
 
 WEEKLY_OFF_KEY = "tour_plan.weekly_off_days"
 ALT_SATURDAY_KEY = "tour_plan.alternate_saturday_offs"
@@ -79,6 +81,55 @@ def holidays_for(db: Session, employee_id: int, year: int, month: int) -> dict[d
     for h in q:
         out[h.holiday_date] = f"{out[h.holiday_date]}, {h.name}" if h.holiday_date in out else h.name
     return out
+
+
+def employee_state_ids_many(db: Session, employee_ids: list[int]) -> dict[int, set[int]]:
+    """``employee_state_ids`` for many employees in one query per 1,000 ids (same area rules)."""
+    out: dict[int, set[int]] = {}
+    ids = list(dict.fromkeys(employee_ids))
+    for i in range(0, len(ids), 1000):
+        rows = (
+            db.query(EmployeeAreaAssignment.employee_id, City.state_id)
+            .join(Area, Area.id == EmployeeAreaAssignment.area_id)
+            .join(User, User.id == EmployeeAreaAssignment.employee_id)
+            .join(City, City.id == Area.city_id)
+            .filter(
+                EmployeeAreaAssignment.employee_id.in_(ids[i : i + 1000]),
+                EmployeeAreaAssignment.is_active == true(),
+                EmployeeAreaAssignment.is_deleted == False,  # noqa: E712
+                Area.is_active == true(),
+                Area.is_deleted == False,  # noqa: E712
+                User.is_active == true(),
+                User.is_deleted == False,  # noqa: E712
+            )
+            .distinct()
+        )
+        for emp_id, state_id in rows:
+            out.setdefault(emp_id, set()).add(state_id)
+    return out
+
+
+def holidays_for_many(db: Session, employee_ids: list[int], year: int, month: int) -> dict[int, dict[date, str]]:
+    """``holidays_for`` for many employees with two queries instead of ~3 per employee (same result)."""
+    if not employee_ids:
+        return {}
+    first, last = date(year, month, 1), date(year, month, calendar.monthrange(year, month)[1])
+    states = employee_state_ids_many(db, employee_ids)
+    all_states = set().union(*states.values()) if states else set()
+    month_holidays = db.query(Holiday).filter(
+        Holiday.holiday_date >= first, Holiday.holiday_date <= last,
+        Holiday.is_active == True, Holiday.is_deleted == False,  # noqa: E712
+        or_(Holiday.state_id.is_(None), Holiday.state_id.in_(all_states or {0})),
+    ).order_by(Holiday.holiday_date, Holiday.name).all()
+    result: dict[int, dict[date, str]] = {}
+    for emp_id in employee_ids:
+        mine = states.get(emp_id, set())
+        out: dict[date, str] = {}
+        for h in month_holidays:  # database order (holiday_date, name), as in ``holidays_for``
+            if h.state_id is None or h.state_id in mine:
+                out[h.holiday_date] = f"{out[h.holiday_date]}, {h.name}" if h.holiday_date in out else h.name
+        result[emp_id] = out
+    return result
 
 
 def prefill_days(db: Session, employee_id: int, year: int, month: int) -> list[PrefillDay]:

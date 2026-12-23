@@ -225,7 +225,11 @@ class LeaveService:
         self.db.refresh(leave)
         return self._to_response(leave)
 
-    def list_leaves(self, current_user: User) -> list[LeaveResponse]:
-        """List leaves scoped to user."""
-        leaves = self.repo.list_leaves(user_ids=visible_user_ids(self.db, current_user))
+    def list_leaves(
+        self, current_user: User, limit: int | None = None, offset: int = 0
+    ) -> list[LeaveResponse]:
+        """List leaves scoped to user (newest first; one page when ``limit`` is given)."""
+        leaves = self.repo.list_leaves(
+            user_ids=visible_user_ids(self.db, current_user), limit=limit, offset=offset
+        )
         return [self._to_response(item) for item in leaves]

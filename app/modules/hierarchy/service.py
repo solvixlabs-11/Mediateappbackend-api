@@ -7,6 +7,7 @@ from datetime import UTC, datetime
 from fastapi import Depends
 from sqlalchemy import or_
 from sqlalchemy.orm import Session
+from sqlalchemy.orm.util import identity_key
 
 from app.core.dependencies import get_current_user
 from app.core.errors import AppException
@@ -32,6 +33,14 @@ from app.modules.users.models import ManagerMRAssignment, User
 ENFORCEMENT_KEY = "territory.assignment_enforcement"
 PENDING_MESSAGE = "Your territory has not been assigned yet. Please contact your Admin or Manager."
 FIELD_ROLES = ("MANAGER", "MR")
+
+
+_IN_CHUNK = 1000  # SQL Server allows at most 2,100 parameters per statement
+
+
+def _chunks(ids: list[int] | set[int]) -> list[list[int]]:
+    seq = list(ids)
+    return [seq[i : i + _IN_CHUNK] for i in range(0, len(seq), _IN_CHUNK)]
 
 
 def _now() -> datetime:
@@ -114,9 +123,68 @@ class HierarchyService:
         role = _role(user)
         if role in ADMIN_CODES:
             return AssignmentStatus(status="NOT_REQUIRED", enforced=enforced)
-
-        reasons: list[str] = []
         mapping = self._active_mapping(user.id)
+        link = self._active_link(user.id) if role == "MR" else None
+        return self._build_status(user, enforced, mapping, link)
+
+    def _statuses(self, users: list[User]) -> dict[int, AssignmentStatus]:
+        """``status_for`` for many users with a fixed number of queries (same rules, same result).
+
+        Active mappings and Manager-MR links are fetched in bulk; territories and managers are
+        loaded once so the ``db.get`` calls inside ``_build_status`` are identity-map hits.
+        """
+        enforced = enforcement_enabled(self.db)
+        field = [u for u in users if _role(u) not in ADMIN_CODES]
+        ids = [u.id for u in field]
+        mr_ids = [u.id for u in field if _role(u) == "MR"]
+        maps: dict[int, Mapping] = {}
+        links: dict[int, ManagerMRAssignment] = {}
+        for chunk in _chunks(ids):
+            for m in (
+                self.db.query(Mapping)
+                .filter(Mapping.employee_id.in_(chunk), Mapping.is_active == True)  # noqa: E712
+                .order_by(Mapping.id)
+            ):
+                maps.setdefault(m.employee_id, m)
+        for chunk in _chunks(mr_ids):
+            for link in (
+                self.db.query(ManagerMRAssignment)
+                .filter(
+                    ManagerMRAssignment.mr_id.in_(chunk),
+                    ManagerMRAssignment.is_active == True,  # noqa: E712
+                    ManagerMRAssignment.unassigned_at.is_(None),
+                )
+                .order_by(ManagerMRAssignment.id)
+            ):
+                links.setdefault(link.mr_id, link)
+        # Strong references keep the pre-loaded rows in the (weak) identity map while statuses are built.
+        terr_ids = {t for m in maps.values() for t in (m.territory_id, m.parent_territory_id) if t}
+        _held_terr = self._load_many(TerritoryMaster, terr_ids)
+        _held_mgr = self._load_many(User, {link.manager_id for link in links.values()})
+        out = {
+            u.id: (
+                AssignmentStatus(status="NOT_REQUIRED", enforced=enforced)
+                if _role(u) in ADMIN_CODES
+                else self._build_status(u, enforced, maps.get(u.id), links.get(u.id) if _role(u) == "MR" else None)
+            )
+            for u in users
+        }
+        del _held_terr, _held_mgr
+        return out
+
+    def _load_many(self, model: type, ids: set[int]) -> list:
+        """Load rows by id (skipping ones already in the session) so later ``db.get`` calls hit the identity map."""
+        missing = [i for i in ids if i is not None and self.db.identity_map.get(identity_key(model, i)) is None]
+        held: list = []
+        for chunk in _chunks(missing):
+            held.extend(self.db.query(model).filter(model.id.in_(chunk)).all())
+        return held
+
+    def _build_status(
+        self, user: User, enforced: bool, mapping: Mapping | None, link: ManagerMRAssignment | None
+    ) -> AssignmentStatus:
+        role = _role(user)
+        reasons: list[str] = []
         territory = parent = None
         manager: User | None = None
         if mapping is None:
@@ -130,7 +198,6 @@ class HierarchyService:
             if start is not None and start > _now():
                 reasons.append("NOT_EFFECTIVE_YET")
         if role == "MR":
-            link = self._active_link(user.id)
             if link is None:
                 reasons.append("NO_MANAGER")
             else:
@@ -433,11 +500,16 @@ class HierarchyService:
         if allowed is not None and employee_id not in allowed:
             raise AppException("That employee is outside your team.", code="FORBIDDEN", status_code=403)
 
-    def _to_response(self, row: Mapping) -> MappingResponse:
+    def _to_response(self, row: Mapping, statuses: dict[int, AssignmentStatus] | None = None) -> MappingResponse:
         employee = self.db.get(User, row.employee_id)
         des = self.db.get(Designation, row.designation_id) if row.designation_id else None
         if row.is_active:
-            status = self.status_for(employee).status if employee else "PENDING"  # type: ignore[arg-type]
+            if employee is None:
+                status = "PENDING"
+            elif statuses is not None and employee.id in statuses:
+                status = statuses[employee.id].status
+            else:
+                status = self.status_for(employee).status
         else:
             status = "CLOSED"
         return MappingResponse(
@@ -498,8 +570,22 @@ class HierarchyService:
             .limit(page_size)
             .all()
         )
+        # Pre-load everything the rows reference (one query per table, not per row); the
+        # ``db.get`` calls in ``_to_response`` then hit the identity map.
+        held_users = self._load_many(
+            User, {r.employee_id for r in rows} | {r.manager_id for r in rows if r.manager_id}
+        )
+        held_des = self._load_many(Designation, {r.designation_id for r in rows if r.designation_id})
+        held_terr = self._load_many(
+            TerritoryMaster,
+            {t for r in rows for t in (r.territory_id, r.parent_territory_id, r.ref_territory_id) if t},
+        )
+        employees = [u for u in (self.db.get(User, r.employee_id) for r in rows if r.is_active) if u is not None]
+        statuses = self._statuses(list({u.id: u for u in employees}.values()))
+        items = [self._to_response(r, statuses) for r in rows]
+        del held_users, held_des, held_terr
         return MappingPage(
-            items=[self._to_response(r) for r in rows],
+            items=items,
             total=total,
             page=page,
             page_size=page_size,
@@ -510,10 +596,14 @@ class HierarchyService:
         allowed = self._team_ids(viewer)
         query = self.db.query(User).filter(User.is_active == True, User.is_deleted == False)  # noqa: E712
         out: list[PendingEmployee] = []
-        for user in query.order_by(User.full_name).all():
-            if _role(user) not in FIELD_ROLES or (allowed is not None and user.id not in allowed):
-                continue
-            st = self.status_for(user)
+        candidates = [
+            u
+            for u in query.order_by(User.full_name).all()
+            if _role(u) in FIELD_ROLES and (allowed is None or u.id in allowed)
+        ]
+        statuses = self._statuses(candidates)
+        for user in candidates:
+            st = statuses[user.id]
             if st.status == "PENDING":
                 out.append(
                     PendingEmployee(
@@ -550,9 +640,10 @@ class HierarchyService:
         des = {d.id: d.name for d in self.db.query(Designation).all()}
         edges = self._edges()
         needle = (search or "").strip().lower()
+        statuses = self._statuses(users)
 
         def node(u: User) -> TreeNode:
-            st = self.status_for(u)
+            st = statuses[u.id]
             m = maps.get(u.id)
             t = terr.get(m.territory_id) if m else None
             p = terr.get(m.parent_territory_id) if m and m.parent_territory_id else None

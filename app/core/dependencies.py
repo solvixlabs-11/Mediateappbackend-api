@@ -63,6 +63,15 @@ def get_current_user(
     session's refresh-token family is revoked (logout, password change, reuse detection, admin
     revocation) the access token stops working immediately instead of living out its lifetime.
     """
+    # Within ONE request the RBAC gate (core.rbac.enforce_role_policy, writes only) and the endpoint's own
+    # Depends(get_current_user) both authenticate. Reuse the result of the first full check for the second,
+    # but only for the same bearer token and the same database session; nothing is kept across requests.
+    cached = getattr(request.state, "auth_current_user", None)
+    if cached is not None:
+        cached_user, cached_token, cached_db = cached
+        if cached_token == credentials.credentials and cached_db is db and object_session(cached_user) is db:
+            return cached_user
+
     try:
         payload = decode_access_token(credentials.credentials)
     except HTTPException:
@@ -148,6 +157,7 @@ def get_current_user(
     user.session_device_id = device_id  # type: ignore[attr-defined]
     user.request_ip = get_client_ip(request)  # type: ignore[attr-defined]
     user.request_id = getattr(request.state, "request_id", None)  # type: ignore[attr-defined]
+    request.state.auth_current_user = (user, credentials.credentials, db)
     return user
 
 

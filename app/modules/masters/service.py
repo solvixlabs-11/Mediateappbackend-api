@@ -6,10 +6,11 @@ from fastapi import HTTPException, status
 from sqlalchemy import false, func
 from sqlalchemy.orm import Session
 
-from app.modules.masters.models import MasterItem
+from app.modules.masters.models import DEDICATED_MASTERS, MasterItem
 from app.modules.masters.repository import MasterRepository
 from app.modules.masters.schemas import (
     AreaCreate,
+    AreaOptionResponse,
     AreaResponse,
     AreaUpdate,
     CityCreate,
@@ -409,6 +410,18 @@ class MasterService:
         areas = self.repo.list_areas(city_id=city_id, active_only=active_only)
         return [AreaResponse.model_validate(a) for a in areas]
 
+    def search_areas(
+        self, q: str | None, city_id: int | None, limit: int, offset: int = 0
+    ) -> list[AreaOptionResponse]:
+        """A bounded page of areas for type-ahead pickers (instead of downloading the whole area master)."""
+        rows = self.repo.search_areas(q=q, city_id=city_id, limit=limit, offset=offset)
+        return [
+            AreaOptionResponse(
+                id=r[0], name=r[1], pincode=r[2], city_id=r[3], city_name=r[4], state_id=r[5], state_name=r[6]
+            )
+            for r in rows
+        ]
+
     def create_area(self, payload: AreaCreate, user_id: int | None = None) -> AreaResponse:
         """Create a new Area under a City."""
         city = self.repo.get_city_by_id(payload.city_id)
@@ -461,22 +474,41 @@ class MasterService:
 
     def get_bulk_dropdowns(self) -> MasterBulkDropdownsResponse:
         """Fetch common masters bundle in a single call for client offline caching."""
-        specs = self.list_items(item_type="SPECIALIZATION", active_only=True)
-        categories = self.list_items(item_type="CUSTOMER_CATEGORY", active_only=True)
-        priorities = self.list_items(item_type="VISIT_PRIORITY", active_only=True)
+        # The generic types come from master_items in one query (was one query per type). A type with no rows
+        # still goes through list_items, which keeps its seed-and-retry behaviour.
+        generic_types = [
+            t
+            for t in (
+                "SPECIALIZATION", "CUSTOMER_CATEGORY", "VISIT_PRIORITY", "QUALIFICATION", "DOCTOR_TYPE",
+                "STORE_TYPE", "DISTRIBUTOR_TYPE", "CREDIT_TERMS", "ZONE", "CITY_TIER", "HOSPITAL_TYPE",
+                "DIVISION", "DESIGNATION", "CUSTOMER_TYPE", "APPROVAL_STATUS",
+            )
+            if t not in DEDICATED_MASTERS
+        ]
+        grouped = self.repo.list_generic_items_by_type(generic_types, active_only=True)
+
+        def items(item_type: str) -> list[MasterItemResponse]:
+            rows = grouped.get(item_type)
+            if not rows:  # dedicated table, or empty type (seed fallback)
+                return self.list_items(item_type=item_type, active_only=True)
+            return [MasterItemResponse.model_validate(i) for i in rows]
+
+        specs = items("SPECIALIZATION")
+        categories = items("CUSTOMER_CATEGORY")
+        priorities = items("VISIT_PRIORITY")
         states = self.list_states(active_only=True)
-        qualifications = self.list_items(item_type="QUALIFICATION", active_only=True)
-        doctor_types = self.list_items(item_type="DOCTOR_TYPE", active_only=True)
-        store_types = self.list_items(item_type="STORE_TYPE", active_only=True)
-        distributor_types = self.list_items(item_type="DISTRIBUTOR_TYPE", active_only=True)
-        credit_terms = self.list_items(item_type="CREDIT_TERMS", active_only=True)
-        zones = self.list_items(item_type="ZONE", active_only=True)
-        city_tiers = self.list_items(item_type="CITY_TIER", active_only=True)
-        hospital_types = self.list_items(item_type="HOSPITAL_TYPE", active_only=True)
-        divisions = self.list_items(item_type="DIVISION", active_only=True)
-        designations = self.list_items(item_type="DESIGNATION", active_only=True)
-        customer_types = self.list_items(item_type="CUSTOMER_TYPE", active_only=True)
-        approval_statuses = self.list_items(item_type="APPROVAL_STATUS", active_only=True)
+        qualifications = items("QUALIFICATION")
+        doctor_types = items("DOCTOR_TYPE")
+        store_types = items("STORE_TYPE")
+        distributor_types = items("DISTRIBUTOR_TYPE")
+        credit_terms = items("CREDIT_TERMS")
+        zones = items("ZONE")
+        city_tiers = items("CITY_TIER")
+        hospital_types = items("HOSPITAL_TYPE")
+        divisions = items("DIVISION")
+        designations = items("DESIGNATION")
+        customer_types = items("CUSTOMER_TYPE")
+        approval_statuses = items("APPROVAL_STATUS")
 
         return MasterBulkDropdownsResponse(
             specializations=specs,

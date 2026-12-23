@@ -43,12 +43,16 @@ def create_tour(
     summary="List Tour Programs scoped to role",
 )
 def list_tours(
+    limit: int | None = Query(
+        default=None, ge=1, le=200, description="Page size. Omit for the full list (older app versions)."
+    ),
+    offset: int = Query(default=0, ge=0),
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ) -> list[TourProgramResponse]:
-    """Fetch tour programs for rep or manager's team."""
+    """Fetch tour programs for rep or manager's team (newest first)."""
     service = TourService(db)
-    return service.list_tours(current_user)
+    return service.list_tours(current_user, limit=limit, offset=offset)
 
 
 @router.get(

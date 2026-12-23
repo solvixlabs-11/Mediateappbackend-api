@@ -7,6 +7,7 @@ from app.core.dependencies import get_current_user, require_permission
 from app.db.session import get_db
 from app.modules.masters.schemas import (
     AreaCreate,
+    AreaOptionResponse,
     AreaResponse,
     AreaUpdate,
     CityCreate,
@@ -299,6 +300,27 @@ def delete_city(
 
 
 # Areas
+@router.get(
+    "/areas/search",
+    response_model=list[AreaOptionResponse],
+    summary="Search areas for a picker (bounded page, with city and state names)",
+)
+def search_areas(
+    q: str | None = Query(default=None, max_length=100, description="Part of the area or city name, or the start of the PIN code."),
+    city_id: int | None = Query(default=None),
+    limit: int = Query(default=20, ge=1, le=50),
+    offset: int = Query(default=0, ge=0),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+) -> list[AreaOptionResponse]:
+    """Type-ahead lookup for area pickers: at most ``limit`` active areas, ordered by name.
+
+    ``GET /areas`` (the full list) is unchanged for older app versions and the admin pages that need every area.
+    """
+    service = MasterService(db)
+    return service.search_areas(q=q, city_id=city_id, limit=limit, offset=offset)
+
+
 @router.get(
     "/areas",
     response_model=list[AreaResponse],

@@ -94,6 +94,32 @@ def test_deleted_customer_cannot_be_assigned(client: TestClient, team: Team) -> 
     assert _assign_customer(client, team.admin, "DOCTOR", cid, team.id_a).status_code == 404
 
 
+def test_customer_deleted_outside_the_api_drops_out_of_active_list_and_summary(client: TestClient, team: Team) -> None:
+    """A master re-import soft-deletes assigned customers directly in the DB (assignment left open).
+
+    The MR no longer sees them, so the Admin's current-assignment list and counts must not show them either;
+    their assignment history stays readable.
+    """
+    kept, gone = _make(client, team.admin, "DOCTOR"), _make(client, team.admin, "DOCTOR")
+    chem = _make(client, team.admin, "CHEMIST")
+    for ctype, cid in (("DOCTOR", kept), ("DOCTOR", gone), ("CHEMIST", chem)):
+        assert _assign_customer(client, team.admin, ctype, cid, team.id_a).status_code == 201
+    with TestingSessionLocal() as db:
+        doc = db.get(Doctor, gone)
+        doc.is_deleted, doc.is_active = True, False
+        db.commit()
+
+    mine = {(a["customer_type"], a["customer_id"]) for a in _active(client, team.admin, employee_id=team.id_a)}
+    assert ("DOCTOR", kept) in mine and ("CHEMIST", chem) in mine
+    assert ("DOCTOR", gone) not in mine
+    a = {r["employee_id"]: r for r in client.get(f"{API}/summary", headers=team.admin).json()["employees"]}[team.id_a]
+    assert (a["total_doctors"], a["total_chemists"]) == (1, 1)
+    hist = client.get(f"{API}/history", headers=team.admin, params={"customer_type": "DOCTOR", "customer_id": gone})
+    assert hist.status_code == 200 and len(hist.json()) == 1
+    everything = client.get(API, headers=team.admin, params={"status": "all", "employee_id": team.id_a, "limit": 500})
+    assert ("DOCTOR", gone) in {(r["customer_type"], r["customer_id"]) for r in everything.json()}
+
+
 def test_same_employee_twice_is_a_conflict_and_reassign_keeps_history(client: TestClient, team: Team) -> None:
     cid = _make(client, team.admin, "DOCTOR")
     first = _assign_customer(client, team.admin, "DOCTOR", cid, team.id_a).json()

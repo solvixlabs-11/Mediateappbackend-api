@@ -92,11 +92,18 @@ class LeaveRepository:
         return req
 
     def list_leaves(
-        self, user_id: int | None = None, user_ids: list[int] | None = None
+        self,
+        user_id: int | None = None,
+        user_ids: list[int] | None = None,
+        limit: int | None = None,
+        offset: int = 0,
     ) -> list[LeaveRequest]:
         query = self.db.query(LeaveRequest)
         if user_id:
             query = query.filter(LeaveRequest.user_id == user_id)
         if user_ids is not None:
             query = query.filter(LeaveRequest.user_id.in_(user_ids))
-        return query.order_by(LeaveRequest.start_date.desc()).all()
+        if limit is None:
+            return query.order_by(LeaveRequest.start_date.desc()).all()  # full list, unchanged
+        # A page: id breaks ties so consecutive pages never repeat or skip a row.
+        return query.order_by(LeaveRequest.start_date.desc(), LeaveRequest.id.desc()).offset(offset).limit(limit).all()

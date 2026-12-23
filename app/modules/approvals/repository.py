@@ -2,11 +2,22 @@
 
 from __future__ import annotations
 
-from sqlalchemy import or_
-from sqlalchemy.orm import Session
+from sqlalchemy import func, or_
+from sqlalchemy.orm import Session, lazyload, load_only, selectinload
 
 from app.modules.approvals.models import ApprovalHistory, ApprovalRequest
-from app.modules.users.models import ManagerMRAssignment
+from app.modules.users.models import ManagerMRAssignment, User
+
+
+def _list_load_options():
+    """People shown on a list of requests, fetched once per page (was one query per request and per decision).
+
+    Only the name and e-mail are shown, so the users' own role / profile / permission loads are skipped."""
+    person = (load_only(User.id, User.full_name, User.email), lazyload("*"))
+    return (
+        selectinload(ApprovalRequest.requester).options(*person),
+        selectinload(ApprovalRequest.history).selectinload(ApprovalHistory.approver).options(*person),
+    )
 
 
 class ApprovalRepository:
@@ -93,6 +104,7 @@ class ApprovalRepository:
                 ApprovalRequest.status == "PENDING",
                 ApprovalRequest.requester_id.in_(mr_ids),
             )
+            .options(*_list_load_options())
             .order_by(ApprovalRequest.created_at.desc())
             .all()
         )
@@ -116,6 +128,7 @@ class ApprovalRepository:
                     ApprovalRequest.id.in_(decided_by_me),
                 ),
             )
+            .options(*_list_load_options())
             .order_by(ApprovalRequest.updated_at.desc(), ApprovalRequest.id.desc())
             .limit(limit)
             .all()
@@ -126,6 +139,7 @@ class ApprovalRepository:
         return (
             self.db.query(ApprovalRequest)
             .filter(ApprovalRequest.status != "PENDING")
+            .options(*_list_load_options())
             .order_by(ApprovalRequest.updated_at.desc(), ApprovalRequest.id.desc())
             .limit(limit)
             .all()
@@ -136,15 +150,57 @@ class ApprovalRepository:
         return (
             self.db.query(ApprovalRequest)
             .filter(ApprovalRequest.status == "PENDING")
+            .options(*_list_load_options())
             .order_by(ApprovalRequest.created_at.desc())
             .all()
         )
 
-    def get_my_requests(self, requester_id: int) -> list[ApprovalRequest]:
-        """Fetch all requests created by this user."""
-        return (
+    def get_my_requests(
+        self, requester_id: int, limit: int | None = None, offset: int = 0
+    ) -> list[ApprovalRequest]:
+        """Fetch the requests created by this user (newest first; one page when ``limit`` is given)."""
+        query = (
             self.db.query(ApprovalRequest)
             .filter(ApprovalRequest.requester_id == requester_id)
-            .order_by(ApprovalRequest.created_at.desc())
+            .options(*_list_load_options())
+        )
+        if limit is None:
+            return query.order_by(ApprovalRequest.created_at.desc()).all()  # full list, unchanged
+        # A page: id breaks ties so consecutive pages never repeat or skip a row.
+        return (
+            query.order_by(ApprovalRequest.created_at.desc(), ApprovalRequest.id.desc())
+            .offset(offset)
+            .limit(limit)
             .all()
+        )
+
+    # Badge counts: the same rows the PENDING inbox lists, counted in the database instead of loaded.
+    def count_all_pending(self) -> int:
+        """Admin: every pending request (as ``get_all_pending``)."""
+        return (
+            self.db.query(func.count(ApprovalRequest.id)).filter(ApprovalRequest.status == "PENDING").scalar()
+            or 0
+        )
+
+    def count_inbox_for_manager(self, manager_id: int) -> int:
+        """Manager: pending requests of their active team (as ``get_inbox_for_manager``)."""
+        team_ids = self.db.query(ManagerMRAssignment.mr_id).filter(
+            ManagerMRAssignment.manager_id == manager_id,
+            ManagerMRAssignment.is_active == True,  # noqa: E712
+            ManagerMRAssignment.unassigned_at.is_(None),
+        )
+        return (
+            self.db.query(func.count(ApprovalRequest.id))
+            .filter(ApprovalRequest.status == "PENDING", ApprovalRequest.requester_id.in_(team_ids))
+            .scalar()
+            or 0
+        )
+
+    def count_my_pending(self, requester_id: int) -> int:
+        """MR: their own pending requests (as the MR branch of the inbox)."""
+        return (
+            self.db.query(func.count(ApprovalRequest.id))
+            .filter(ApprovalRequest.requester_id == requester_id, ApprovalRequest.status == "PENDING")
+            .scalar()
+            or 0
         )

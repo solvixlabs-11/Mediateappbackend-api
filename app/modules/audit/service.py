@@ -13,6 +13,8 @@ from sqlalchemy.orm import Session
 from app.modules.common.models import AuditLog
 from app.modules.users.models import User
 
+_ID_CHUNK = 1000  # ids per IN (...) when loading a page of audit rows (SQL Server: max 2,100 parameters)
+
 # Keys whose values should always be masked
 SENSITIVE_KEYS = {
     "password",
@@ -158,15 +160,26 @@ class AuditService:
             )
 
         total = self.db.scalar(select(func.count()).select_from(query.subquery())) or 0
-        logs = (
+        # Sort and page only the narrow id column, then load the full rows by primary key without an ORDER BY.
+        # Sorting the wide rows (details / before_json / after_json are nvarchar(max)) made SQL Server wait
+        # ~25 s for a memory grant. The rows returned, and their order, are unchanged.
+        ids = list(
             self.db.scalars(
-                query.order_by(desc(AuditLog.created_at))
+                query.with_only_columns(AuditLog.id)
+                .order_by(desc(AuditLog.created_at), desc(AuditLog.id))
                 .offset((page - 1) * page_size)
                 .limit(page_size)
-            )
-            .all()
+            ).all()
         )
-        return total, list(logs)
+        if not ids:
+            return total, []
+        by_id: dict[int, AuditLog] = {}
+        # SQL Server allows at most 2,100 parameters per statement; the export asks for up to 5,000 rows.
+        for start in range(0, len(ids), _ID_CHUNK):
+            chunk = ids[start : start + _ID_CHUNK]
+            for log in self.db.scalars(select(AuditLog).where(AuditLog.id.in_(chunk))).all():
+                by_id[log.id] = log
+        return total, [by_id[i] for i in ids if i in by_id]
 
     def user_names(self, user_ids: set[int | None]) -> dict[int, str]:
         """Display names for the users behind a page of log rows (one query)."""

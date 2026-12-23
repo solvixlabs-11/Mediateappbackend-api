@@ -3,28 +3,35 @@
 import uuid
 from datetime import date, datetime
 
-from sqlalchemy.orm import Session, joinedload, selectinload
+from sqlalchemy.orm import Session, joinedload, lazyload, load_only, selectinload
 
+from app.modules.customers.models import Chemist, Doctor, Hospital, Stockist
 from app.modules.dcr.models import (
     DcrPostCallAnalysis,
     DcrVisit,
     FollowUp,
 )
+from app.modules.dcr.photo_stamp import photos_table_ready
 
 
-def _visit_load_options():
+def _visit_load_options(db: Session):
     """Related rows for a visit response, each fetched by its own ``IN (...)`` query.
 
     Joining all six tables onto the wide visit row (nvarchar(max) columns) made SQL Server wait ~25 s for a
-    memory grant even for a handful of rows; separate small queries take well under a second."""
-    return (
+    memory grant even for a handful of rows; separate small queries take well under a second.
+    The photo is loaded the same way (one query for the page instead of one per visit), but only where the
+    ``dcr_visit_photos`` table exists: the response leaves the photo out otherwise."""
+    options = [
         selectinload(DcrVisit.doctor),
         selectinload(DcrVisit.chemist),
         selectinload(DcrVisit.hospital),
         selectinload(DcrVisit.stockist),
         selectinload(DcrVisit.user),
         selectinload(DcrVisit.post_call_analysis),
-    )
+    ]
+    if photos_table_ready(db):
+        options.append(selectinload(DcrVisit.photo))
+    return tuple(options)
 
 
 class DcrRepository:
@@ -38,7 +45,7 @@ class DcrRepository:
         """Fetch DCR visit by ID with relations."""
         return (
             self.db.query(DcrVisit)
-            .options(*_visit_load_options())
+            .options(*_visit_load_options(self.db))
             .filter(DcrVisit.id == dcr_id)
             .first()
         )
@@ -47,7 +54,7 @@ class DcrRepository:
         """Fetch DCR visit by client_uuid for idempotency."""
         return (
             self.db.query(DcrVisit)
-            .options(*_visit_load_options())
+            .options(*_visit_load_options(self.db))
             .filter(DcrVisit.client_uuid == client_uuid, DcrVisit.user_id == user_id)
             .first()
         )
@@ -217,7 +224,7 @@ class DcrRepository:
             return []
         rows = (
             self.db.query(DcrVisit)
-            .options(*_visit_load_options())
+            .options(*_visit_load_options(self.db))
             .filter(DcrVisit.id.in_(ids))
             .all()
         )
@@ -268,21 +275,45 @@ class DcrRepository:
         skip: int = 0,
         limit: int = 50,
     ) -> list[FollowUp]:
-        """List follow-ups."""
+        """List follow-ups.
+
+        Pages the narrow id column first, then loads the page's rows and their customers by separate ``IN (...)``
+        queries (same approach as ``list_dcr_visits``). Joining the four customer tables, and through them area,
+        territory and state, onto the sorted page made SQL Server wait ~25 s for a memory grant."""
         query = self.db.query(FollowUp).filter(FollowUp.user_id == user_id)
         if status:
             query = query.filter(FollowUp.status == status)
         if overdue_only:
             query = query.filter(FollowUp.due_date < date.today(), FollowUp.status == "PENDING")
-        return (
-            query.options(
-                joinedload(FollowUp.doctor),
-                joinedload(FollowUp.chemist),
-                joinedload(FollowUp.hospital),
-                joinedload(FollowUp.stockist),
-            )
-            .order_by(FollowUp.due_date.asc())
+        ids = [
+            row[0]
+            for row in query.with_entities(FollowUp.id)
+            .order_by(FollowUp.due_date.asc(), FollowUp.id.asc())
             .offset(skip)
             .limit(limit)
             .all()
+        ]
+        if not ids:
+            return []
+        rows = (
+            self.db.query(FollowUp)
+            .options(
+                # Only the customer's name is shown; skip each customer's area/territory/state joins.
+                selectinload(FollowUp.doctor).options(
+                    load_only(Doctor.full_name), lazyload(Doctor.area), lazyload(Doctor.territory)
+                ),
+                selectinload(FollowUp.chemist).options(
+                    load_only(Chemist.shop_name), lazyload(Chemist.area), lazyload(Chemist.territory)
+                ),
+                selectinload(FollowUp.hospital).options(
+                    load_only(Hospital.name), lazyload(Hospital.area), lazyload(Hospital.territory)
+                ),
+                selectinload(FollowUp.stockist).options(
+                    load_only(Stockist.agency_name), lazyload(Stockist.area), lazyload(Stockist.territory)
+                ),
+            )
+            .filter(FollowUp.id.in_(ids))
+            .all()
         )
+        position = {follow_up_id: i for i, follow_up_id in enumerate(ids)}
+        return sorted(rows, key=lambda f: position[f.id])

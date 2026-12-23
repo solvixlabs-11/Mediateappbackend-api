@@ -26,6 +26,25 @@ class MasterRepository:
             query = query.filter(model.is_active == True)  # noqa: E712
         return query.order_by(model.sort_order.asc(), model.name.asc()).all()
 
+    def list_generic_items_by_type(
+        self, item_types: list[str], active_only: bool = True
+    ) -> dict[str, list[MasterItem]]:
+        """``list_items`` for several generic (``master_items``) types in one query, grouped by type.
+
+        Each type's list keeps ``list_items``' order (sort_order, then name). Types that live in their own
+        table (``DEDICATED_MASTERS``) are not handled here."""
+        types = [t.upper() for t in item_types]
+        query = self.db.query(MasterItem).filter(
+            MasterItem.is_deleted == False,  # noqa: E712
+            MasterItem.type.in_(types),
+        )
+        if active_only:
+            query = query.filter(MasterItem.is_active == True)  # noqa: E712
+        grouped: dict[str, list[MasterItem]] = {t: [] for t in types}
+        for item in query.order_by(MasterItem.sort_order.asc(), MasterItem.name.asc()).all():
+            grouped[item.type.upper()].append(item)
+        return grouped
+
     def search_items(
         self,
         item_type: str,
@@ -205,6 +224,33 @@ class MasterRepository:
         if active_only:
             query = query.filter(Area.is_active == True)  # noqa: E712
         return query.order_by(Area.name.asc()).all()
+
+    def search_areas(
+        self, q: str | None, city_id: int | None, limit: int, offset: int = 0
+    ) -> list[tuple[int, str, str | None, int, str | None, int | None, str | None]]:
+        """One page of active areas matching ``q`` (area or city name contains it, or PIN code starts with it), with their
+        city and state names, in one query. Rows: (id, name, pincode, city_id, city_name, state_id, state_name)."""
+        query = (
+            self.db.query(Area.id, Area.name, Area.pincode, Area.city_id, City.name, City.state_id, State.name)
+            .outerjoin(City, City.id == Area.city_id)
+            .outerjoin(State, State.id == City.state_id)
+            .filter(Area.is_deleted == False, Area.is_active == True)  # noqa: E712
+        )
+        if city_id is not None:
+            query = query.filter(Area.city_id == city_id)
+        term = (q or "").strip()
+        if term:
+            # The user's text is matched literally: %, _ and the escape character itself are not wildcards.
+            literal = term.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+            query = query.filter(
+                or_(
+                    Area.name.ilike(f"%{literal}%", escape="\\"),
+                    City.name.ilike(f"%{literal}%", escape="\\"),
+                    Area.pincode.like(f"{literal}%", escape="\\"),
+                )
+            )
+        rows = query.order_by(Area.name.asc(), Area.id.asc()).offset(offset).limit(limit).all()
+        return [tuple(r) for r in rows]
 
     def get_area_by_id(self, area_id: int) -> Area | None:
         """Get area by ID."""

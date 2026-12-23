@@ -5,9 +5,10 @@ from __future__ import annotations
 from datetime import date
 
 from sqlalchemy import or_
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, lazyload, load_only, selectinload
 
 from app.modules.tours.models import TourProgram
+from app.modules.users.models import User
 
 
 class TourRepository:
@@ -70,7 +71,11 @@ class TourRepository:
         return tour
 
     def list_tours(
-        self, user_id: int | None = None, user_ids: list[int] | None = None
+        self,
+        user_id: int | None = None,
+        user_ids: list[int] | None = None,
+        limit: int | None = None,
+        offset: int = 0,
     ) -> list[TourProgram]:
         """List tours with optional user filtering (``user_ids`` = visibility scope)."""
         query = self.db.query(TourProgram)
@@ -78,4 +83,14 @@ class TourRepository:
             query = query.filter(TourProgram.user_id == user_id)
         if user_ids is not None:
             query = query.filter(TourProgram.user_id.in_(user_ids))
-        return query.order_by(TourProgram.start_date.desc()).all()
+        # Batch-load the owner (only ``full_name`` is read by the list response)
+        # instead of one lazy User load per tour.
+        query = query.options(
+            selectinload(TourProgram.user).options(
+                load_only(User.id, User.full_name), lazyload("*")
+            )
+        )
+        if limit is None:
+            return query.order_by(TourProgram.start_date.desc()).all()  # full list, unchanged
+        # A page: id breaks ties so consecutive pages never repeat or skip a row.
+        return query.order_by(TourProgram.start_date.desc(), TourProgram.id.desc()).offset(offset).limit(limit).all()

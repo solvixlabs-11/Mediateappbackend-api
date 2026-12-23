@@ -2926,6 +2926,107 @@
         }
       }
     },
+    "/api/v1/masters/areas/search": {
+      "get": {
+        "tags": [
+          "Masters"
+        ],
+        "summary": "Search areas for a picker (bounded page, with city and state names)",
+        "description": "Type-ahead lookup for area pickers: at most ``limit`` active areas, ordered by name.\n\n``GET /areas`` (the full list) is unchanged for older app versions and the admin pages that need every area.",
+        "operationId": "search_areas_api_v1_masters_areas_search_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 100
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Part of the area or city name, or the start of the PIN code.",
+              "title": "Q"
+            },
+            "description": "Part of the area or city name, or the start of the PIN code."
+          },
+          {
+            "name": "city_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "City Id"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 50,
+              "minimum": 1,
+              "default": 20,
+              "title": "Limit"
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0,
+              "title": "Offset"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/AreaOptionResponse"
+                  },
+                  "title": "Response Search Areas Api V1 Masters Areas Search Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/masters/areas": {
       "get": {
         "tags": [
@@ -8097,29 +8198,72 @@
           "Approvals"
         ],
         "summary": "Get approval requests submitted by current user",
-        "description": "Fetch approval requests submitted by the current user.",
+        "description": "Fetch approval requests submitted by the current user (newest first).",
         "operationId": "get_my_requests_api_v1_approvals_my_requests_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "maximum": 200,
+                  "minimum": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Page size. Omit for the full list (older app versions).",
+              "title": "Limit"
+            },
+            "description": "Page size. Omit for the full list (older app versions)."
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0,
+              "title": "Offset"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "Successful Response",
             "content": {
               "application/json": {
                 "schema": {
+                  "type": "array",
                   "items": {
                     "$ref": "#/components/schemas/ApprovalRequestResponse"
                   },
-                  "type": "array",
                   "title": "Response Get My Requests Api V1 Approvals My Requests Get"
                 }
               }
             }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
           }
-        },
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ]
+        }
       }
     },
     "/api/v1/approvals/{request_id}": {
@@ -8229,35 +8373,6 @@
       }
     },
     "/api/v1/tours": {
-      "get": {
-        "tags": [
-          "Tour Programs"
-        ],
-        "summary": "List Tour Programs scoped to role",
-        "description": "Fetch tour programs for rep or manager's team.",
-        "operationId": "list_tours_api_v1_tours_get",
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/TourProgramResponse"
-                  },
-                  "type": "array",
-                  "title": "Response List Tours Api V1 Tours Get"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ]
-      },
       "post": {
         "tags": [
           "Tour Programs"
@@ -8265,15 +8380,20 @@
         "summary": "Create and submit a Tour Program (BR-09)",
         "description": "Submit a new monthly/weekly tour plan for manager approval.",
         "operationId": "create_tour_api_v1_tours_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
         "requestBody": {
+          "required": true,
           "content": {
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/TourProgramCreateRequest"
               }
             }
-          },
-          "required": true
+          }
         },
         "responses": {
           "201": {
@@ -8296,12 +8416,79 @@
               }
             }
           }
-        },
+        }
+      },
+      "get": {
+        "tags": [
+          "Tour Programs"
+        ],
+        "summary": "List Tour Programs scoped to role",
+        "description": "Fetch tour programs for rep or manager's team (newest first).",
+        "operationId": "list_tours_api_v1_tours_get",
         "security": [
           {
             "HTTPBearer": []
           }
-        ]
+        ],
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "maximum": 200,
+                  "minimum": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Page size. Omit for the full list (older app versions).",
+              "title": "Limit"
+            },
+            "description": "Page size. Omit for the full list (older app versions)."
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0,
+              "title": "Offset"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/TourProgramResponse"
+                  },
+                  "title": "Response List Tours Api V1 Tours Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
       }
     },
     "/api/v1/tours/{tour_id}": {
@@ -11090,35 +11277,6 @@
       }
     },
     "/api/v1/leaves": {
-      "get": {
-        "tags": [
-          "Leaves"
-        ],
-        "summary": "List leave applications scoped to role",
-        "description": "Fetch leave requests history.",
-        "operationId": "list_leaves_api_v1_leaves_get",
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/LeaveResponse"
-                  },
-                  "type": "array",
-                  "title": "Response List Leaves Api V1 Leaves Get"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ]
-      },
       "post": {
         "tags": [
           "Leaves"
@@ -11126,15 +11284,20 @@
         "summary": "Apply for leave (BR-09, BR-10)",
         "description": "Submit a leave application for manager approval.",
         "operationId": "apply_leave_api_v1_leaves_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
         "requestBody": {
+          "required": true,
           "content": {
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/LeaveApplyRequest"
               }
             }
-          },
-          "required": true
+          }
         },
         "responses": {
           "201": {
@@ -11157,12 +11320,79 @@
               }
             }
           }
-        },
+        }
+      },
+      "get": {
+        "tags": [
+          "Leaves"
+        ],
+        "summary": "List leave applications scoped to role",
+        "description": "Fetch leave requests history (newest first).",
+        "operationId": "list_leaves_api_v1_leaves_get",
         "security": [
           {
             "HTTPBearer": []
           }
-        ]
+        ],
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "maximum": 200,
+                  "minimum": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Page size. Omit for the full list (older app versions).",
+              "title": "Limit"
+            },
+            "description": "Page size. Omit for the full list (older app versions)."
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0,
+              "title": "Offset"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/LeaveResponse"
+                  },
+                  "title": "Response List Leaves Api V1 Leaves Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
       }
     },
     "/api/v1/leaves/{leave_id}/cancel": {
@@ -18097,6 +18327,74 @@
         ],
         "title": "AreaCreate",
         "description": "Payload to create an Area."
+      },
+      "AreaOptionResponse": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "pincode": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pincode"
+          },
+          "city_id": {
+            "type": "integer",
+            "title": "City Id"
+          },
+          "city_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "City Name"
+          },
+          "state_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "State Id"
+          },
+          "state_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "State Name"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "city_id"
+        ],
+        "title": "AreaOptionResponse",
+        "description": "One area for a type-ahead picker, with the names of its city and state (P1-10)."
       },
       "AreaRef": {
         "properties": {

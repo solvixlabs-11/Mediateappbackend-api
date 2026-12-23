@@ -144,6 +144,18 @@ class AreaResponse(BaseModel):
     is_active: bool
 
 
+class AreaOptionResponse(BaseModel):
+    """One area for a type-ahead picker, with the names of its city and state (P1-10)."""
+
+    id: int
+    name: str
+    pincode: str | None = None
+    city_id: int
+    city_name: str | None = None
+    state_id: int | None = None
+    state_name: str | None = None
+
+
 class AreaCreate(BaseModel):
     """Payload to create an Area."""
 

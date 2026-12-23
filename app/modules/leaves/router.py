@@ -60,12 +60,16 @@ def apply_leave(
     summary="List leave applications scoped to role",
 )
 def list_leaves(
+    limit: int | None = Query(
+        default=None, ge=1, le=200, description="Page size. Omit for the full list (older app versions)."
+    ),
+    offset: int = Query(default=0, ge=0),
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ) -> list[LeaveResponse]:
-    """Fetch leave requests history."""
+    """Fetch leave requests history (newest first)."""
     service = LeaveService(db)
-    return service.list_leaves(current_user)
+    return service.list_leaves(current_user, limit=limit, offset=offset)
 
 
 @router.post(

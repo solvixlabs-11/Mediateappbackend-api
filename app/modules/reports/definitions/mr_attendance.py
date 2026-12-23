@@ -44,7 +44,7 @@ from app.modules.reports.erp_common import (
 )
 from app.modules.reports.schemas import ReportColumn
 from app.modules.reports.utils import ist_dates
-from app.modules.tourplan.calendar_rules import holidays_for
+from app.modules.tourplan.calendar_rules import holidays_for_many
 
 SUMMARY_COLUMNS = [
     ("working_days", "WorkingDays"),
@@ -150,11 +150,12 @@ class MrWiseAttendanceReport(BaseReport):
                 meeting_days[uid] |= span
 
         months = sorted({(d.year, d.month) for d in days_between(first, last)})
+        month_hols = [holidays_for_many(db, ids, y, mo) for y, mo in months]
         rows: list[dict[str, Any]] = []
         for u in people:
             hols: set[date] = set()
-            for y, mo in months:
-                hols |= set(holidays_for(db, u.id, y, mo))
+            for per_emp in month_hols:
+                hols |= set(per_emp.get(u.id, {}))
             t_name, t_code = terr.get(u.id, ("", ""))
             row: dict[str, Any] = {"user_name": u.full_name, "territory_name": t_name, "territory_code": t_code}
             n_rep = n_leave = n_hol = n_meet = n_none = 0

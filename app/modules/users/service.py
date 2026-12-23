@@ -633,11 +633,13 @@ class UserService:
         mr_ids = [a.mr_id for a in assignments]
         by_id = {u.id: u for u in self.repo.get_users_by_ids(mr_ids)}
         managers = self.repo.get_active_managers_by_mr(mr_ids)
+        # One mapping query for the whole team (same as the users list), not one per member.
+        mapped = self._mapping_info(mr_ids)
         team_mrs: list[UserResponse] = []
         for a in assignments:
             mr = by_id.get(a.mr_id)
             if mr and mr.is_active:
-                team_mrs.append(self.to_user_response(mr, managers))
+                team_mrs.append(self.to_user_response(mr, managers, mapped))
         return team_mrs
 
     def get_managers_list(self, current_user: User | None = None) -> list[ManagerSummary]:

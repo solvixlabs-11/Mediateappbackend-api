@@ -10,7 +10,7 @@ from collections import defaultdict
 from datetime import datetime
 
 from fastapi import HTTPException, status
-from sqlalchemy import false, func, true
+from sqlalchemy import and_, false, func, or_, select, true
 from sqlalchemy.orm import Session
 
 from app.core.rbac import ADMIN_ROLES
@@ -34,6 +34,24 @@ KINDS = {
     "CHEMIST": (Chemist, "chemist_id", "shop_name", "chemist_id"),
     "STOCKIST": (Stockist, "stockist_id", "agency_name", "stockist_id"),
 }
+
+
+_IN_CHUNK = 1000  # SQL Server allows at most 2,100 parameters per statement
+
+
+def _live_customer():
+    """SQL condition: the assignment's doctor/chemist/stockist still exists (is not soft-deleted).
+
+    A customer deleted after it was assigned (e.g. by a master re-import) is hidden from MRs and Managers, so its
+    still-open assignment must not be shown or counted as a current one. Its history stays visible.
+    """
+    return or_(*[
+        and_(
+            CustomerAssignment.customer_type == ctype,
+            getattr(CustomerAssignment, fk).in_(select(model.id).where(model.is_deleted == false())),
+        )
+        for ctype, (model, fk, _, _) in KINDS.items()
+    ])
 
 
 def active_assignment_count(db: Session, employee_id: int) -> int:
@@ -165,7 +183,7 @@ class CustomerAssignmentService:
         self.require_admin(admin)
         q = self.db.query(CustomerAssignment)
         if status_filter == "active":
-            q = q.filter(CustomerAssignment.is_active == true())
+            q = q.filter(CustomerAssignment.is_active == true(), _live_customer())
         elif status_filter == "closed":
             q = q.filter(CustomerAssignment.is_active == false())
         if employee_id is not None:
@@ -175,7 +193,31 @@ class CustomerAssignmentService:
             if customer_id is not None:
                 q = q.filter(getattr(CustomerAssignment, KINDS[customer_type][1]) == customer_id)
         rows = q.order_by(CustomerAssignment.assigned_at.desc(), CustomerAssignment.id.desc()).offset(skip).limit(limit).all()
+        held = self._preload(rows)  # noqa: F841 - keeps pre-loaded rows alive in the identity map
         return [self._to_response(r) for r in rows]
+
+    def _preload(self, rows: list[CustomerAssignment]) -> list:
+        """Load the customers and users a page of assignments references, one query per table.
+
+        ``_to_response`` keeps using ``db.get``; with the rows already in the session those are
+        identity-map hits instead of one SELECT per row. Returns the loaded objects so the caller
+        can hold strong references to them (the identity map is weak).
+        """
+        held: list = []
+        wanted: dict[type, set[int]] = defaultdict(set)
+        for a in rows:
+            model, fk, _, _ = KINDS[a.customer_type]
+            cid = getattr(a, fk)
+            if cid is not None:
+                wanted[model].add(cid)
+            for uid in (a.employee_id, a.assigned_by):
+                if uid is not None:
+                    wanted[User].add(uid)
+        for model, ids in wanted.items():
+            seq = list(ids)
+            for i in range(0, len(seq), _IN_CHUNK):
+                held.extend(self.db.query(model).filter(model.id.in_(seq[i : i + _IN_CHUNK])).all())
+        return held
 
     def history(self, admin: User, customer_type: str, customer_id: int) -> list[AssignmentResponse]:
         return self.list(admin, status_filter="all", customer_type=customer_type, customer_id=customer_id, limit=500)
@@ -230,7 +272,7 @@ class CustomerAssignmentService:
     def summary(self, admin: User) -> AssignmentSummary:
         """Per-employee totals plus, for each Manager, direct customers vs those of their current MRs."""
         self.require_admin(admin)
-        active = self.db.query(CustomerAssignment).filter(CustomerAssignment.is_active == true()).all()
+        active = self.db.query(CustomerAssignment).filter(CustomerAssignment.is_active == true(), _live_customer()).all()
         by_emp: dict[int, list[CustomerAssignment]] = defaultdict(list)
         for a in active:
             by_emp[a.employee_id].append(a)

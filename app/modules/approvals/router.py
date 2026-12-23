@@ -59,12 +59,16 @@ def get_pending_count(
     summary="Get approval requests submitted by current user",
 )
 def get_my_requests(
+    limit: int | None = Query(
+        default=None, ge=1, le=200, description="Page size. Omit for the full list (older app versions)."
+    ),
+    offset: int = Query(default=0, ge=0),
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ) -> list[ApprovalRequestResponse]:
-    """Fetch approval requests submitted by the current user."""
+    """Fetch approval requests submitted by the current user (newest first)."""
     service = ApprovalService(db)
-    return service.get_my_requests(current_user)
+    return service.get_my_requests(current_user, limit=limit, offset=offset)
 
 
 @router.get(

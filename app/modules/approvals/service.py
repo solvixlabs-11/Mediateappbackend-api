@@ -110,13 +110,25 @@ class ApprovalService:
         return [self._to_response(r) for r in requests]
 
     def get_pending_count(self, current_user: User) -> ApprovalPendingCountResponse:
-        """Count pending approval requests scoped to the current user."""
-        pending = [r for r in self.get_inbox(current_user) if r.status == "PENDING"]
-        return ApprovalPendingCountResponse(pending_count=len(pending))
+        """Count pending approval requests scoped to the current user.
 
-    def get_my_requests(self, current_user: User) -> list[ApprovalRequestResponse]:
-        """Fetch approval requests submitted by the current user."""
-        requests = self.repo.get_my_requests(current_user.id)
+        Counted in the database with the same visibility rules as ``get_inbox`` (scope PENDING), instead of
+        building the whole inbox (requests, decisions and people) just to count it."""
+        role_code = current_user.role.code if current_user.role else "MR"
+        if role_code in ADMIN_ROLE_CODES:
+            count = self.repo.count_all_pending()
+        elif role_code == "MANAGER":
+            count = self.repo.count_inbox_for_manager(current_user.id)
+        else:
+            # the MR inbox lists at most 100 (get_inbox's default limit), so the badge never showed more
+            count = min(self.repo.count_my_pending(current_user.id), 100)
+        return ApprovalPendingCountResponse(pending_count=count)
+
+    def get_my_requests(
+        self, current_user: User, limit: int | None = None, offset: int = 0
+    ) -> list[ApprovalRequestResponse]:
+        """Fetch approval requests submitted by the current user (one page when ``limit`` is given)."""
+        requests = self.repo.get_my_requests(current_user.id, limit=limit, offset=offset)
         return [self._to_response(r) for r in requests]
 
     # ------------------------------------------------------------------
