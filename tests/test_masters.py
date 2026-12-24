@@ -126,11 +126,12 @@ EXPECTED_DESIGNATIONS = [
     ("MR", "Medical Representative"),
     ("RBH", "Regional Business Head"),
     ("ZBM", "Zonal Business Manager"),
+    ("ZBH", "Zonal Business Head"),
 ]
 
 
-def test_designations_are_exactly_the_nine(client: TestClient) -> None:
-    """Designation grid returns exactly the 9 designations, in order, from the database."""
+def test_designations_are_exactly_the_ten(client: TestClient) -> None:
+    """Designation grid returns exactly the 10 designations, in order, from the database."""
     token = get_token(client, "admin")
     response = client.get(
         "/api/v1/masters/designations",
@@ -138,9 +139,9 @@ def test_designations_are_exactly_the_nine(client: TestClient) -> None:
     )
     assert response.status_code == 200, response.text
     body = response.json()
-    assert body["total"] == 9
-    assert (body["showing_from"], body["showing_to"], body["pages"]) == (1, 9, 1)
-    assert [r["sr_no"] for r in body["items"]] == list(range(1, 10))
+    assert body["total"] == 10
+    assert (body["showing_from"], body["showing_to"], body["pages"]) == (1, 10, 1)
+    assert [r["sr_no"] for r in body["items"]] == list(range(1, 11))
     assert [(r["name"], r["description"]) for r in body["items"]] == EXPECTED_DESIGNATIONS
 
 
@@ -148,9 +149,9 @@ def test_designations_search_filter_and_paging(client: TestClient) -> None:
     """Search, per-field filter and pagination work on the designation grid."""
     h = {"Authorization": f"Bearer {get_token(client, 'admin')}"}
     r = client.get("/api/v1/masters/designations?search=business", headers=h).json()
-    assert [i["name"] for i in r["items"]] == ["ARBH", "BH", "DBH", "RBH", "ZBM"]
+    assert [i["name"] for i in r["items"]] == ["ARBH", "BH", "DBH", "RBH", "ZBM", "ZBH"]
     r = client.get("/api/v1/masters/designations?search=bh&search_by=name", headers=h).json()
-    assert [i["name"] for i in r["items"]] == ["ARBH", "BH", "DBH", "RBH"]
+    assert [i["name"] for i in r["items"]] == ["ARBH", "BH", "DBH", "RBH", "ZBH"]
     r = client.get("/api/v1/masters/designations?page=2&page_size=4", headers=h).json()
     assert (r["showing_from"], r["showing_to"], r["pages"]) == (5, 8, 3)
     assert r["items"][0]["sr_no"] == 5
@@ -166,12 +167,12 @@ def test_designation_crud_via_masters(client: TestClient) -> None:
     )
     assert created.status_code == 201, created.text
     item_id = created.json()["id"]
-    assert client.get("/api/v1/masters/designations", headers=h).json()["total"] == 10
+    assert client.get("/api/v1/masters/designations", headers=h).json()["total"] == 11
     assert client.put(
         f"/api/v1/masters/DESIGNATION/{item_id}", json={"description": "Edited"}, headers=h
     ).json()["description"] == "Edited"
     assert client.delete(f"/api/v1/masters/DESIGNATION/{item_id}", headers=h).status_code == 200
-    assert client.get("/api/v1/masters/designations", headers=h).json()["total"] == 9
+    assert client.get("/api/v1/masters/designations", headers=h).json()["total"] == 10
 
 
 def test_designations_readable_by_mr(client: TestClient) -> None:
@@ -189,7 +190,7 @@ def test_masters_live_in_separate_tables(client: TestClient) -> None:
     from app.modules.masters.models import Designation, MasterItem, Qualification, Specialization
 
     with SessionLocal() as db:
-        assert db.query(Designation).filter(Designation.is_deleted == False).count() == 9  # noqa: E712
+        assert db.query(Designation).filter(Designation.is_deleted == False).count() == 10  # noqa: E712
         assert db.query(Qualification).count() > 0
         assert db.query(Specialization).count() > 0
         stray = (

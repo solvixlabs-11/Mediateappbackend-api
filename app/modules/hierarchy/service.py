@@ -11,7 +11,7 @@ from sqlalchemy.orm.util import identity_key
 
 from app.core.dependencies import get_current_user
 from app.core.errors import AppException
-from app.core.visibility import ADMIN_CODES
+from app.core.visibility import ADMIN_CODES, team_subtree_ids
 from app.db.session import get_db
 from app.modules.hierarchy.models import EmployeeTerritoryMapping as Mapping
 from app.modules.hierarchy.ranks import rank_of
@@ -479,20 +479,12 @@ class HierarchyService:
         return self._to_response(row)
 
     def _team_ids(self, viewer: User) -> set[int] | None:
-        """``None`` = everyone (admin); managers get themselves plus their active team."""
+        """``None`` = everyone (admin); managers get themselves plus their whole team (every level below)."""
         role = _role(viewer)
         if role in ADMIN_CODES:
             return None
         if role == "MANAGER":
-            team = {
-                r[0]
-                for r in self.db.query(ManagerMRAssignment.mr_id).filter(
-                    ManagerMRAssignment.manager_id == viewer.id,
-                    ManagerMRAssignment.is_active == True,  # noqa: E712
-                    ManagerMRAssignment.unassigned_at.is_(None),
-                )
-            }
-            return {viewer.id, *team}
+            return {viewer.id, *team_subtree_ids(self.db, viewer.id)}
         raise AppException("You do not have access to the territory hierarchy.", code="FORBIDDEN", status_code=403)
 
     def _assert_can_view(self, viewer: User, employee_id: int) -> None:

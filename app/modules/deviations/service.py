@@ -8,7 +8,7 @@ from fastapi import HTTPException, status
 from sqlalchemy.orm import Session, joinedload
 
 from app.core.locking import lock_row, lock_user
-from app.core.visibility import can_view_user, visible_user_ids
+from app.core.visibility import can_decide_for_user, can_view_user, visible_user_ids
 from app.modules.audit.service import AuditService
 from app.modules.deviations.models import RouteDeviation
 from app.modules.deviations.schemas import DeviationCreateRequest, DeviationResponse
@@ -135,6 +135,9 @@ class DeviationService:
         row = self._query().filter(RouteDeviation.id == deviation_id).first()
         if not row or not can_view_user(self.db, user, row.user_id):
             raise HTTPException(status.HTTP_404_NOT_FOUND, "Deviation not found.")
+        if row.user_id != user.id and not can_decide_for_user(self.db, user, row.user_id):
+            # visible to a senior manager, but only the employee's direct Manager (or Admin) decides it
+            raise HTTPException(status.HTTP_403_FORBIDDEN, "Only the employee's direct Manager or an Admin can decide this.")
         if row.user_id == user.id:
             raise HTTPException(status.HTTP_403_FORBIDDEN, "You cannot decide your own deviation.")
         if row.status != "SUBMITTED":

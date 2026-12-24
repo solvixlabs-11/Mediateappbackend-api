@@ -62,30 +62,37 @@ def _map(svc, actor, emp, des, terr, boss=None):
     return svc.create(MappingInput(employee_id=emp.id, territory_id=terr.id, designation_id=des.id, manager_id=boss.id if boss else None), actor)
 
 
-def test_all_nine_designations_are_supported_and_mapped_to_a_role():
-    assert set(SUPPORTED_DESIGNATIONS) == {"ADMIN", "MD", "DIRECTOR", "RBH", "ZBM", "DBH", "BH", "ARBH", "MR"}
-    assert DESIGNATION_ROLE["ADMIN"] == "ADMIN" and DESIGNATION_ROLE["MR"] == "MR"
-    assert all(DESIGNATION_ROLE[d] == "MANAGER" for d in DESIGNATION_RANK if d != "MR")
-    assert list(DESIGNATION_RANK) == ["MD", "DIRECTOR", "RBH", "ZBM", "DBH", "BH", "ARBH", "MR"]
+def test_designations_follow_the_client_ladder_and_map_to_a_role():
+    assert set(SUPPORTED_DESIGNATIONS) == {"ADMIN", "MD", "DIRECTOR", "ZBH", "ZBM", "RBH", "DBH", "ARBH", "BH", "MR"}
+    # client chart (2026-12-24): ZBH > RBH > ARBH > BH
+    assert DESIGNATION_RANK["ZBH"] < DESIGNATION_RANK["RBH"] < DESIGNATION_RANK["ARBH"] < DESIGNATION_RANK["BH"]
+    assert DESIGNATION_RANK["ZBM"] == DESIGNATION_RANK["ZBH"]  # older name for the same level
+    assert DESIGNATION_ROLE["ADMIN"] == "ADMIN"
+    assert DESIGNATION_ROLE["BH"] == DESIGNATION_ROLE["MR"] == "MR"  # BH is the field level
+    assert all(DESIGNATION_ROLE[d] == "MANAGER" for d in ("MD", "DIRECTOR", "ZBH", "ZBM", "RBH", "DBH", "ARBH"))
 
 
 def test_manager_reports_to_a_more_senior_manager_and_tree_is_multi_level(db_session: Session):
     svc, admin = HierarchyService(db_session), _admin(db_session)
     t = _territory(db_session, "DH ALL")
-    md, rbh, zbm, mr = (_user(db_session, "MANAGER", "md"), _user(db_session, "MANAGER", "rbh"), _user(db_session, "MANAGER", "zbm"), _user(db_session, "MR", "mr"))
-    _map(svc, admin, md, _designation(db_session, "MD"), t)
-    _map(svc, admin, rbh, _designation(db_session, "RBH"), t, md)
-    z = _map(svc, admin, zbm, _designation(db_session, "ZBM"), t, rbh)
-    _map(svc, admin, mr, _designation(db_session, "MR"), t, zbm)
-    assert z.manager and z.manager.id == rbh.id
+    zbh, rbh, arbh, bh = (_user(db_session, "MANAGER", "zbh"), _user(db_session, "MANAGER", "rbh"),
+                          _user(db_session, "MANAGER", "arbh"), _user(db_session, "MR", "bh"))
+    _map(svc, admin, zbh, _designation(db_session, "ZBH"), t)
+    _map(svc, admin, rbh, _designation(db_session, "RBH"), t, zbh)
+    a = _map(svc, admin, arbh, _designation(db_session, "ARBH"), t, rbh)
+    _map(svc, admin, bh, _designation(db_session, "BH"), t, arbh)
+    assert a.manager and a.manager.id == rbh.id
     # the link table (read by team scoping) now holds manager -> manager edges too
-    links = {(a.manager_id, a.mr_id) for a in db_session.query(ManagerMRAssignment).filter(ManagerMRAssignment.unassigned_at.is_(None))}
-    assert {(md.id, rbh.id), (rbh.id, zbm.id), (zbm.id, mr.id)} <= links
+    links = {(x.manager_id, x.mr_id) for x in db_session.query(ManagerMRAssignment).filter(ManagerMRAssignment.unassigned_at.is_(None))}
+    assert {(zbh.id, rbh.id), (rbh.id, arbh.id), (arbh.id, bh.id)} <= links
     tree = svc.tree(admin)
-    node = next(c for c in tree.root.children if c.user_id == md.id)
+    node = next(c for c in tree.root.children if c.user_id == zbh.id)
     assert [c.user_id for c in node.children] == [rbh.id]
-    assert node.children[0].children[0].user_id == zbm.id and node.children[0].children[0].children[0].user_id == mr.id
-    assert node.designation == "MD"
+    assert node.children[0].children[0].user_id == arbh.id and node.children[0].children[0].children[0].user_id == bh.id
+    assert node.designation == "ZBH"
+    # an ARBH may also report straight to a ZBH (Chhattisgarh / Jharkhand in the client chart)
+    skip = _user(db_session, "MANAGER", "arbh2")
+    assert _map(svc, admin, skip, _designation(db_session, "ARBH"), t, zbh).manager.id == zbh.id
 
 
 def test_manager_cannot_report_to_same_or_lower_rank_or_create_a_cycle(db_session: Session):
@@ -96,12 +103,12 @@ def test_manager_cannot_report_to_same_or_lower_rank_or_create_a_cycle(db_sessio
     with pytest.raises(AppException) as same:
         _map(svc, admin, b, _designation(db_session, "RBH"), t, a)
     assert same.value.code == "DESIGNATION_ORDER"
-    mb = _map(svc, admin, b, _designation(db_session, "ZBM"), t, a)
-    with pytest.raises(AppException) as lower:  # a (RBH) under b (ZBM): wrong direction
+    mb = _map(svc, admin, b, _designation(db_session, "ARBH"), t, a)
+    with pytest.raises(AppException) as lower:  # a (RBH) under b (ARBH): wrong direction
         svc.change(svc.list_mappings(admin, employee_id=a.id).items[0].id, MappingInput(employee_id=a.id, territory_id=t.id, designation_id=_designation(db_session, "RBH").id, manager_id=b.id), admin)
     assert lower.value.code in ("DESIGNATION_ORDER", "CIRCULAR_HIERARCHY")
-    with pytest.raises(AppException):  # no designation -> cannot be placed under another manager
-        _map(svc, admin, c, _designation(db_session, "ZBM"), t, c)
+    with pytest.raises(AppException):  # cannot report to themselves
+        _map(svc, admin, c, _designation(db_session, "ARBH"), t, c)
     assert mb.manager and mb.manager.id == a.id
 
 
@@ -119,14 +126,25 @@ def test_hierarchy_file_validation_catches_bad_rows():
     assert imp.hierarchy_problems({k: v for k, v in rows.items() if k in ("MED01", "A", "B")}, {"MED01", "A", "B"}) == []
 
 
-def test_shipped_proposal_is_valid_covers_all_nine_designations_and_has_no_cycles():
-    rows = imp.load_hierarchy()
-    assert len(rows) == 56 and rows["MED01"]["designation"] == "ADMIN"
-    assert imp.hierarchy_problems(rows, set(rows)) == []
-    assert {r["designation"] for r in rows.values()} == set(SUPPORTED_DESIGNATIONS)
-    assert sum(r["designation"] == "ADMIN" for r in rows.values()) == 1
-    # every reviewer-visible row is flagged as not yet reviewed
-    assert all(not r["reviewed"] for r in csv.DictReader(open(imp.EMP / "hierarchy_proposed.csv", encoding="utf-8")))
+def test_client_hierarchy_file_is_valid_and_has_no_cycles():
+    """The owner's chart (2026-12-24) replaces the old heuristic proposal: 49 people, ZBH > RBH > ARBH > BH."""
+    rows = {r["reg_code"]: r for r in csv.DictReader(open(imp.EMP / "client_hierarchy_2026-12-24.csv", encoding="utf-8"))}
+    assert len(rows) == 49
+    assert {r["designation"] for r in rows.values()} == {"ZBH", "RBH", "ARBH", "BH"}
+    for code, r in rows.items():
+        boss = r["reports_to"]
+        if r["designation"] == "BH":
+            assert boss, f"{code}: a BH must report to someone"
+        if boss:
+            assert boss in rows, f"{code}: unknown manager {boss}"
+            assert DESIGNATION_ROLE[rows[boss]["designation"]] == "MANAGER"
+            assert DESIGNATION_RANK[rows[boss]["designation"]] < DESIGNATION_RANK[r["designation"]]
+        seen, cur = set(), code
+        while cur:
+            assert cur not in seen, f"{code}: circular reporting line"
+            seen.add(cur)
+            cur = rows[cur]["reports_to"]
+    assert sorted(c for c, r in rows.items() if not r["reports_to"]) == ["MED03", "MED09", "MED130", "MED46"]
 
 
 def test_migration_creates_hierarchy_and_moves_customers_without_losing_history(db_session: Session, tmp_path, client):

@@ -1,0 +1,50 @@
+reg_code,name,designation,reports_to,hq,state_view,html_name
+MED09,MANAS KUMAR DASH,ZBH,,Bhubaneswar,Odisha/Chhattisgarh,Manas Kumar Dash
+MED133,MANOJ KUMAR DASH,RBH,MED09,Cuttack,Odisha,Manoj Kumar Dash
+MED152,SOMANATH MAHARANA,ARBH,MED133,Jeypore,Odisha,Somanath Maharana
+MED158,AMIT SWAIN,BH,MED152,Bhubaneswar,Odisha,Amit Swain
+MED104,OMPRAKASH NATH,BH,MED152,Bhubaneswar,Odisha,Omprakash Nath
+MED110,RAJARAM SABAT,BH,MED152,Berhampur,Odisha,Rajaram Sabat
+MED208,SANAK SAHU,ARBH,MED133,Sambalpur,Odisha,Sanak Kumar Sahu
+MED209,SHUBHAM RAO CHOUHAN,BH,MED208,Sambalpur,Odisha,Shubham Rao Chouhan
+MED34,ABDUL AYAZ KHAN,BH,MED208,Rourkela,Odisha,Abdul Ayaz Khan
+MED20,SOURABH LENKA,BH,MED133,Cuttack,Odisha,Sourabh Lenka
+MED39,ABINASH NANDA,BH,MED133,Cuttack,Odisha,Abinash Nanda
+MED207,SATYAJIT PATTANAYAK,BH,MED133,Balasore,Odisha,Satyajit Pattanaik
+MED190,HAROLD JOHNS,ARBH,MED09,Bilaspur,Chhattisgarh,Harold Johns
+MED196,SHERAJ MOHAMMAD,BH,MED190,Bilaspur,Chhattisgarh,Sheraj Mohammad
+MED66,JAINENDRA K MISHRA,BH,MED190,Raipur,Chhattisgarh,Jainendra K. Mishra
+MED197,SHAHID KHAN,BH,MED190,Durg,Chhattisgarh,Shahid Khan
+MED03,ANURAG MISHRA,RBH,,Ahmedabad,Gujarat,Anurag Mishra
+MED08,SURAJPRASAD KOSHTI,ARBH,MED03,Ahmedabad,Gujarat,Surajprasad Koshti
+MED148,BHAVESH PANCHAL,ARBH,MED03,Baroda,Gujarat,Bhavesh Panchal
+MED162,JIGAR PANDYA,BH,MED148,Baroda,Gujarat,Jigar Pandya
+MED198,ALPESH BALDANIYA,BH,MED148,Surat,Gujarat,Alpesh Baldaniya
+MED189,TAPISH SHAH,BH,MED148,Godhra,Gujarat,Tapish Shah
+MED44,YOGESH GUPTA,BH,MED03,Palanpur,Gujarat,Yogesh Gupta
+MED193,PARTHIV TRIVEDI,BH,MED03,Bhavnagar,Gujarat,Parthiv Trivedi
+MED180,AKRAM CHUDASAMA,BH,MED03,Jamnagar,Gujarat,Akram Chudasama
+MED130,RAMESHWAR DATTATREYA JIROLE,RBH,,Solapur,Maharashtra,Rameshwar Dattatreya Jirole
+MED169,SHRIKANT DHUMMA,BH,MED130,Solapur,Maharashtra,Shrikant Dhumma
+MED131,BALAJI SHESHERAO KADAM,BH,MED130,Latur,Maharashtra,Balaji Shesherao Kadam
+MED164,ASHWIN KUMAR,BH,MED130,Sangli,Maharashtra,Ashwin Kumar
+MED203,SHUBHAM PATIL,BH,MED130,Kolhapur,Maharashtra,Shubham Patil
+MED46,FAHEEM MALLICK,ZBH,,Bareilly,Uttar Pradesh/Jharkhand,Faheem Mallick
+MED47,AMIT SHUKLA,RBH,MED46,Lucknow,Uttar Pradesh,Amit Shukla
+MED10,MANOJKUMAR PANDEY,ARBH,MED47,Varanasi,Uttar Pradesh,Pandey Manojkumar
+MED118,ABHINAV DUBEY,BH,MED10,Varanasi,Uttar Pradesh,Abhinav Dubey
+MED165,DHARMENDRA MISHRA,BH,MED10,Varanasi,Uttar Pradesh,Dharmendra Mishra
+MED48,SARVESH MISHRA,ARBH,MED47,Jaunpur,Uttar Pradesh,Sarvesh Mishra
+MED212,ATUL YADAV,BH,MED48,Jaunpur,Uttar Pradesh,Atul Yadav
+MED87,RUDRAPATI TRIPATHI,BH,MED48,Prayagraj,Uttar Pradesh,Rudrapati Tripathi
+MED183,DEVENDRA PRATAP CHAUBEY,BH,MED48,Azamgarh,Uttar Pradesh,Devendra Pratap Chaubey
+MED194,SHAILENDRA BHATT,ARBH,MED47,Gorakhpur,Uttar Pradesh,Shailendra Bhatt
+MED211,MO. AQIB JAMAL,BH,MED194,Gorakhpur,Uttar Pradesh,Mo. Aqib Jamal
+MED177,PUNEET SHRIVASTAVA,BH,MED47,Lucknow,Uttar Pradesh,Puneet Shrivastava
+MED167,SHAILENDRA K SINGH,BH,MED47,Bahraich,Uttar Pradesh,Shailendra K. Singh
+MED52,SHAHRUKH ANSARI,BH,MED46,Bareilly,Uttar Pradesh,Shahrukh Ansari
+MED72,BRIJESH KUMAR MISHRA,BH,MED46,Ghaziabad,Uttar Pradesh,Brijesh Kumar Mishra
+MED50,JOGENDRA SINGH,BH,MED46,Moradabad,Uttar Pradesh,Jogendra Singh
+MED153,BIPIN KUMAR MISHRA,ARBH,MED46,Ranchi,Jharkhand,Bipin Kumar Mishra
+MED156,JITENDRA PAL,BH,MED153,Ranchi,Jharkhand,Jitendra Pal
+MED200,AJAY JHA,BH,MED153,Jamshedpur,Jharkhand,Ajay Jha
