@@ -12724,8 +12724,8 @@
         "tags": [
           "Notifications"
         ],
-        "summary": "Delete a notification",
-        "description": "Delete single notification.",
+        "summary": "Remove a notification from my list",
+        "description": "Hide it from the caller's list; the record is kept.",
         "operationId": "delete_notification_api_v1_notifications__notification_id__delete",
         "security": [
           {
@@ -12746,6 +12746,52 @@
         "responses": {
           "204": {
             "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "Notifications"
+        ],
+        "summary": "Get one of my notifications",
+        "description": "The caller's own notification, with what it opens and whether they may act on it.",
+        "operationId": "get_notification_api_v1_notifications__notification_id__get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "notification_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Notification Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotificationResponse"
+                }
+              }
+            }
           },
           "422": {
             "description": "Validation Error",
@@ -12785,6 +12831,57 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/DeviceTokenResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/notifications/device-token/unregister": {
+      "post": {
+        "tags": [
+          "Notifications"
+        ],
+        "summary": "Stop push notifications to this phone",
+        "description": "Switch off the caller's own push token (the app calls this at logout).",
+        "operationId": "unregister_device_token_api_v1_notifications_device_token_unregister_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeviceTokenUnregisterRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {
+                    "type": "integer"
+                  },
+                  "type": "object",
+                  "title": "Response Unregister Device Token Api V1 Notifications Device Token Unregister Post"
                 }
               }
             }
@@ -12863,6 +12960,245 @@
             "HTTPBearer": []
           }
         ]
+      }
+    },
+    "/api/v1/notifications/broadcast-options": {
+      "get": {
+        "tags": [
+          "Notifications"
+        ],
+        "summary": "Audiences and categories the caller may use",
+        "description": "What the send form should offer this Admin or Manager.",
+        "operationId": "broadcast_options_api_v1_notifications_broadcast_options_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BroadcastOptionsResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/notifications/broadcasts/preview": {
+      "post": {
+        "tags": [
+          "Notifications"
+        ],
+        "summary": "Count the people an announcement would reach",
+        "description": "Nothing is sent or stored.",
+        "operationId": "preview_broadcast_api_v1_notifications_broadcasts_preview_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BroadcastAudience"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BroadcastPreviewResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/notifications/broadcasts": {
+      "post": {
+        "tags": [
+          "Notifications"
+        ],
+        "summary": "Send an announcement",
+        "description": "Admin: anyone. Manager: their own reporting subtree, never marked important.",
+        "operationId": "send_broadcast_api_v1_notifications_broadcasts_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BroadcastCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BroadcastResponse"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "Already sent earlier with the same client_uuid",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BroadcastResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "Notifications"
+        ],
+        "summary": "Sent announcements",
+        "description": "Admin: all of them. Manager: the ones they sent.",
+        "operationId": "list_broadcasts_api_v1_notifications_broadcasts_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "skip",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0,
+              "title": "Skip"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 200,
+              "minimum": 1,
+              "default": 50,
+              "title": "Limit"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BroadcastPage"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/notifications/broadcasts/{broadcast_id}": {
+      "get": {
+        "tags": [
+          "Notifications"
+        ],
+        "summary": "One sent announcement",
+        "description": "With its current read count.",
+        "operationId": "get_broadcast_api_v1_notifications_broadcasts__broadcast_id__get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "broadcast_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Broadcast Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BroadcastResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
       }
     },
     "/api/v1/reports": {
@@ -20222,6 +20558,370 @@
         ],
         "title": "Body_upload_file_api_v1_files_upload_post"
       },
+      "BroadcastAudience": {
+        "properties": {
+          "audience_type": {
+            "type": "string",
+            "enum": [
+              "ALL",
+              "ROLE",
+              "TEAM",
+              "USERS"
+            ],
+            "title": "Audience Type"
+          },
+          "role": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "MR",
+                  "MANAGER",
+                  "ADMIN"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Role"
+          },
+          "manager_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Manager Id",
+            "description": "TEAM: whose team (default for a Manager: their own)"
+          },
+          "user_ids": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "integer"
+                },
+                "type": "array",
+                "maxItems": 1000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "User Ids"
+          }
+        },
+        "type": "object",
+        "required": [
+          "audience_type"
+        ],
+        "title": "BroadcastAudience",
+        "description": "Who should receive an announcement. A Manager may use TEAM and USERS, inside their own team only."
+      },
+      "BroadcastCreate": {
+        "properties": {
+          "audience_type": {
+            "type": "string",
+            "enum": [
+              "ALL",
+              "ROLE",
+              "TEAM",
+              "USERS"
+            ],
+            "title": "Audience Type"
+          },
+          "role": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "MR",
+                  "MANAGER",
+                  "ADMIN"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Role"
+          },
+          "manager_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Manager Id",
+            "description": "TEAM: whose team (default for a Manager: their own)"
+          },
+          "user_ids": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "integer"
+                },
+                "type": "array",
+                "maxItems": 1000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "User Ids"
+          },
+          "client_uuid": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Client Uuid",
+            "description": "New for each announcement, the same when retrying it: it is sent only once"
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 150,
+            "minLength": 2,
+            "title": "Title"
+          },
+          "body": {
+            "type": "string",
+            "maxLength": 2000,
+            "minLength": 2,
+            "title": "Body"
+          },
+          "category": {
+            "type": "string",
+            "title": "Category",
+            "description": "One of GET /notifications/broadcast-options",
+            "default": "ANNOUNCEMENT"
+          },
+          "is_important": {
+            "type": "boolean",
+            "title": "Is Important",
+            "description": "Admin only: also push it to phones (once push is on)",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "audience_type",
+          "client_uuid",
+          "title",
+          "body"
+        ],
+        "title": "BroadcastCreate",
+        "description": "An announcement in Hindi, English or both."
+      },
+      "BroadcastOption": {
+        "properties": {
+          "value": {
+            "type": "string",
+            "title": "Value"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          }
+        },
+        "type": "object",
+        "required": [
+          "value",
+          "label"
+        ],
+        "title": "BroadcastOption"
+      },
+      "BroadcastOptionsResponse": {
+        "properties": {
+          "audience_types": {
+            "items": {
+              "$ref": "#/components/schemas/BroadcastOption"
+            },
+            "type": "array",
+            "title": "Audience Types"
+          },
+          "roles": {
+            "items": {
+              "$ref": "#/components/schemas/BroadcastOption"
+            },
+            "type": "array",
+            "title": "Roles"
+          },
+          "categories": {
+            "items": {
+              "$ref": "#/components/schemas/BroadcastOption"
+            },
+            "type": "array",
+            "title": "Categories"
+          },
+          "can_mark_important": {
+            "type": "boolean",
+            "title": "Can Mark Important"
+          },
+          "team_size": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Team Size",
+            "description": "A Manager's own team; null for an Admin"
+          },
+          "title_max_length": {
+            "type": "integer",
+            "title": "Title Max Length"
+          },
+          "body_max_length": {
+            "type": "integer",
+            "title": "Body Max Length"
+          }
+        },
+        "type": "object",
+        "required": [
+          "audience_types",
+          "roles",
+          "categories",
+          "can_mark_important",
+          "title_max_length",
+          "body_max_length"
+        ],
+        "title": "BroadcastOptionsResponse",
+        "description": "Everything the send form offers this user."
+      },
+      "BroadcastPage": {
+        "properties": {
+          "total": {
+            "type": "integer",
+            "title": "Total"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/BroadcastResponse"
+            },
+            "type": "array",
+            "title": "Items"
+          }
+        },
+        "type": "object",
+        "required": [
+          "total",
+          "items"
+        ],
+        "title": "BroadcastPage"
+      },
+      "BroadcastPreviewResponse": {
+        "properties": {
+          "recipient_count": {
+            "type": "integer",
+            "title": "Recipient Count"
+          }
+        },
+        "type": "object",
+        "required": [
+          "recipient_count"
+        ],
+        "title": "BroadcastPreviewResponse"
+      },
+      "BroadcastResponse": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "client_uuid": {
+            "type": "string",
+            "title": "Client Uuid"
+          },
+          "sender_id": {
+            "type": "integer",
+            "title": "Sender Id"
+          },
+          "sender_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sender Name"
+          },
+          "audience_type": {
+            "type": "string",
+            "title": "Audience Type"
+          },
+          "audience_value": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Audience Value"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "body": {
+            "type": "string",
+            "title": "Body"
+          },
+          "category": {
+            "type": "string",
+            "title": "Category"
+          },
+          "is_important": {
+            "type": "boolean",
+            "title": "Is Important"
+          },
+          "recipient_count": {
+            "type": "integer",
+            "title": "Recipient Count"
+          },
+          "read_count": {
+            "type": "integer",
+            "title": "Read Count",
+            "default": 0
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "duplicate": {
+            "type": "boolean",
+            "title": "Duplicate",
+            "description": "True when this request had already been sent before",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "client_uuid",
+          "sender_id",
+          "audience_type",
+          "title",
+          "body",
+          "category",
+          "is_important",
+          "recipient_count",
+          "created_at"
+        ],
+        "title": "BroadcastResponse",
+        "description": "A sent announcement."
+      },
       "ChainVerification": {
         "properties": {
           "valid": {
@@ -23034,6 +23734,22 @@
         ],
         "title": "DeviceTokenResponse",
         "description": "Device token representation."
+      },
+      "DeviceTokenUnregisterRequest": {
+        "properties": {
+          "token": {
+            "type": "string",
+            "maxLength": 255,
+            "minLength": 10,
+            "title": "Token"
+          }
+        },
+        "type": "object",
+        "required": [
+          "token"
+        ],
+        "title": "DeviceTokenUnregisterRequest",
+        "description": "The push token this phone registered."
       },
       "DoctorCreate": {
         "properties": {
@@ -30091,6 +30807,7 @@
           },
           "notification_type": {
             "type": "string",
+            "maxLength": 50,
             "title": "Notification Type",
             "default": "ANNOUNCEMENT"
           },
@@ -30107,7 +30824,7 @@
           "body"
         ],
         "title": "NotificationBroadcastRequest",
-        "description": "Payload to broadcast an announcement to multiple employees."
+        "description": "Payload of the older role-wide announcement endpoint."
       },
       "NotificationCreate": {
         "properties": {
@@ -30128,13 +30845,15 @@
           },
           "notification_type": {
             "type": "string",
+            "maxLength": 50,
             "title": "Notification Type",
             "default": "SYSTEM"
           },
           "reference_id": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "string",
+                "maxLength": 100
               },
               {
                 "type": "null"
@@ -30202,8 +30921,15 @@
             "title": "Read At"
           },
           "created_at": {
-            "type": "string",
-            "format": "date-time",
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Created At"
           },
           "action": {
@@ -30215,6 +30941,17 @@
                 "type": "null"
               }
             ]
+          },
+          "target": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/NotificationTarget"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "null: nothing to open beyond the message"
           }
         },
         "type": "object",
@@ -30246,6 +30983,44 @@
         "type": "object",
         "title": "NotificationSummaryResponse",
         "description": "Unread badge counter."
+      },
+      "NotificationTarget": {
+        "properties": {
+          "screen": {
+            "type": "string",
+            "title": "Screen",
+            "description": "LEAVE_APPROVAL, MY_LEAVES, TEAM_TOUR_PLAN, MY_TOUR_PLAN, AREA_REQUEST, CHANGE_REQUEST, TASK, HOME, RECORD, MEETING, CUSTOMER, CUSTOMER_LIST or SECURITY"
+          },
+          "entity_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Entity Type",
+            "description": "For example DOCTOR, or VISIT for a record"
+          },
+          "entity_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Entity Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "screen"
+        ],
+        "title": "NotificationTarget",
+        "description": "What tapping the notification opens. The server decides, so web and mobile always agree."
       },
       "OfflineCapture": {
         "properties": {

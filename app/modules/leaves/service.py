@@ -167,7 +167,7 @@ class LeaveService:
         )
         notify_once(
             self.db,
-            approver_ids_for(self.db, user.id),
+            lambda: approver_ids_for(self.db, user.id),
             notification_type="LEAVE",
             title="Leave request",
             body=f"{user.full_name} requested {l_type.title()} leave for {window} ({leave.days_count:g} day(s)).",

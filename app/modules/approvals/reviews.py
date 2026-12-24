@@ -14,6 +14,7 @@ from app.modules.approvals.models import RecordReview
 from app.modules.attendance.models import Attendance
 from app.modules.audit.service import AuditService
 from app.modules.dcr.models import DcrVisit
+from app.modules.notifications.events import record_reviewed
 from app.modules.users.models import ManagerMRAssignment, User
 
 ADMIN_CODES = ("ADMIN", "ERP ADMIN")
@@ -169,6 +170,14 @@ def decide(
         before={"review": latest.decision if latest else "PENDING"},
         after={"review": payload.decision, "reviewer_id": current_user.id, "owner_id": owner_id},
         ip_address=getattr(current_user, "request_ip", None),
+    )
+    day_column, id_column = (
+        (Attendance.date, Attendance.id) if entity_type == "ATTENDANCE" else (DcrVisit.dcr_date, DcrVisit.id)
+    )
+    day = db.query(day_column).filter(id_column == entity_id).scalar()
+    record_reviewed(
+        db, entity_type, entity_id, review.id, owner_id, payload.decision, payload.comments, f"{day:%d %b %Y}",
+        current_user,
     )
     db.commit()
     db.refresh(review)

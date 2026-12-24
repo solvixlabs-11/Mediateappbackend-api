@@ -18,6 +18,7 @@ from app.modules.meetings.schemas import (
     MeetingTypeInfo,
 )
 from app.modules.meetings.types import MEETING_TYPES, get_type, validate_details
+from app.modules.notifications import events as notification_events
 from app.modules.users.models import ManagerMRAssignment, User
 
 ADMIN_CODES = ("ADMIN", "ERP ADMIN")
@@ -235,6 +236,9 @@ class MeetingService:
             details=details,
         )
         self.db.add(meeting)
+        self.db.flush()
+        if meeting.status == "APPLIED":
+            self._notify_submitted(meeting, user)
         self.db.commit()
         self.db.refresh(meeting)
 
@@ -250,6 +254,11 @@ class MeetingService:
         )
 
         return self._to_response(meeting)
+
+    def _notify_submitted(self, meeting: Meeting, user: User) -> None:
+        notification_events.meeting_submitted(
+            self.db, meeting.id, meeting.agenda, meeting.created_by_id, meeting.organiser_id, user
+        )
 
     def submit_meeting(self, meeting_id: int, user: User) -> MeetingResponse:
         """Submit draft meeting for review/approval."""
@@ -282,6 +291,7 @@ class MeetingService:
             summary=f"Submitted meeting '{meeting.agenda}' for approval",
             channel="WEB",
         )
+        self._notify_submitted(meeting, user)
         self.db.commit()
         self.db.refresh(meeting)
         return self._to_response(meeting)
@@ -333,6 +343,9 @@ class MeetingService:
             entity_id=str(meeting.id),
             summary=f"Marked meeting '{meeting.agenda}' as {decision_upper}",
             channel="WEB",
+        )
+        notification_events.meeting_decided(
+            self.db, meeting.id, meeting.agenda, meeting.created_by_id, meeting.organiser_id, decision_upper, remarks, user
         )
         self.db.commit()
         self.db.refresh(meeting)

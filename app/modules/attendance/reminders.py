@@ -5,8 +5,8 @@
 * From 22:00 IST (until midnight): "Your punch-out is still pending" to anyone punched in today but not out.
 
 Each reminder is an in-app notification (plus an Expo push when push is switched on). It is sent at most once per
-user per day: the notification carries a fixed reference (``att:remind:IN:2026-12-17``) and the user's row is
-locked while checking, so repeated runs, a restart or several server processes never send it twice. The job runs
+user per day: the notification carries a fixed reference (``att:remind:IN:2026-12-17``) that is unique per user in the
+database, so repeated runs, a restart or several server processes never send it twice. The job runs
 every 15 minutes, so a reminder still goes out if the server was down at 10:00 or 22:00.
 Admins can switch reminders off with the setting ``attendance.reminders_enabled`` (default ON).
 """
@@ -18,13 +18,11 @@ from datetime import date, datetime, time
 from sqlalchemy import true
 from sqlalchemy.orm import Session
 
-from app.core.locking import lock_user
 from app.core.logging import get_logger
 from app.core.timezone import to_ist
 from app.modules.attendance.models import Attendance
 from app.modules.leaves.models import LeaveRequest
-from app.modules.notifications.models import Notification
-from app.modules.notifications.push import send_push
+from app.modules.notifications.service import NotificationService
 from app.modules.settings.service import SettingsService
 from app.modules.tourplan.calendar_rules import holidays_for, weekly_off_dates
 from app.modules.users.models import Role, User
@@ -75,24 +73,13 @@ def is_working_day(db: Session, user_id: int, day: date) -> bool:
     return on_leave is None
 
 
-def _notify_once(db: Session, user_id: int, title: str, body: str, reference_id: str) -> bool:
-    """Add the notification unless this user already has it. Returns True when it was added."""
-    lock_user(db, user_id)  # serialises concurrent runs for this user
-    exists = (
-        db.query(Notification.id)
-        .filter(
-            Notification.user_id == user_id,
-            Notification.notification_type == NOTIFICATION_TYPE,
-            Notification.reference_id == reference_id,
-        )
-        .first()
+def _remind(db: Session, user_ids: list[int], title: str, body: str, reference_id: str) -> int:
+    """Remind everyone who has not had this reminder yet; returns how many got it now."""
+    told = NotificationService(db).notify(
+        user_ids, notification_type=NOTIFICATION_TYPE, title=title, body=body, reference_id=reference_id
     )
-    if exists:
-        return False
-    db.add(Notification(user_id=user_id, title=title, body=body, notification_type=NOTIFICATION_TYPE,
-                        reference_id=reference_id))
-    db.flush()
-    return True
+    db.commit()
+    return len(told)
 
 
 def run_reminders(db: Session, now: datetime | None = None) -> dict[str, int]:
@@ -108,17 +95,8 @@ def run_reminders(db: Session, now: datetime | None = None) -> dict[str, int]:
             r[0]
             for r in db.query(Attendance.user_id).filter(Attendance.date == day, Attendance.check_in_time.isnot(None))
         }
-        ref = f"att:remind:IN:{day.isoformat()}"
-        notified: list[int] = []
-        for uid in _field_user_ids(db):
-            if uid in punched or not is_working_day(db, uid, day):
-                continue
-            if _notify_once(db, uid, PUNCH_IN_TITLE, PUNCH_IN_TEXT, ref):
-                notified.append(uid)
-            db.commit()  # release the user's lock before the next one
-        sent["punch_in"] = len(notified)
-        if notified:
-            send_push(db, notified, PUNCH_IN_TITLE, PUNCH_IN_TEXT, {"type": NOTIFICATION_TYPE, "reference_id": ref})
+        due = [uid for uid in _field_user_ids(db) if uid not in punched and is_working_day(db, uid, day)]
+        sent["punch_in"] = _remind(db, due, PUNCH_IN_TITLE, PUNCH_IN_TEXT, f"att:remind:IN:{day.isoformat()}")
 
     if clock >= PUNCH_OUT_FROM:
         field = set(_field_user_ids(db))
@@ -129,14 +107,8 @@ def run_reminders(db: Session, now: datetime | None = None) -> dict[str, int]:
             )
             if r[0] in field
         ]
-        ref = f"att:remind:OUT:{day.isoformat()}"
-        notified = []
-        for uid in open_today:
-            if _notify_once(db, uid, PUNCH_OUT_TITLE, PUNCH_OUT_TEXT, ref):
-                notified.append(uid)
-            db.commit()
-        sent["punch_out"] = len(notified)
-        if notified:
-            send_push(db, notified, PUNCH_OUT_TITLE, PUNCH_OUT_TEXT, {"type": NOTIFICATION_TYPE, "reference_id": ref})
+        sent["punch_out"] = _remind(
+            db, open_today, PUNCH_OUT_TITLE, PUNCH_OUT_TEXT, f"att:remind:OUT:{day.isoformat()}"
+        )
 
     return sent

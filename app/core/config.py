@@ -111,6 +111,11 @@ class Settings(BaseSettings):
     # Background jobs (attendance reminders). None = on in staging/production, off in development, so a local
     # server does not write reminders into a developer's database unless asked to.
     SCHEDULER_ENABLED: bool | None = None
+    # Push delivery worker. Separate from SCHEDULER_ENABLED, and off everywhere unless switched on. It still sends
+    # nothing while the system setting notifications.push_enabled is OFF.
+    PUSH_WORKER_ENABLED: bool = False
+    # Live notification updates over WebSocket. When off, the web and mobile apps fall back to polling.
+    REALTIME_ENABLED: bool = True
     HSTS_ENABLED: bool | None = None  # None = on in production only
 
     # GPS risk engine (all thresholds documented in SECURITY_CONFIGURATION_GUIDE.md)

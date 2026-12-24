@@ -41,6 +41,7 @@ COMMON: frozenset[tuple[str, str]] = frozenset(
         ("POST", "/notifications/{}/read"),
         ("POST", "/notifications/read-all"),
         ("POST", "/notifications/device-token"),
+        ("POST", "/notifications/device-token/unregister"),
         ("DELETE", "/notifications/{}"),
         ("POST", "/reports/{}/run"),
         ("POST", "/reports/{}/export"),
@@ -103,6 +104,9 @@ MANAGER_DECIDE: frozenset[tuple[str, str]] = frozenset(
         # Tasks: a Manager assigns to their own active MRs and reviews tasks they assigned (service checks both)
         ("POST", "/tasks"),
         ("POST", "/tasks/{}/review"),
+        # Announcements to the Manager's own reporting subtree (the service works out and limits the recipients)
+        ("POST", "/notifications/broadcasts"),
+        ("POST", "/notifications/broadcasts/preview"),
     }
 )
 
@@ -188,6 +192,9 @@ NOT_AUDITED: frozenset[str] = frozenset(
         "/notifications/{}/read",
         "/notifications/read-all",
         "/notifications/device-token",
+        "/notifications/device-token/unregister",
+        "/notifications/broadcasts",  # audited by the service, with the audience
+        "/notifications/broadcasts/preview",
         "/security/device-status",
         "/audit/logs/export",  # audited by its own handler
         "/mappings/preview",

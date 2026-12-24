@@ -776,7 +776,6 @@ class TourPlanService:
             reference_id=f"tp:{plan.id}:SUBMITTED:{count}",
         )
         self.db.commit()
-        self.notifier.flush_push()
         self.db.refresh(plan)
         return self._plan_out(plan, actor)
 
@@ -910,7 +909,6 @@ class TourPlanService:
                             entity_type="TpMonthlyPlan", entity_id=str(plan.id),
                             summary=f"{new_status} Tour Plan {plan.id}")
         self.db.commit()
-        self.notifier.flush_push()
         self.db.refresh(plan)
         return self._plan_out(plan, user)
 
@@ -950,7 +948,6 @@ class TourPlanService:
                             entity_type="TpMonthlyPlan", entity_id=str(plan.id),
                             summary=f"Reopened Tour Plan {plan.id} ({previous} -> DRAFT)")
         self.db.commit()
-        self.notifier.flush_push()
         self.db.refresh(plan)
         return self._plan_out(plan, admin)
 
@@ -1058,7 +1055,6 @@ class TourPlanService:
             reference_id=f"tpar:{req.id}:CREATED",
         )
         self.db.commit()
-        self.notifier.flush_push()
         return self._area_requests_out([req])[0]
 
     def _requested_label(self, req: TpAreaRequest) -> str:
@@ -1248,7 +1244,6 @@ class TourPlanService:
             reference_id=f"tpar:{req.id}:{payload.decision}",
         )
         self.db.commit()
-        self.notifier.flush_push()
         return self._area_requests_out([req])[0]
 
     def list_area_requests(self, user: User, *, status_filter: str | None, year: int | None, month: int | None,
@@ -1330,7 +1325,6 @@ class TourPlanService:
             reference_id=f"tpcr:{req.id}:CREATED",
         )
         self.db.commit()
-        self.notifier.flush_push()
         return self._change_requests_out([req], user)[0]
 
     def decide_change_request(self, user: User, change_id: int, payload: ChangeRequestDecision) -> ChangeRequestOut:
@@ -1388,7 +1382,6 @@ class TourPlanService:
             reference_id=f"tpcr:{req.id}:{payload.decision}",
         )
         self.db.commit()
-        self.notifier.flush_push()
         return self._change_requests_out([req], user)[0]
 
     def _apply_area_change(self, entry: TpPlanEntry, from_area: int | None, to_area: int, actor_id: int) -> None:
@@ -1478,7 +1471,6 @@ class TourPlanService:
             reference_id=f"tp:{plan.id}:CUTOFF_OVERRIDE",
         )
         self.db.commit()
-        self.notifier.flush_push()
         self.db.refresh(plan)
         return self._plan_out(plan, admin)
 

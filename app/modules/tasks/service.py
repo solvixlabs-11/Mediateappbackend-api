@@ -28,7 +28,8 @@ from app.core.visibility import (
     team_subtree_ids,
 )
 from app.modules.audit.service import AuditService
-from app.modules.notifications.events import notify_once
+from app.modules.notifications.events import notify_once, task_progress
+from app.modules.notifications.recipients import admin_ids
 from app.modules.tasks.models import (
     ASSIGNED,
     CANCELLED,
@@ -425,6 +426,7 @@ class TaskService:
         task.status = IN_PROGRESS
         task.started_at = task.started_at or datetime.utcnow()
         self.repo.add_history(task, user.id, "STARTED", from_status=before, to_status=IN_PROGRESS)
+        task_progress(self.db, task.id, task.title, task.created_by_id, f"{user.full_name} started the task.", user)
         self.db.commit()
         return self._reload(user, task_id)
 
@@ -437,6 +439,9 @@ class TaskService:
             task.progress_percent = payload.progress_percent
         self.repo.add_history(task, user.id, "PROGRESS", from_status=IN_PROGRESS, to_status=IN_PROGRESS,
                               note=payload.note.strip(), progress_percent=payload.progress_percent)
+        percent = f" ({payload.progress_percent}%)" if payload.progress_percent is not None else ""
+        task_progress(self.db, task.id, task.title, task.created_by_id,
+                      f"{user.full_name} updated the progress{percent}: {payload.note.strip()}", user)
         self.db.commit()
         return self._reload(user, task_id)
 
@@ -465,10 +470,7 @@ class TaskService:
         """Notify the creator; when the creator is the assignee (or unknown), the Admins."""
         if task.created_by_id and task.created_by_id != task.assigned_to_id:
             return [task.created_by_id]
-        # lazy import: tourplan imports notifications
-        from app.modules.tourplan.notify import active_admin_ids
-
-        return [a for a in active_admin_ids(self.db) if a != task.assigned_to_id]
+        return [a for a in admin_ids(self.db) if a != task.assigned_to_id]
 
     def legacy_complete(self, user: User, task_id: int) -> TaskResponse:
         """Old app versions' "mark done": it now submits the task for review (it never completes it directly)."""

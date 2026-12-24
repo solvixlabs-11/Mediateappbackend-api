@@ -272,7 +272,7 @@
     "min_value": null,
     "max_value": null,
     "allowed_options": "[\"OFF\", \"ON\"]",
-    "help_text": "Send Expo push messages for Tour Plan events (sender prepared, not yet tested on a real device)",
+    "help_text": "Send push messages to phones. The server also needs PUSH_WORKER_ENABLED=true (not yet tested on a real device)",
     "is_provisional": true
   }
 ]
