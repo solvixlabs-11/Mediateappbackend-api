@@ -20,7 +20,7 @@ class Settings(BaseSettings):
     )
 
     # Project metadata
-    PROJECT_NAME: str = "Mediate Healthcare MR App"
+    PROJECT_NAME: str = "MEDIATE360"
     VERSION: str = "0.1.0"
     API_V1_PREFIX: str = "/api/v1"
     # REQUIRED - no default on purpose: a deployment that forgets it must fail to start instead of silently
@@ -104,13 +104,18 @@ class Settings(BaseSettings):
 
     # HTTP hardening
     MAX_REQUEST_BODY_BYTES: int = 1_048_576  # 1 MiB for JSON endpoints
-    MAX_UPLOAD_BODY_BYTES: int = 12 * 1024 * 1024  # file uploads (files endpoint allows 10 MB payload)
+    MAX_UPLOAD_BODY_BYTES: int = 12 * 1024 * 1024  # file and visit photo uploads: a 10 MB file plus the form around it
     TRUSTED_PROXY_IPS: list[str] = []  # only these peers may set X-Forwarded-For
     ALLOWED_HOSTS: list[str] = []  # empty = do not enforce the Host header
     EXPOSE_API_DOCS: bool | None = None  # None = on in development, off in production
     # Background jobs (attendance reminders). None = on in staging/production, off in development, so a local
     # server does not write reminders into a developer's database unless asked to.
     SCHEDULER_ENABLED: bool | None = None
+    # Push delivery worker. Separate from SCHEDULER_ENABLED, and off everywhere unless switched on. It still sends
+    # nothing while the system setting notifications.push_enabled is OFF.
+    PUSH_WORKER_ENABLED: bool = False
+    # Live notification updates over WebSocket. When off, the web and mobile apps fall back to polling.
+    REALTIME_ENABLED: bool = True
     HSTS_ENABLED: bool | None = None  # None = on in production only
 
     # GPS risk engine (all thresholds documented in SECURITY_CONFIGURATION_GUIDE.md)

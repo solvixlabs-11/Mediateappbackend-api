@@ -138,7 +138,7 @@ def generate_mr_activity_excel(report: MrActivityReportResponse) -> bytes:
     # 1. MR Summary Sheet
     ws_sum = wb.active
     ws_sum.title = "MR Summary"
-    ws_sum["A1"] = "Mediate Healthcare - Individual MR Activity Report"
+    ws_sum["A1"] = "MEDIATE360 - Individual MR Activity Report"
     ws_sum["A1"].font = Font(name="Calibri", size=15, bold=True, color=DEEP_GREEN_HEX)
 
     meta_rows = [
@@ -476,7 +476,7 @@ def generate_mr_activity_pdf(report: MrActivityReportResponse) -> bytes:
     banner = Table(
         [
             [
-                Paragraph("Mediate Healthcare • Individual MR Activity Report", title_style),
+                Paragraph("MEDIATE360 • Individual MR Activity Report", title_style),
                 Paragraph(f"Generated: {h.generated_at}", sub_style),
             ]
         ],

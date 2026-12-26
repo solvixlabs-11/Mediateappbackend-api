@@ -349,9 +349,27 @@ class AuthService:
                 detail="Invalid refresh token",
             )
 
-        # Reuse detection (Architecture 6.3)
+        # Reuse detection (Architecture 6.3). An old token used while its session is still open means that two
+        # parties hold it: end the session and alert. If there was nothing left to end, the session was already
+        # over (logout, force logout, a new sign-in on the phone) and an app only tried its saved login once more.
         if token_record.is_revoked:
             revoked_count = self.repo.revoke_token_family(token_record.family_id)
+            if not revoked_count:
+                SecurityEventService.record(
+                    self.db,
+                    sec_events.TOKEN_INVALID,
+                    risk="LOW",
+                    user_id=token_record.user_id,
+                    device_id=token_record.device_id,
+                    ip_address=ip_address,
+                    request_id=request_id,
+                    description="Refresh refused: the session had already ended",
+                )
+                self.db.commit()
+                raise HTTPException(
+                    status_code=status.HTTP_401_UNAUTHORIZED,
+                    detail="Your session has ended. Please log in again.",
+                )
             self.repo.create_audit_log(
                 action=AUTH_TOKEN_REUSE_DETECTED,
                 user_id=token_record.user_id,

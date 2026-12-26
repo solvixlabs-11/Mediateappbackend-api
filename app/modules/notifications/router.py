@@ -2,14 +2,22 @@
 
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from sqlalchemy.orm import Session
 
 from app.core.dependencies import get_current_user
 from app.db.session import get_db
+from app.modules.notifications.broadcasts import BroadcastService
 from app.modules.notifications.schemas import (
+    BroadcastAudience,
+    BroadcastCreate,
+    BroadcastOptionsResponse,
+    BroadcastPage,
+    BroadcastPreviewResponse,
+    BroadcastResponse,
     DeviceTokenRegisterRequest,
     DeviceTokenResponse,
+    DeviceTokenUnregisterRequest,
     NotificationBroadcastRequest,
     NotificationCreate,
     NotificationResponse,
@@ -108,14 +116,14 @@ def mark_all_read(
 @router.delete(
     "/{notification_id}",
     status_code=status.HTTP_204_NO_CONTENT,
-    summary="Delete a notification",
+    summary="Remove a notification from my list",
 )
 def delete_notification(
     notification_id: int,
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ) -> None:
-    """Delete single notification."""
+    """Hide it from the caller's list; the record is kept."""
     service = NotificationService(db)
     service.delete_notification(current_user.id, notification_id)
 
@@ -132,7 +140,20 @@ def register_device_token(
 ) -> DeviceTokenResponse:
     """Register device token for push notifications."""
     service = NotificationService(db)
-    return service.register_device_token(current_user.id, payload)
+    return service.register_device_token(current_user, payload)
+
+
+@router.post(
+    "/device-token/unregister",
+    summary="Stop push notifications to this phone",
+)
+def unregister_device_token(
+    payload: DeviceTokenUnregisterRequest,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+) -> dict[str, int]:
+    """Switch off the caller's own push token (the app calls this at logout)."""
+    return NotificationService(db).unregister_device_token(current_user.id, payload.token)
 
 
 @router.post(
@@ -151,11 +172,95 @@ def broadcast_notification(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Broadcasting notifications is restricted to Manager and Admin roles.",
         )
-    service = NotificationService(db)
-    return service.broadcast_notification(
+    sent = BroadcastService(db).send_to_role(
+        current_user,
         title=payload.title,
         body=payload.body,
-        notification_type=payload.notification_type,
+        category=payload.notification_type,
         role=payload.target_role,
-        sender_id=current_user.id,
     )
+    return {
+        "sent_count": sent,
+        "target_role": payload.target_role,
+        "title": payload.title,
+        "message": f"Successfully broadcast notification to {sent} employees.",
+    }
+
+
+@router.get(
+    "/broadcast-options",
+    response_model=BroadcastOptionsResponse,
+    summary="Audiences and categories the caller may use",
+)
+def broadcast_options(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+) -> BroadcastOptionsResponse:
+    """What the send form should offer this Admin or Manager."""
+    return BroadcastService(db).options(current_user)
+
+
+@router.post(
+    "/broadcasts/preview",
+    response_model=BroadcastPreviewResponse,
+    summary="Count the people an announcement would reach",
+)
+def preview_broadcast(
+    payload: BroadcastAudience,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+) -> BroadcastPreviewResponse:
+    """Nothing is sent or stored."""
+    return BroadcastService(db).preview(current_user, payload)
+
+
+@router.post(
+    "/broadcasts",
+    response_model=BroadcastResponse,
+    status_code=status.HTTP_201_CREATED,
+    summary="Send an announcement",
+    responses={200: {"model": BroadcastResponse, "description": "Already sent earlier with the same client_uuid"}},
+)
+def send_broadcast(
+    payload: BroadcastCreate,
+    response: Response,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+) -> BroadcastResponse:
+    """Admin: anyone. Manager: their own reporting subtree, never marked important."""
+    sent = BroadcastService(db).send(current_user, payload)
+    if sent.duplicate:
+        response.status_code = status.HTTP_200_OK
+    return sent
+
+
+@router.get("/broadcasts", response_model=BroadcastPage, summary="Sent announcements")
+def list_broadcasts(
+    skip: int = Query(0, ge=0),
+    limit: int = Query(50, ge=1, le=200),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+) -> BroadcastPage:
+    """Admin: all of them. Manager: the ones they sent."""
+    return BroadcastService(db).history(current_user, skip, limit)
+
+
+@router.get("/broadcasts/{broadcast_id}", response_model=BroadcastResponse, summary="One sent announcement")
+def get_broadcast(
+    broadcast_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+) -> BroadcastResponse:
+    """With its current read count."""
+    return BroadcastService(db).get(current_user, broadcast_id)
+
+
+# Last on purpose: "/{notification_id}" would otherwise catch the fixed paths above.
+@router.get("/{notification_id}", response_model=NotificationResponse, summary="Get one of my notifications")
+def get_notification(
+    notification_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+) -> NotificationResponse:
+    """The caller's own notification, with what it opens and whether they may act on it."""
+    return NotificationService(db).get_notification(current_user, notification_id)

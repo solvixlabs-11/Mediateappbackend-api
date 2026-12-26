@@ -39,6 +39,7 @@ from app.modules.customers.schemas import (
 )
 from app.modules.customers.scope import CustomerScope, in_scope, scope_filter, scope_for_user
 from app.modules.masters.models import Area
+from app.modules.notifications.events import customers_imported
 from app.modules.settings.service import SettingsService
 from app.modules.territories.models import Territory
 from app.modules.territories.repository import TerritoryRepository
@@ -215,7 +216,9 @@ class CustomerService:
             anniversary_date=payload.anniversary_date,
             created_by_user_id=current_user.id,
         )
-        CustomerAssignmentService(self.db).auto_assign_on_create("DOCTOR", doc, current_user)  # D1
+        assignments = CustomerAssignmentService(self.db)
+        assignments.auto_assign_on_create("DOCTOR", doc, current_user)  # D1
+        assignments.notify_created("DOCTOR", doc, current_user)
         self.db.commit()
         self.db.refresh(doc)
         return self.to_doctor_response(doc)
@@ -519,7 +522,9 @@ class CustomerService:
             longitude=payload.longitude,
             created_by_user_id=current_user.id,
         )
-        CustomerAssignmentService(self.db).auto_assign_on_create("CHEMIST", chm, current_user)  # D1
+        assignments = CustomerAssignmentService(self.db)
+        assignments.auto_assign_on_create("CHEMIST", chm, current_user)  # D1
+        assignments.notify_created("CHEMIST", chm, current_user)
         self.db.commit()
         self.db.refresh(chm)
         return self.to_chemist_response(chm)
@@ -596,7 +601,9 @@ class CustomerService:
             credit_days=payload.credit_days,
             created_by_user_id=current_user.id,
         )
-        CustomerAssignmentService(self.db).auto_assign_on_create("STOCKIST", stk, current_user)  # D1
+        assignments = CustomerAssignmentService(self.db)
+        assignments.auto_assign_on_create("STOCKIST", stk, current_user)  # D1
+        assignments.notify_created("STOCKIST", stk, current_user)
         self.db.commit()
         self.db.refresh(stk)
         return self.to_stockist_response(stk)
@@ -852,6 +859,7 @@ class CustomerService:
                     )
                 )
 
+        customers_imported(self.db, entity_type.upper(), imported_count, failed_count, current_user)
         self.db.commit()
         return ImportReportResponse(
             total_rows=imported_count + failed_count,

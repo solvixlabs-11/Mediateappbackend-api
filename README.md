@@ -1,6 +1,6 @@
-# Mediate Healthcare MR Backend API
+# MEDIATE360 Backend API
 
-Enterprise FastAPI backend service powering the Mediate Healthcare Medical Representative (MR) field operations suite.
+Enterprise FastAPI backend service powering MEDIATE360, the Mediate Healthcare Medical Representative (MR) field operations suite.
 
 ---
 
@@ -34,8 +34,8 @@ Built as a robust modular monolith following clean architecture standards (Model
 Create `.env` file in the root of `Mediateappbackend-api`:
 ```ini
 DATABASE_URL=mssql+pyodbc://sa:YourPassword@127.0.0.1,1433/mediate_mr_db?driver=ODBC+Driver+18+for+SQL+Server&TrustServerCertificate=yes
-JWT_SECRET_KEY=your-secure-jwt-secret-key-at-least-32-chars
-JWT_ALGORITHM=HS256
+SECRET_KEY=your-secure-jwt-secret-key-at-least-32-chars
+ALGORITHM=HS256
 ACCESS_TOKEN_EXPIRE_MINUTES=15
 REFRESH_TOKEN_EXPIRE_DAYS=30
 ENVIRONMENT=development

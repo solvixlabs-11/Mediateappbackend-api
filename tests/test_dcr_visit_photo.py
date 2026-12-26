@@ -185,3 +185,43 @@ def test_dashboard_visit_rows_without_photo_table(
     )
     assert res.status_code == 200, res.text
     assert [r["has_photo"] for r in res.json()["rows"] if r["visit_id"] == vid] == [False]
+
+
+# ---------------------------------------------------------------------- upload limits
+MB = 1024 * 1024
+
+
+def _padded(total: int) -> bytes:
+    """A valid JPEG of exactly ``total`` bytes (decoders ignore what follows the end marker)."""
+    return JPEG + b"\0" * (total - len(JPEG))
+
+
+def test_photo_above_the_json_limit_is_accepted(client: TestClient, team: Team) -> None:
+    vid = _make_visit(client, team.mr_a, "DOCTOR")
+    res = _upload(client, team.mr_a, vid, data=_padded(3 * MB))
+    assert res.status_code == 201, res.text
+    saved = client.get(res.json()["photo"]["file_url"], headers=team.mr_a).content
+    assert len(saved) < MB  # what is stored is still the re-encoded, resized picture
+
+
+def test_photo_size_boundaries(client: TestClient, team: Team) -> None:
+    vid = _make_visit(client, team.mr_a, "DOCTOR")
+    over = _upload(client, team.mr_a, vid, data=_padded(photo_stamp.MAX_PHOTO_BYTES + 1))
+    assert over.status_code == 400 and "10 MB" in over.json()["detail"]
+    far_over = _upload(client, team.mr_a, vid, data=_padded(13 * MB))  # refused before it reaches the endpoint
+    assert far_over.status_code == 413 and far_over.json()["code"] == "PAYLOAD_TOO_LARGE"
+    assert _upload(client, team.mr_a, vid, data=_padded(photo_stamp.MAX_PHOTO_BYTES)).status_code == 201
+
+
+def test_photo_with_too_many_pixels_is_refused_before_decoding(
+    client: TestClient, team: Team, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    vid = _make_visit(client, team.mr_a, "DOCTOR")
+    monkeypatch.setattr(photo_stamp, "MAX_PHOTO_PIXELS", 1_000_000)  # JPEG is 1200 x 900
+    res = _upload(client, team.mr_a, vid)
+    assert res.status_code == 400 and "megapixels" in res.json()["detail"]
+
+
+@pytest.mark.parametrize("path", ["/api/v1/customers/import?entity_type=DOCTOR", "/api/v1/dcr/visits", "/api/v1/dcr/visits/1/photo/x"])
+def test_other_routes_keep_the_small_limit(client: TestClient, team: Team, path: str) -> None:
+    assert client.post(path, headers=team.admin, content=b"x" * (2 * MB)).status_code == 413

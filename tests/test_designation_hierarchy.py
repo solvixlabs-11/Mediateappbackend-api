@@ -128,7 +128,10 @@ def test_hierarchy_file_validation_catches_bad_rows():
 
 def test_client_hierarchy_file_is_valid_and_has_no_cycles():
     """The owner's chart (2026-12-24) replaces the old heuristic proposal: 49 people, ZBH > RBH > ARBH > BH."""
-    rows = {r["reg_code"]: r for r in csv.DictReader(open(imp.EMP / "client_hierarchy_2026-12-24.csv", encoding="utf-8"))}
+    chart = imp.EMP / "client_hierarchy_2026-12-24.csv"
+    if not chart.exists():  # personal data: kept out of Git, so a fresh checkout does not have it
+        pytest.skip(f"{chart.name} is not on this computer")
+    rows = {r["reg_code"]: r for r in csv.DictReader(open(chart, encoding="utf-8"))}
     assert len(rows) == 49
     assert {r["designation"] for r in rows.values()} == {"ZBH", "RBH", "ARBH", "BH"}
     for code, r in rows.items():

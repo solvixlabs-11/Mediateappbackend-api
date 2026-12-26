@@ -16,6 +16,7 @@ from app.core import http_security
 from app.core.config import get_settings
 from app.core.security import create_access_token
 from app.core.timezone import ist_today
+from app.modules.notifications.models import Notification
 from app.modules.security.events import SecurityEventService
 from app.modules.security.models import GpsEvidence, SecurityEvent
 from tests.auth_helpers import create_account, sign_in
@@ -114,6 +115,70 @@ def test_refresh_reuse_revokes_the_whole_session(client: TestClient, admin_heade
     assert replay.status_code == 401
     # ...and the legitimately rotated token + access token are revoked too
     assert client.post("/api/v1/auth/refresh", json={"refresh_token": rotated.json()["refresh_token"]}).status_code == 401
+    assert client.get("/api/v1/auth/me", headers=_bearer(rotated)).status_code == 401
+
+
+def _reuse_alerts(db: Session, user_id: int) -> tuple[int, int]:
+    """(TOKEN_REUSE events, alerts sent to Admins) about this user."""
+    events = db.query(SecurityEvent).filter(
+        SecurityEvent.event_type == "TOKEN_REUSE", SecurityEvent.user_id == user_id
+    ).count()
+    told = db.query(Notification).filter(Notification.reference_id.like(f"sec:TOKEN_REUSE:{user_id}:%")).count()
+    return events, told
+
+
+@pytest.mark.parametrize("how", ["logout", "logout_all", "force_logout", "session_revoked", "same_device_login"])
+def test_old_login_of_an_ended_session_is_refused_without_a_theft_alert(
+    client: TestClient, admin_headers: dict[str, str], db_session: Session, how: str
+) -> None:
+    """An app that restarts, or was signed out by an Admin, tries its saved login once more. That is not theft."""
+    email, dev = _new_mr(client, admin_headers), _device()
+    first = _login(client, email, dev).json()["refresh_token"]
+    current = client.post("/api/v1/auth/refresh", json={"refresh_token": first})
+    headers, refresh = _bearer(current), current.json()["refresh_token"]
+    claims = jwt.get_unverified_claims(current.json()["access_token"])
+    user_id = int(claims["sub"])
+    ended = {
+        "logout": lambda: client.post("/api/v1/auth/logout", headers=headers, json={"refresh_token": refresh}),
+        "logout_all": lambda: client.post("/api/v1/auth/logout-all", headers=headers),
+        "force_logout": lambda: client.post(f"/api/v1/users/{user_id}/force-logout", headers=admin_headers),
+        "session_revoked": lambda: client.post(
+            f"/api/v1/security/sessions/{claims['sid']}/revoke", headers=admin_headers
+        ),
+        "same_device_login": lambda: _login(client, email, dev),
+    }[how]()
+    assert ended.status_code == 200, ended.text
+
+    for token in (refresh, first, refresh):  # the last one, an older one, and again
+        res = client.post("/api/v1/auth/refresh", json={"refresh_token": token})
+        assert res.status_code == 401 and "access_token" not in res.json()
+    assert client.get("/api/v1/auth/me", headers=headers).status_code == 401
+    assert _reuse_alerts(db_session, user_id) == (0, 0)
+    # ...but it can still be found in the security log
+    assert db_session.query(SecurityEvent).filter(
+        SecurityEvent.user_id == user_id, SecurityEvent.event_type == "TOKEN_INVALID", SecurityEvent.risk_level == "LOW",
+        SecurityEvent.description.like("%already ended%"),
+    ).count() == 3
+    if how == "same_device_login":  # the new session is not harmed by the old one
+        assert client.get("/api/v1/auth/me", headers=_bearer(ended)).status_code == 200
+
+
+def test_reuse_in_an_open_session_still_alerts_the_admins_once(
+    client: TestClient, admin_headers: dict[str, str], db_session: Session
+) -> None:
+    email = _new_mr(client, admin_headers)
+    login = _login(client, email, _device())
+    old = login.json()["refresh_token"]
+    user_id = int(jwt.get_unverified_claims(login.json()["access_token"])["sub"])
+    rotated = client.post("/api/v1/auth/refresh", json={"refresh_token": old})
+    for _ in range(3):
+        assert client.post("/api/v1/auth/refresh", json={"refresh_token": old}).status_code == 401
+    events, told = _reuse_alerts(db_session, user_id)
+    assert events == 1 and told >= 1  # the first replay ended the session and raised the alert
+    event = db_session.query(SecurityEvent).filter(
+        SecurityEvent.event_type == "TOKEN_REUSE", SecurityEvent.user_id == user_id
+    ).one()
+    assert event.risk_level == "CRITICAL"
     assert client.get("/api/v1/auth/me", headers=_bearer(rotated)).status_code == 401
 
 

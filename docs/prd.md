@@ -1,8 +1,8 @@
-# PRD - Mediate Healthcare MR App
+# PRD - MEDIATE360
 
 | Field | Value |
 |---|---|
-| Product | Mediate Healthcare MR App (Medical Representative field-force app) |
+| Product | MEDIATE360 (Medical Representative field-force app) |
 | Version | 1.0 (build scope) |
 | Platforms | Android first, iOS next. One React Native (Expo) codebase |
 | Backend | Python FastAPI + Microsoft SQL Server |

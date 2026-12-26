@@ -1,4 +1,4 @@
-# Memory - Mediate Healthcare MR App
+# Memory - MEDIATE360
 
 Living memory of the project. The AI agent reads this file first in every session and updates it at the end. Keep it short, true and current. Write facts, not chat.
 
@@ -11,7 +11,7 @@ Living memory of the project. The AI agent reads this file first in every sessio
 ## Project identity
 | Item | Value |
 |---|---|
-| Product | Mediate Healthcare MR App |
+| Product | MEDIATE360 |
 | This repo | (mr-backend or mr-mobile) |
 | Stack | Python FastAPI + SQL Server, React Native + Expo (dev build) + TypeScript |
 | Roles | ADMIN, MANAGER, MR |

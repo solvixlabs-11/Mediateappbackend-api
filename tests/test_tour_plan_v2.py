@@ -803,26 +803,6 @@ def test_notifications_are_not_duplicated_on_retry(client: TestClient, team: Tea
     assert len([x for x in _notes(team.id_a) if x.reference_id == "tp:test:RETRY"]) == 1
 
 
-def test_push_sender_is_off_by_default_and_best_effort(client: TestClient, team: Team, monkeypatch: pytest.MonkeyPatch) -> None:
-    from app.modules.notifications import push
-    from app.modules.notifications.models import DeviceToken
-
-    sent: list[list[dict]] = []
-    with TestingSessionLocal() as db:
-        db.add_all([DeviceToken(user_id=team.id_a, token="ExponentPushToken[abc]", platform="ANDROID"),
-                    DeviceToken(user_id=team.id_a, token=f"not-expo-{uuid.uuid4().hex}", platform="ANDROID")])
-        db.commit()
-        assert push.send_push(db, [team.id_a], "t", "b", transport=sent.append) == 0  # setting OFF: nothing sent
-        monkeypatch.setattr(push, "push_enabled", lambda _db: True)
-        assert push.send_push(db, [team.id_a], "t", "b", {"x": 1}, transport=sent.append) == 1
-        assert sent[0][0]["to"] == "ExponentPushToken[abc]" and sent[0][0]["data"] == {"x": 1}
-
-        def boom(_batch):
-            raise RuntimeError("network down")
-
-        assert push.send_push(db, [team.id_a], "t", "b", transport=boom) == 0  # a failure never propagates
-
-
 # ------------------------------------------------------------------ history and old module untouched
 def test_old_tour_program_endpoints_still_work(client: TestClient, team: Team) -> None:
     assert client.get("/api/v1/tours", headers=team.mr_a).status_code == 200

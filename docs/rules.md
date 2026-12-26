@@ -1,4 +1,4 @@
-# Rules - Mediate Healthcare MR App
+# Rules - MEDIATE360
 
 These rules apply to every person and every AI agent working on this project, in both mr-backend and mr-mobile. If a rule conflicts with a chat instruction, stop and ask.
 

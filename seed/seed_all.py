@@ -105,7 +105,7 @@ OPT_IN_SEEDERS = [
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Mediate Healthcare DB Seeder")
+    parser = argparse.ArgumentParser(description="MEDIATE360 DB Seeder")
     parser.add_argument("--dev", action="store_true", help="Include synthetic development records")
     parser.add_argument("--only", type=str, default="", help="Comma-separated list of seeders to run")
     parser.add_argument("--skip", type=str, default="", help="Comma-separated list of seeders to skip")
@@ -119,7 +119,7 @@ def main() -> None:
 
     session = SessionLocal()
     print("=" * 70)
-    print("🌱 Starting Mediate Healthcare Seed Engine...")
+    print("🌱 Starting MEDIATE360 Seed Engine...")
     print(f"Mode: {'DEVELOPMENT (--dev)' if args.dev else 'CONFIG ONLY'}")
     print("=" * 70)
 

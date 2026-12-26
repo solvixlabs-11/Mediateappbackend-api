@@ -24,7 +24,9 @@ from app.modules.customers.assignment_schemas import (
     UnassignedCustomerItem,
 )
 from app.modules.customers.models import Chemist, CustomerAssignment, Doctor, Stockist
+from app.modules.customers.naming import doctor_display_name
 from app.modules.dcr.models import DcrVisit
+from app.modules.notifications.events import customer_assignment_changed, customer_created
 from app.modules.users.models import ManagerMRAssignment, Role, User
 
 ASSIGNABLE_ROLES = ("MR", "MANAGER")
@@ -102,7 +104,7 @@ class CustomerAssignmentService:
     # ------------------------------------------------------------------ writes
     def assign(self, payload: AssignmentCreate, admin: User) -> AssignmentResponse:
         self.require_admin(admin)
-        self._customer(payload.customer_type, payload.customer_id)
+        customer = self._customer(payload.customer_type, payload.customer_id)
         employee = self._employee(payload.employee_id)
         current = self._active_row(payload.customer_type, payload.customer_id)
         now = utc_now()
@@ -113,6 +115,13 @@ class CustomerAssignmentService:
             self.db.flush()  # the old row must be closed before the new active one is inserted
         row = self._new_row(payload.customer_type, payload.customer_id, employee.id, admin.id, "ADMIN", now, payload.notes)
         self.db.add(row)
+        self.db.flush()
+        customer_assignment_changed(
+            self.db, payload.customer_type, payload.customer_id, self._label(payload.customer_type, customer), admin,
+            assignee=employee, assignment_id=row.id,
+            previous=self.db.get(User, current.employee_id) if current else None,
+            closed_assignment_id=current.id if current else None,
+        )
         self.db.commit()
         self.db.refresh(row)
         return self._to_response(row)
@@ -125,9 +134,24 @@ class CustomerAssignmentService:
         if not row.is_active:
             raise HTTPException(status.HTTP_409_CONFLICT, "Assignment is already closed")
         self._close(row, admin, utc_now(), notes)
+        model, fk, _, _ = KINDS[row.customer_type]
+        customer_id = getattr(row, fk)
+        customer_assignment_changed(
+            self.db, row.customer_type, customer_id, self._label(row.customer_type, self.db.get(model, customer_id)),
+            admin, previous=self.db.get(User, row.employee_id), closed_assignment_id=row.id,
+        )
         self.db.commit()
         self.db.refresh(row)
         return self._to_response(row)
+
+    @staticmethod
+    def _label(ctype: str, customer) -> str:
+        """The customer's name as shown in notifications."""
+        name = getattr(customer, KINDS[ctype][2], None)
+        return doctor_display_name(name) if ctype == "DOCTOR" else (name or ctype.title())
+
+    def notify_created(self, ctype: str, customer, creator: User) -> None:
+        customer_created(self.db, ctype, customer.id, self._label(ctype, customer), creator)
 
     def auto_assign_on_create(self, ctype: str, customer, creator: User) -> None:
         """D1: a customer an MR/Manager registers is assigned to that creator (same transaction as the create)."""

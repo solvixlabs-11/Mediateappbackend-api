@@ -127,6 +127,10 @@ class SecurityEventService:
         event.event_hash = compute_hash(event.prev_hash, _hash_fields(event))
         db.add(event)
         db.flush()
+        # lazy: notifications import users and settings, which must not load with the security core
+        from app.modules.notifications.events import security_alert
+
+        security_alert(db, event_type, event.risk_level, user_id)
         if commit:
             db.commit()
         return event

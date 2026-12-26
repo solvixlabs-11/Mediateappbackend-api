@@ -1,4 +1,4 @@
-# Tasks - Mediate Healthcare MR App
+# Tasks - MEDIATE360
 
 How to use: tick `[x]` when the task is finished AND its checks pass. Only work on the current phase. Backend phase N must be finished before mobile phase N starts. Task ids: P<phase>-B-<n> for backend, P<phase>-M-<n> for mobile.
 

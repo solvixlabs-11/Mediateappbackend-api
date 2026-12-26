@@ -43,7 +43,10 @@ from app.modules.masters.router import router as masters_router
 from app.modules.masters.territory_master import router as territory_master_router
 from app.modules.meetings.router import router as meetings_router
 from app.modules.navigation.router import router as navigation_router
+from app.modules.notifications.realtime import hub as realtime_hub
+from app.modules.notifications.realtime import register_realtime_hooks
 from app.modules.notifications.router import router as notifications_router
+from app.modules.notifications.ws import router as notifications_ws_router
 from app.modules.releases.router import router as releases_router
 from app.modules.reports.router import router as reports_router
 from app.modules.security.router import router as security_router
@@ -56,6 +59,7 @@ from app.modules.users.router import router as users_router
 from app.modules.workflow.router import router as workflow_router
 
 register_audit_hooks()  # before/after audit trail for edits/deletes of key master records
+register_realtime_hooks()  # live notification updates after a commit
 setup_logging()
 logger = get_logger(__name__)
 settings = get_settings()
@@ -71,9 +75,15 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
         settings.ENVIRONMENT,
     )
     from app.modules.attendance.scheduler import start_scheduler
+    from app.modules.notifications.worker import start_push_worker
 
     scheduler = start_scheduler()
+    stop_push_worker = start_push_worker()
+    realtime_hub.start()
     yield
+    await realtime_hub.stop()
+    if stop_push_worker is not None:
+        stop_push_worker()
     if scheduler is not None:
         scheduler.shutdown(wait=False)
     logger.info("Shutting down %s", settings.PROJECT_NAME)
@@ -177,6 +187,8 @@ app.include_router(tourplan_router, prefix=settings.API_V1_PREFIX, dependencies=
 app.include_router(leaves_router, prefix=settings.API_V1_PREFIX, dependencies=_RBAC)
 app.include_router(tasks_router, prefix=settings.API_V1_PREFIX, dependencies=_RBAC)
 app.include_router(notifications_router, prefix=settings.API_V1_PREFIX, dependencies=_RBAC)
+# Without _RBAC, which works on HTTP requests only: the socket signs the user in itself and accepts no commands
+app.include_router(notifications_ws_router, prefix=settings.API_V1_PREFIX)
 app.include_router(reports_router, prefix=settings.API_V1_PREFIX, dependencies=_RBAC)
 app.include_router(workflow_router, prefix=settings.API_V1_PREFIX, dependencies=_RBAC)
 app.include_router(settings_router, prefix=settings.API_V1_PREFIX, dependencies=_RBAC)

@@ -83,6 +83,33 @@ def team_subtree_ids(db: Session, manager_id: int) -> list[int]:
     return order
 
 
+def manager_chain_ids(db: Session, user_id: int) -> list[int]:
+    """Every Manager above ``user_id`` through open reporting links, nearest first (never the user themselves).
+
+    The exact reverse of ``team_subtree_ids``: X is in this list when ``user_id`` is in X's subtree. It only walks
+    upwards, so it can never reach a colleague or another team. Inactive Managers are included, which keeps the
+    levels above them reachable; the caller drops inactive people. A loop in bad data stops the walk.
+    """
+    seen: set[int] = {user_id}
+    order: list[int] = []
+    frontier = [user_id]
+    while frontier:
+        rows = (
+            db.query(ManagerMRAssignment.manager_id)
+            .filter(
+                ManagerMRAssignment.mr_id.in_(frontier),
+                ManagerMRAssignment.is_active == True,  # noqa: E712
+                ManagerMRAssignment.is_deleted == False,  # noqa: E712
+                ManagerMRAssignment.unassigned_at.is_(None),
+            )
+            .all()
+        )
+        frontier = [m for m in dict.fromkeys(r[0] for r in rows) if m not in seen]
+        seen.update(frontier)
+        order += frontier
+    return order
+
+
 def is_in_team_subtree(db: Session, manager_id: int, user_id: int) -> bool:
     """True when ``user_id`` sits anywhere below ``manager_id`` (same rule as ``team_subtree_ids``)."""
     return user_id in set(team_subtree_ids(db, manager_id))
