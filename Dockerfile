@@ -22,11 +22,11 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && rm -rf /var/lib/apt/lists/*
 
 # Copy dependency definition
-COPY pyproject.toml README.md ./
+COPY pyproject.toml constraints.txt README.md ./
 
 # Install python dependencies
 RUN pip install --no-cache-dir --upgrade pip \
-    && pip install --no-cache-dir .
+    && pip install --no-cache-dir -c constraints.txt .
 
 # Copy application source code
 COPY app ./app

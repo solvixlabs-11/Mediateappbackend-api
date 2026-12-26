@@ -74,3 +74,39 @@ private/
 
 # Database copy manifests/backups are shared privately, never via Git
 reports/db_copy/
+
+# Service-account / Firebase / store credentials (never commit; supply them through the server or EAS)
+google-services.json
+GoogleService-Info.plist
+*service-account*.json
+*service_account*.json
+client_secret*.json
+*.p8
+
+# Other virtual environments, temporary files and database exports (tracked .sql scripts are not affected)
+venv/
+env/
+tmp/
+*.tmp
+*.bacpac
+*.dacpac
+
+# Personal data (employees, doctors, chemists): kept locally, supplied privately, never committed
+/reports/real_employee_migration/duplicate_employee_records.csv
+/reports/real_employee_migration/excel_employee_summary.csv
+/reports/real_employee_migration/existing_vs_source_comparison.csv
+/reports/real_employee_migration/final_migration_plan.json
+/reports/real_employee_migration/historical_reference_audit.csv
+/reports/real_employee_migration/location_validation.csv
+/reports/real_employee_migration/manager_mr_mapping_review.csv
+/reports/real_employee_migration/migration_audit_summary.md
+/reports/real_employee_migration/pre_execution_summary.md
+/reports/real_employee_migration/proposed_employee_import_plan.json
+/reports/real_employee_migration/registration_code_conflicts.csv
+/reports/real_employee_migration/source_column_inventory.csv
+/reports/real_employee_migration/unresolved_employee_records.csv
+/scripts/chemists_data.json
+/scripts/doctors_data.json
+/seed/data/client_employees/client_hierarchy_2026-12-24.csv
+/seed/data/client_employees/customer_reassignment.csv
+/seed/data/client_employees/hierarchy_proposed.csv

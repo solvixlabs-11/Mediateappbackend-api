@@ -21,6 +21,9 @@ Send = Callable[[Message], Awaitable[None]]
 ASGIApp = Callable[[Scope, Receive, Send], Awaitable[None]]
 
 _REQUEST_ID_RE = re.compile(r"^[A-Za-z0-9._-]{8,64}$")
+# The only routes that may receive more than MAX_REQUEST_BODY_BYTES: up to MAX_UPLOAD_BODY_BYTES. Both check the file
+# itself afterwards (type, and at most 10 MB). Everything else, the CSV import included, keeps the small limit.
+_UPLOAD_PATH_RE = re.compile(r"/(?:files/upload|dcr/visits/\d+/photo)$")
 
 
 def _header(scope: Scope, name: bytes) -> str | None:
@@ -158,7 +161,7 @@ class BodySizeLimitMiddleware:
         settings = get_settings()
         limit = (
             settings.MAX_UPLOAD_BODY_BYTES
-            if scope["path"].endswith("/files/upload")
+            if _UPLOAD_PATH_RE.search(scope["path"])
             else settings.MAX_REQUEST_BODY_BYTES
         )
         declared = _header(scope, b"content-length")

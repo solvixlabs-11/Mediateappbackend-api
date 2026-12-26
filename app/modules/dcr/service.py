@@ -22,7 +22,12 @@ from app.modules.customers.models import Chemist, Doctor, Hospital, Stockist
 from app.modules.customers.service import haversine_distance_meters
 from app.modules.dcr.counting import is_counted
 from app.modules.dcr.models import DcrVisit, DcrVisitPhoto, FollowUp
-from app.modules.dcr.photo_stamp import InvalidPhoto, photos_table_ready, stamp_visit_photo
+from app.modules.dcr.photo_stamp import (
+    MAX_PHOTO_BYTES,
+    InvalidPhoto,
+    photos_table_ready,
+    stamp_visit_photo,
+)
 from app.modules.dcr.repository import DcrRepository
 from app.modules.dcr.schemas import (
     DcrDailySummary,
@@ -292,10 +297,10 @@ class DcrService:
             raise HTTPException(status.HTTP_409_CONFLICT, "This visit already has a photo.")
         if dcr.status in ("REJECTED", "DRAFT"):
             raise HTTPException(status.HTTP_409_CONFLICT, f"A photo cannot be added to a {dcr.status.lower()} visit.")
-        content = await file.read()
+        content = await file.read(MAX_PHOTO_BYTES + 1)  # one byte more is enough to see that it is too large
         if not content.startswith(b"\xff\xd8\xff"):
             raise HTTPException(status.HTTP_400_BAD_REQUEST, "The visit photo must be a JPEG image.")
-        if len(content) > 10 * 1024 * 1024:
+        if len(content) > MAX_PHOTO_BYTES:
             raise HTTPException(status.HTTP_400_BAD_REQUEST, "The visit photo is larger than 10 MB.")
         lat = latitude if latitude is not None else dcr.latitude
         lng = longitude if longitude is not None else dcr.longitude

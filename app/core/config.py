@@ -104,7 +104,7 @@ class Settings(BaseSettings):
 
     # HTTP hardening
     MAX_REQUEST_BODY_BYTES: int = 1_048_576  # 1 MiB for JSON endpoints
-    MAX_UPLOAD_BODY_BYTES: int = 12 * 1024 * 1024  # file uploads (files endpoint allows 10 MB payload)
+    MAX_UPLOAD_BODY_BYTES: int = 12 * 1024 * 1024  # file and visit photo uploads: a 10 MB file plus the form around it
     TRUSTED_PROXY_IPS: list[str] = []  # only these peers may set X-Forwarded-For
     ALLOWED_HOSTS: list[str] = []  # empty = do not enforce the Host header
     EXPOSE_API_DOCS: bool | None = None  # None = on in development, off in production

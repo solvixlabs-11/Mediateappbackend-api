@@ -7,8 +7,10 @@ from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
+from app.core.logging import get_logger
 from app.modules.health.schemas import HealthResponse, ReadinessComponent, ReadyResponse
 
+logger = get_logger(__name__)
 _START_TIME = time.time()
 settings = get_settings()
 
@@ -37,9 +39,10 @@ class HealthService:
             try:
                 db.execute(text("SELECT 1"))
                 components["database"] = ReadinessComponent(status="healthy", detail="connected")
-            except Exception as exc:
+            except Exception as exc:  # the reason goes to the log only: this endpoint is public
+                logger.error("readiness: database check failed: %s: %s", type(exc).__name__, str(getattr(exc, "orig", ""))[:200])
                 all_ready = False
-                components["database"] = ReadinessComponent(status="unhealthy", detail=str(exc))
+                components["database"] = ReadinessComponent(status="unhealthy", detail="unavailable")
         else:
             components["database"] = ReadinessComponent(status="skipped", detail="no session")
 

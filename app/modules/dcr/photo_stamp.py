@@ -20,6 +20,8 @@ from sqlalchemy import inspect
 from sqlalchemy.orm import Session
 
 MAX_SIDE = 1600
+MAX_PHOTO_BYTES = 10 * 1024 * 1024  # of the uploaded file; the whole request may be MAX_UPLOAD_BODY_BYTES (config.py)
+MAX_PHOTO_PIXELS = 64_000_000  # checked before decoding: a small file can unpack to gigabytes (phones: 12-50 MP)
 TILE = 256
 ZOOM = 16
 _FONTS = Path(__file__).resolve().parents[1] / "reports" / "fonts"
@@ -117,8 +119,12 @@ def stamp_visit_photo(
 ) -> bytes:
     """Return a new JPEG: the photo (upright, long side at most 1600 px, metadata removed) with the stamp."""
     try:
-        img = Image.open(io.BytesIO(content))
+        img = Image.open(io.BytesIO(content), formats=["JPEG"])
+        if img.width * img.height > MAX_PHOTO_PIXELS:
+            raise InvalidPhoto(f"The visit photo is larger than {MAX_PHOTO_PIXELS // 1_000_000} megapixels.")
         img = ImageOps.exif_transpose(img).convert("RGB")
+    except InvalidPhoto:
+        raise
     except Exception as exc:
         raise InvalidPhoto("The visit photo could not be read as an image.") from exc
     img.thumbnail((MAX_SIDE, MAX_SIDE), Image.LANCZOS)
