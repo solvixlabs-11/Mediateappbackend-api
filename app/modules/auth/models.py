@@ -17,8 +17,9 @@ class RefreshToken(Base, StandardAuditMixin):
     """Persisted refresh tokens with rotation and token family support."""
 
     __tablename__ = "refresh_tokens"
-    # Database-level single-device guarantee: a user can hold at most ONE unrevoked mobile (device-bound)
-    # refresh token at any moment, so two simultaneous logins can never both succeed.
+    # Database-level one-session guarantee: a user can hold at most ONE unrevoked device-bound refresh token at any
+    # moment, so two simultaneous logins can never both succeed. Every new login is device-bound, on phones and in
+    # browsers; only sessions from before that rule have no device_id. (The index name predates browsers.)
     __table_args__ = (
         Index(
             "uq_refresh_tokens_one_active_mobile",

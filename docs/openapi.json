@@ -121,7 +121,7 @@
           "Authentication"
         ],
         "summary": "Sign in with Registration Code and registered mobile number (all roles)",
-        "description": "The only sign-in method for Admin, Manager and MR. Verifies the Registration Code (e.g. MED01) and registered mobile number, enforces one active mobile device per user, then issues a short-lived JWT access token and a rotating refresh token.",
+        "description": "The only sign-in method for Admin, Manager and MR. Verifies the Registration Code (e.g. MED01) and registered mobile number, enforces one active session per user (phone or browser), then issues a short-lived JWT access token and a rotating refresh token.",
         "operationId": "login_api_v1_auth_login_post",
         "requestBody": {
           "content": {
@@ -18027,8 +18027,8 @@
         "tags": [
           "Security"
         ],
-        "summary": "Users with a live mobile device session",
-        "description": "One row per user who is currently signed in on a mobile device (the single-device rule).",
+        "summary": "Users who are currently signed in",
+        "description": "Live sessions on phones and in browsers. A user has one; sessions from before device ids were mandatory are listed without a device until they end.",
         "operationId": "list_active_sessions_api_v1_security_active_sessions_get",
         "responses": {
           "200": {
@@ -18360,7 +18360,7 @@
           "role"
         ],
         "title": "ActiveSessionOut",
-        "description": "A user's live mobile session. Never contains tokens or token hashes."
+        "description": "A user's live session (phone or browser). Never contains tokens or token hashes."
       },
       "ActiveSessionPage": {
         "properties": {
@@ -32842,6 +32842,17 @@
             "type": "string",
             "title": "Refresh Token",
             "description": "The opaque refresh token string"
+          },
+          "device": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DeviceInfo"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Only used to give a session from before device ids its identity; ignored for all others"
           }
         },
         "type": "object",

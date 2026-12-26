@@ -1,4 +1,7 @@
-"""Single active mobile device per user, enforced by the backend, plus the one-login-for-everyone rule."""
+"""Single active device per user, enforced by the backend, plus the one-login-for-everyone rule.
+
+Browsers, the web idle limit and sessions from before device ids: test_single_login_web.py.
+"""
 
 from __future__ import annotations
 
@@ -231,12 +234,7 @@ def test_race_that_slips_past_the_precheck_still_ends_in_the_same_409(
     assert loser.json()["detail"] == EXACT_MESSAGE
 
 
-def test_browser_sessions_are_not_device_limited_but_mr_needs_a_device(
-    client: TestClient, admin_headers: dict[str, str]
-) -> None:
-    manager = _new_account(client, admin_headers, "MANAGER")
-    assert _signin(client, manager, None).status_code == 200
-    assert _signin(client, manager, None).status_code == 200
+def test_mr_needs_a_mobile_device(client: TestClient, admin_headers: dict[str, str]) -> None:
     mr = _new_account(client, admin_headers, "MR")
     code = sign_in(client, mr).json()["user"]["reg_code"]  # (helper adds a device for MRs)
     mobile = client.get("/api/v1/users", params={"search": mr}, headers=admin_headers).json()["items"][0]["phone"]

@@ -24,8 +24,10 @@ from app.modules.auth.constants import (
     AUTH_TOKEN_REFRESH,
     AUTH_TOKEN_REUSE_DETECTED,
 )
+from app.modules.auth.models import RefreshToken
 from app.modules.auth.repository import AuthRepository
 from app.modules.auth.schemas import (
+    WEB_DEVICE_PREFIX,
     AuthConfigResponse,
     DeviceInfo,
     LoginRequest,
@@ -44,11 +46,27 @@ settings = get_settings()
 MR_ROLE_CODE = "MR"
 INVALID_CREDENTIALS_DETAIL = "Invalid registration code or mobile number"
 MOBILE_REQUIRED_DETAIL = "Medical Representatives can only sign in from the mobile app."
+DEVICE_REQUIRED_DETAIL = (
+    "This device could not be identified, so you were not signed in. Reload the page or update the app, then try again."
+)
 
 
 def ensure_utc(dt: datetime) -> datetime:
     """Ensure datetime is timezone-aware in UTC."""
     return dt if dt.tzinfo else dt.replace(tzinfo=UTC)
+
+
+def web_session_lifetime() -> timedelta:
+    """How long a browser session lasts after its last token renewal.
+
+    A browser renews only when its access token has run out, so its last activity can be up to one access-token
+    lifetime after the last renewal. Adding that lifetime means nobody is signed out before the full idle period.
+    """
+    return timedelta(hours=settings.WEB_SESSION_IDLE_HOURS, minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES)
+
+
+def is_web_device(device_id: str | None) -> bool:
+    return bool(device_id and device_id.startswith(WEB_DEVICE_PREFIX))
 
 
 class AuthService:
@@ -129,7 +147,7 @@ class AuthService:
     def _complete_login(
         self,
         user: User,
-        device_info: DeviceInfo | None,
+        device_info: DeviceInfo,
         *,
         method: str,
         now: datetime,
@@ -138,22 +156,21 @@ class AuthService:
         request_id: str | None,
     ) -> TokenResponse:
         """Shared tail of every sign-in method: device policy, session tokens, audit trail."""
-        device_id = device_info.device_id if device_info else None
+        device_id = device_info.device_id
 
-        # Device registration, block list and the single-active-device rule (mobile sessions only)
-        if device_info:
-            devices = DeviceService(self.db)
-            devices.register_for_login(user, device_info, ip_address=ip_address, request_id=request_id)
-            devices.reject_if_logged_in_elsewhere(
-                user, device_info, ip_address=ip_address, request_id=request_id
-            )
+        # Device registration, block list and the one-active-session rule (every role, phone and browser)
+        devices = DeviceService(self.db)
+        devices.register_for_login(user, device_info, ip_address=ip_address, request_id=request_id)
+        devices.reject_if_logged_in_elsewhere(user, device_info, ip_address=ip_address, request_id=request_id)
 
         # Authentication succeeded: reset counters and record last login
         self.repo.update_user_login_success(user)
 
         # Issue access token (bound to the session) and rotating refresh token
         user_summary = self._build_user_summary(user)
-        raw_refresh, token_hash, family_id, refresh_expire = create_refresh_token()
+        raw_refresh, token_hash, family_id, refresh_expire = create_refresh_token(
+            expires_delta=web_session_lifetime() if device_info.is_web else None
+        )
         access_token, expire_at = create_access_token(
             subject=user.id,
             role=user_summary.role,
@@ -172,20 +189,19 @@ class AuthService:
                 user_agent=user_agent,
             )
         except IntegrityError:
-            # Lost a race with a concurrent login: the unique "one active mobile session" index held.
+            # Lost a race with a concurrent login: the unique "one active session" index held.
             self.db.rollback()
-            if device_info:
-                SecurityEventService.record(
-                    self.db,
-                    sec_events.LOGIN_BLOCKED_ACTIVE_DEVICE,
-                    risk="HIGH",
-                    user_id=user.id,
-                    device_id=device_id,
-                    ip_address=ip_address,
-                    request_id=request_id,
-                    description="Login refused: concurrent login already holds the device session",
-                )
-                self.db.commit()
+            SecurityEventService.record(
+                self.db,
+                sec_events.LOGIN_BLOCKED_ACTIVE_DEVICE,
+                risk="HIGH",
+                user_id=user.id,
+                device_id=device_id,
+                ip_address=ip_address,
+                request_id=request_id,
+                description="Login refused: concurrent login already holds the device session",
+            )
+            self.db.commit()
             raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=ACTIVE_DEVICE_MESSAGE) from None
 
         self.repo.create_audit_log(
@@ -297,9 +313,13 @@ class AuthService:
                 status_code=status.HTTP_403_FORBIDDEN,
                 detail="Your account has no role assigned. Contact your administrator.",
             )
-        if user.role.code == MR_ROLE_CODE and device_info is None:
-            fail(user.id, sec_events.LOGIN_FAILED, "MEDIUM", "Login rejected: no mobile device identity")
+        if user.role.code == MR_ROLE_CODE and (device_info is None or device_info.is_web):
+            fail(user.id, sec_events.LOGIN_FAILED, "MEDIUM", "Login rejected: MR sign-in without a mobile device")
             raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=MOBILE_REQUIRED_DETAIL)
+        if device_info is None:
+            # Without an identity the one-session rule cannot be applied, so there is no session at all.
+            fail(user.id, sec_events.LOGIN_FAILED, "MEDIUM", "Login rejected: no device identity")
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=DEVICE_REQUIRED_DETAIL)
         profile = user.employee_profile
         if profile is None or not profile.login_enabled:
             fail(user.id, sec_events.LOGIN_FAILED, "MEDIUM", "Login rejected: sign-in disabled by admin")
@@ -324,12 +344,48 @@ class AuthService:
             request_id=request_id,
         )
 
+    def _identity_for_legacy_session(
+        self,
+        token: RefreshToken,
+        user: User,
+        device: DeviceInfo | None,
+        now: datetime,
+        *,
+        ip_address: str | None,
+        request_id: str | None,
+    ) -> str | None:
+        """The device id a session from before mandatory device ids may take over, or None to leave it without.
+
+        From then on it is the account's one session. Refused (None) while another session holds that place.
+        """
+        if token.device_id is not None or device is None:
+            return None
+        if device.is_web and user.role and user.role.code == MR_ROLE_CODE:
+            return None
+        devices = DeviceService(self.db)
+        devices.sweep_expired(user.id, now)
+        if devices.other_active_session(user.id, now) is not None:
+            return None
+        devices.register_for_login(user, device, ip_address=ip_address, request_id=request_id)
+        return device.device_id
+
+    def _renewed_expiry(self, token: RefreshToken, device_id: str | None, now: datetime) -> datetime | None:
+        """When the renewed session ends if nobody uses it (None = the standard phone lifetime)."""
+        web_limit = now + web_session_lifetime()
+        if is_web_device(device_id):
+            return web_limit
+        if device_id is None and not DeviceService(self.db).opened_by_app(token):
+            # A browser session that could not be given an identity: it keeps working, but is not extended for ever.
+            return min(ensure_utc(token.expires_at), web_limit)
+        return None
+
     def refresh(
         self,
         refresh_token_raw: str,
         ip_address: str | None = None,
         user_agent: str | None = None,
         request_id: str | None = None,
+        device: DeviceInfo | None = None,
     ) -> TokenResponse:
         """Rotate refresh token: revoke existing, issue new pair, detect reuse."""
         now = datetime.now(UTC)
@@ -405,7 +461,7 @@ class AuthService:
             self.db.commit()
             raise HTTPException(
                 status_code=status.HTTP_401_UNAUTHORIZED,
-                detail="Refresh token has expired. Please log in again.",
+                detail="Your session has expired. Please log in again.",
             )
 
         # Check that user is still active and valid
@@ -422,17 +478,27 @@ class AuthService:
         new_raw_refresh, new_token_hash, _, new_refresh_expire = create_refresh_token(
             family_id=token_record.family_id
         )
-        # Retire the consumed token FIRST: the one-active-mobile-session index allows only one live token
-        self.repo.revoke_refresh_token(token_record)
-        new_token_record = self.repo.save_refresh_token(
-            user_id=user.id,
-            token_hash=new_token_hash,
-            family_id=token_record.family_id,
-            expires_at=new_refresh_expire,
-            device_id=token_record.device_id,
-            ip_address=ip_address,
-            user_agent=user_agent,
-        )
+        try:
+            session_device_id = token_record.device_id or self._identity_for_legacy_session(
+                token_record, user, device, now, ip_address=ip_address, request_id=request_id
+            )
+            # Retire the consumed token FIRST: the one-active-session index allows only one live token
+            self.repo.revoke_refresh_token(token_record)
+            new_token_record = self.repo.save_refresh_token(
+                user_id=user.id,
+                token_hash=new_token_hash,
+                family_id=token_record.family_id,
+                expires_at=self._renewed_expiry(token_record, session_device_id, now) or new_refresh_expire,
+                device_id=session_device_id,
+                ip_address=ip_address,
+                user_agent=user_agent,
+            )
+        except IntegrityError:
+            if device is None:
+                raise
+            # Another login took the single place at the same moment: renew this session without an identity.
+            self.db.rollback()
+            return self.refresh(refresh_token_raw, ip_address, user_agent, request_id)
 
         # Link the consumed token to its successor
         token_record.replaced_by_token_id = new_token_record.id
@@ -443,7 +509,7 @@ class AuthService:
             role=user_summary.role,
             permissions=user_summary.permissions,
             session_id=token_record.family_id,
-            device_id=token_record.device_id,
+            device_id=session_device_id,
         )
 
         self.repo.create_audit_log(

@@ -1,12 +1,14 @@
-"""Device registration and the per-role active-device policy."""
+"""Device registration and the one-active-session rule (phones and browsers alike)."""
 
 from __future__ import annotations
 
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 from fastapi import HTTPException, status
+from sqlalchemy import or_
 from sqlalchemy.orm import Session
 
+from app.core.config import get_settings
 from app.modules.auth.models import RefreshToken
 from app.modules.security import events as sec_events
 from app.modules.security.events import SecurityEventService
@@ -19,9 +21,17 @@ ACTIVE_DEVICE_MESSAGE = (
     "before signing in here. If you cannot access your previous device, contact your administrator."
 )
 
+# User-Agent of the mobile app (current name, previous name, development client, iOS networking).
+_APP_USER_AGENTS = ("MEDIATE360/%", "MediateMR/%", "ExpoGo/%", "okhttp/%", "%CFNetwork/%")
+
+
+def is_app_user_agent():
+    """SQL condition: this session was opened by the mobile app."""
+    return or_(*(RefreshToken.user_agent.like(pattern) for pattern in _APP_USER_AGENTS))
+
 
 class DeviceService:
-    """Registers devices at login and enforces blocking plus the active-device limit."""
+    """Registers devices at login and enforces blocking plus the one-active-session rule."""
 
     def __init__(self, db: Session) -> None:
         self.db = db
@@ -97,7 +107,7 @@ class DeviceService:
         return device
 
     def sweep_expired(self, user_id: int, now: datetime) -> None:
-        """Revoke this user's expired-but-unrevoked mobile tokens so they can never hold the device slot."""
+        """Revoke this user's expired-but-unrevoked tokens so they can never hold the single session slot."""
         self.db.query(RefreshToken).filter(
             RefreshToken.user_id == user_id,
             RefreshToken.is_revoked == False,  # noqa: E712
@@ -107,7 +117,7 @@ class DeviceService:
         self.db.flush()
 
     def other_active_session(self, user_id: int, now: datetime) -> RefreshToken | None:
-        """The user's live mobile session, if any (valid, unrevoked, unexpired)."""
+        """The user's live session with a device identity, if any (valid, unrevoked, unexpired)."""
         return (
             self.db.query(RefreshToken)
             .filter(
@@ -115,6 +125,29 @@ class DeviceService:
                 RefreshToken.is_revoked == False,  # noqa: E712
                 RefreshToken.device_id.isnot(None),
                 RefreshToken.expires_at > now,
+            )
+            .first()
+        )
+
+    def opened_by_app(self, token: RefreshToken) -> bool:
+        return self.db.query(RefreshToken.id).filter(RefreshToken.id == token.id, is_app_user_agent()).first() is not None
+
+    def legacy_session_in_use(self, user_id: int, now: datetime) -> RefreshToken | None:
+        """A session from before device ids were mandatory that is still being used, if any.
+
+        A browser left open renews its token every access-token lifetime, so a recent renewal means "in use". A tab
+        that was closed without logging out stops counting soon, instead of locking the account for weeks. The phone
+        app does not renew while it is in a pocket, so its session counts until it ends.
+        """
+        recently = now - timedelta(minutes=get_settings().ACCESS_TOKEN_EXPIRE_MINUTES + 5)
+        return (
+            self.db.query(RefreshToken)
+            .filter(
+                RefreshToken.user_id == user_id,
+                RefreshToken.is_revoked == False,  # noqa: E712
+                RefreshToken.device_id.is_(None),
+                RefreshToken.expires_at > now,
+                or_(RefreshToken.last_used_at > recently, is_app_user_agent()),
             )
             .first()
         )
@@ -127,10 +160,10 @@ class DeviceService:
         ip_address: str | None,
         request_id: str | None = None,
     ) -> None:
-        """Single active device: one live mobile session per account.
+        """One live session per account, whether it is a phone or a browser.
 
         * Same account + same device id: the previous session is revoked and replaced by the new one (a
-          relaunch, cleared tokens or a stale session on the same phone must not lock the user out).
+          relaunch, a closed tab or a stale session on the same device must not lock the user out).
         * Same account + a different device id: refused with 409 until the user logs out there or an Admin
           revokes that session. Never two live sessions.
         """
@@ -146,7 +179,9 @@ class DeviceService:
             )
             .all()
         )
-        live = next((t for t in live_sessions if t.device_id != info.device_id), None)
+        live = next((t for t in live_sessions if t.device_id != info.device_id), None) or self.legacy_session_in_use(
+            user.id, now
+        )
         if live is None:
             if live_sessions:
                 for token in live_sessions:

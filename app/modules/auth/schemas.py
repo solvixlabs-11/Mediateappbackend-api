@@ -3,9 +3,12 @@
 from datetime import datetime
 from typing import Any
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from app.common.validators import require_non_blank
+
+# Browser device ids start with this, so a stored session tells by itself whether it is a browser or a phone.
+WEB_DEVICE_PREFIX = "web-"
 
 
 class DeviceInfo(BaseModel):
@@ -17,6 +20,16 @@ class DeviceInfo(BaseModel):
     os_version: str | None = Field(default=None, max_length=40)
     app_version: str | None = Field(default=None, max_length=40)
 
+    @property
+    def is_web(self) -> bool:
+        return self.device_id.startswith(WEB_DEVICE_PREFIX)
+
+    @model_validator(mode="after")
+    def _platform_matches_id(self) -> "DeviceInfo":
+        if ((self.platform or "").lower() == "web") != self.is_web:
+            raise ValueError("The device ID does not match the platform")
+        return self
+
 
 class LoginRequest(BaseModel):
     """Sign-in for every role (Admin, Manager, MR): Registration Code + registered mobile number.
@@ -26,6 +39,7 @@ class LoginRequest(BaseModel):
 
     reg_code: str = Field(..., min_length=3, max_length=20, description="Registration Code, e.g. MED01")
     mobile: str = Field(..., min_length=10, max_length=16, description="Registered 10-digit mobile number")
+    # Required for sign-in. Optional here so the server can answer an old client with a clear message, not a 422.
     device: DeviceInfo | None = None
 
     @field_validator("reg_code", mode="before")
@@ -81,6 +95,10 @@ class RefreshTokenRequest(BaseModel):
     """Refresh token payload used to rotate tokens."""
 
     refresh_token: str = Field(..., description="The opaque refresh token string")
+    device: DeviceInfo | None = Field(
+        default=None,
+        description="Only used to give a session from before device ids its identity; ignored for all others",
+    )
 
 
 class LogoutRequest(BaseModel):

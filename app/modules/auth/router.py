@@ -53,7 +53,7 @@ def get_auth_config(
     summary="Sign in with Registration Code and registered mobile number (all roles)",
     description=(
         "The only sign-in method for Admin, Manager and MR. Verifies the Registration Code (e.g. MED01) "
-        "and registered mobile number, enforces one active mobile device per user, then issues a "
+        "and registered mobile number, enforces one active session per user (phone or browser), then issues a "
         "short-lived JWT access token and a rotating refresh token."
     ),
 )
@@ -90,6 +90,7 @@ def refresh(
         ip_address=_get_client_ip(request),
         user_agent=_get_user_agent(request),
         request_id=getattr(request.state, "request_id", None),
+        device=payload.device,
     )
 
 

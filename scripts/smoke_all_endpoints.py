@@ -46,13 +46,15 @@ def run_smoke_matrix() -> int:
     for role, (email, fallback) in creds.items():
         if fallback and not db.query(User).filter(User.email == email).first():
             email = fallback
-        # Every role signs in with Registration Code + registered mobile (MRs from a mobile device)
+        # Every role signs in with Registration Code + registered mobile + a device identity
         who = db.query(User).filter(User.email == email).first()
         reg_code = who.employee_profile.reg_code if who and who.employee_profile else ""
         mobile = mobile_match_key(who.phone if who else None) or ""
-        body: dict[str, Any] = {"reg_code": reg_code, "mobile": mobile}
-        if role == "MR":
-            body["device"] = {"device_id": "smoke-matrix-device-01", "platform": "android"}
+        body: dict[str, Any] = {
+            "reg_code": reg_code,
+            "mobile": mobile,
+            "device": {"device_id": "smoke-matrix-device-01", "platform": "android"},
+        }
         resp = client.post("/api/v1/auth/login", json=body)
         if resp.status_code != 200:
             print(f"[FATAL] Failed to login as {role} ({email}): {resp.text}")

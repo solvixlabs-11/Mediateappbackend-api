@@ -4,7 +4,7 @@ import json
 from functools import lru_cache
 from typing import Literal
 
-from pydantic import field_validator, model_validator
+from pydantic import Field, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 _SAMPLE_DB_PASSWORD = "YourStrongPassword123!"  # shipped sample credential, never valid outside development
@@ -86,7 +86,10 @@ class Settings(BaseSettings):
     LOGIN_MAX_FAILED_ATTEMPTS: int = 5
     LOGIN_LOCKOUT_MINUTES: int = 15
 
-    # Sessions & devices (every user may hold ONE active mobile device session; not configurable)
+    # Sessions & devices (every user may hold ONE active session in total, phone or browser; not configurable)
+    # A browser session ends after this many hours without use. Each token renewal starts the period again.
+    # Phone sessions keep REFRESH_TOKEN_EXPIRE_DAYS.
+    WEB_SESSION_IDLE_HOURS: int = Field(default=12, ge=1)
     DEVELOPER_OPTIONS_POLICY: Literal["BLOCK", "FLAG", "OFF"] = "BLOCK"  # blocks attendance/visit submissions
     ROOT_POLICY: Literal["BLOCK", "FLAG", "OFF"] = "FLAG"
     EMULATOR_POLICY: Literal["BLOCK", "FLAG", "OFF"] = "FLAG"

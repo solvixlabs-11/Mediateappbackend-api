@@ -153,7 +153,7 @@ class DevicePolicy(BaseModel):
 
 
 class ActiveSessionOut(BaseModel):
-    """A user's live mobile session. Never contains tokens or token hashes."""
+    """A user's live session (phone or browser). Never contains tokens or token hashes."""
 
     session_id: str
     user_id: int

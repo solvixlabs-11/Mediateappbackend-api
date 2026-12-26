@@ -3,9 +3,9 @@
 There is one sign-in method for every role: Registration Code + registered mobile (``POST /auth/login``).
 ``sign_in`` keeps the old ``(client, email, password)`` call shape so existing tests stay readable: the
 password is ignored, the account's code/mobile are looked up (and, for fixtures created without them, given
-unique test-only values). MR sessions carry a device id, as the mobile app sends.
+unique test-only values). Every sign-in carries a device id: a phone for MRs, a browser for the other roles.
 
-Because only one mobile session per user is allowed, ``sign_in`` first revokes the user's earlier sessions
+Because only one session per user is allowed, ``sign_in`` first revokes the user's earlier sessions
 (``fresh=True``, the default) so fixtures and repeated sign-ins in one test do not trip the single-device
 rule. Pass ``fresh=False`` to exercise that rule itself.
 """
@@ -46,6 +46,16 @@ def device_for(email: str) -> dict[str, str]:
 
 def new_device(label: str = "x") -> dict[str, str]:
     return {"device_id": f"test-device-{label}-{uuid.uuid4().hex[:8]}", "platform": "android", "model": "Pixel Test"}
+
+
+def browser_for(email: str) -> dict[str, str]:
+    """Stable fake browser identity for an account (as the web portal would send it)."""
+    digest = hashlib.sha256(email.strip().lower().encode()).hexdigest()[:32]
+    return {"device_id": f"web-{digest}", "platform": "web", "model": "Chrome on Windows"}
+
+
+def new_browser() -> dict[str, str]:
+    return {"device_id": f"web-{uuid.uuid4().hex}", "platform": "web", "model": "Chrome on Windows"}
 
 
 def login_credentials(email: str) -> tuple[str, str, str] | None:
@@ -102,8 +112,8 @@ def sign_in(
         body = {"reg_code": reg_code, "mobile": mobile}
         if fresh:
             revoke_sessions(email)
-        if device is None and role == "MR":
-            device = device_for(email)
+        if device is None:
+            device = device_for(email) if role == "MR" else browser_for(email)
     if device:
         body["device"] = device
     return client.post("/api/v1/auth/login", json=body, **kwargs)

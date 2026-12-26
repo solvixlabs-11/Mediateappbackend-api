@@ -207,18 +207,14 @@ def test_legacy_tokens_are_rejected_when_switched_off(client: TestClient, mode) 
 
 
 def test_user_can_list_and_revoke_own_sessions(client: TestClient, admin_headers: dict[str, str]) -> None:
-    # Browser sessions carry no device and are not device-limited, so one manager can hold two of them
     email = _new_mr(client, admin_headers, role="MANAGER")
-    first = _login(client, email)
-    second = _login(client, email)
-    sessions = client.get("/api/v1/auth/sessions", headers=_bearer(second)).json()
-    assert len(sessions) == 2 and sum(s["current"] for s in sessions) == 1
-    other = next(s for s in sessions if not s["current"])
-    assert client.delete(f"/api/v1/auth/sessions/{other['session_id']}", headers=_bearer(second)).status_code == 200
-    assert client.get("/api/v1/auth/me", headers=_bearer(first)).status_code == 401
-    assert client.get("/api/v1/auth/me", headers=_bearer(second)).status_code == 200
+    login = _login(client, email)
+    sessions = client.get("/api/v1/auth/sessions", headers=_bearer(login)).json()
+    assert len(sessions) == 1 and sessions[0]["current"]
     # Unknown / foreign session ids are indistinguishable
-    assert client.delete(f"/api/v1/auth/sessions/{uuid.uuid4()}", headers=_bearer(second)).status_code == 404
+    assert client.delete(f"/api/v1/auth/sessions/{uuid.uuid4()}", headers=_bearer(login)).status_code == 404
+    assert client.delete(f"/api/v1/auth/sessions/{sessions[0]['session_id']}", headers=_bearer(login)).status_code == 200
+    assert client.get("/api/v1/auth/me", headers=_bearer(login)).status_code == 401
 
 
 def test_blocked_device_cannot_sign_in_and_admin_block_revokes_session(

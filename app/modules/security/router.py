@@ -309,8 +309,11 @@ def unblock_device(
 @router.get(
     "/active-sessions",
     response_model=ActiveSessionPage,
-    summary="Users with a live mobile device session",
-    description="One row per user who is currently signed in on a mobile device (the single-device rule).",
+    summary="Users who are currently signed in",
+    description=(
+        "Live sessions on phones and in browsers. A user has one; sessions from before device ids were mandatory "
+        "are listed without a device until they end."
+    ),
 )
 def list_active_sessions(
     db: Session = Depends(get_db),
@@ -322,7 +325,6 @@ def list_active_sessions(
         .join(User, User.id == RefreshToken.user_id)
         .filter(
             RefreshToken.is_revoked == False,  # noqa: E712
-            RefreshToken.device_id.isnot(None),
             RefreshToken.expires_at > now,
             User.is_deleted == False,  # noqa: E712
         )

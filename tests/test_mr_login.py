@@ -11,7 +11,7 @@ from sqlalchemy.orm import Session
 
 from app.common.validators import mobile_match_key, normalize_reg_code
 from app.modules.users.models import User
-from tests.auth_helpers import device_for
+from tests.auth_helpers import device_for, new_browser
 
 MR_LOGIN = "/api/v1/auth/login"
 INVALID = "Invalid registration code or mobile number"
@@ -151,7 +151,7 @@ def test_manager_and_admin_sign_in_with_code_and_mobile_and_get_their_own_role(
             headers=admin_headers,
         )
         assert res.status_code in (200, 201), res.text
-        signed = client.post(MR_LOGIN, json={"reg_code": res.json()["reg_code"], "mobile": mobile})
+        signed = _mr_login(client, res.json()["reg_code"], mobile, device=new_browser())
         assert signed.status_code == 200, signed.text
         assert signed.json()["user"]["role"] == role
 
