@@ -56,8 +56,11 @@ def main() -> int:
         states = {norm(r[1]): r[0] for r in db.execute(text("SELECT id, name FROM states WHERE is_deleted=0")).fetchall()}
         dists = {(r[1], norm(r[2])): r[0] for r in db.execute(text("SELECT id, state_id, name FROM districts WHERE is_deleted=0")).fetchall()}
         cities: dict[tuple[int, str], dict] = {}
+        city_all_ids: dict[tuple[int, str], list[tuple[int, int | None]]] = {}
         for r in db.execute(text("SELECT id, state_id, name, district_id FROM cities WHERE is_deleted=0 ORDER BY id")).fetchall():
-            cities.setdefault((r[1], norm(r[2])), {"id": r[0], "district_id": r[3]})
+            key = (r[1], norm(r[2]))
+            cities.setdefault(key, {"id": r[0], "district_id": r[3]})
+            city_all_ids.setdefault(key, []).append((r[0], r[3]))
         areas: dict[tuple[int, str], dict] = {}
         for r in db.execute(text("SELECT id, city_id, name, pincode FROM areas WHERE is_deleted=0 ORDER BY id")).fetchall():
             areas.setdefault((r[1], norm(r[2])), {"id": r[0], "pincode": (r[3] or "").strip()})
@@ -94,12 +97,16 @@ def main() -> int:
                     db.add(obj)
                     db.flush()
                     cities[key] = {"id": obj.id, "district_id": obj.district_id}
+                    city_all_ids[key] = [(obj.id, obj.district_id)]
                 else:
                     cities[key] = {"id": -1, "district_id": did}
-            elif cities[key]["district_id"] is None and did is not None:
-                upd_cities += 1
-                if args.apply and did > 0:
-                    db.execute(text("UPDATE cities SET district_id = :did WHERE id = :cid AND district_id IS NULL"), {"did": did, "cid": cities[key]["id"]})
+            elif did is not None:
+                for cid, existing_did in city_all_ids.get(key, []):
+                    if existing_did is None:
+                        upd_cities += 1
+                        if args.apply and did > 0:
+                            db.execute(text("UPDATE cities SET district_id = :did WHERE id = :cid AND district_id IS NULL"), {"did": did, "cid": cid})
+                city_all_ids[key] = [(cid, did) for cid, _ in city_all_ids.get(key, [])]
 
         for a in data["areas"]:
             sid = states.get(norm(a["state"]))
