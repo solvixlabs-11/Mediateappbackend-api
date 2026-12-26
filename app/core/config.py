@@ -20,7 +20,7 @@ class Settings(BaseSettings):
     )
 
     # Project metadata
-    PROJECT_NAME: str = "Mediate Healthcare MR App"
+    PROJECT_NAME: str = "MEDIATE360"
     VERSION: str = "0.1.0"
     API_V1_PREFIX: str = "/api/v1"
     # REQUIRED - no default on purpose: a deployment that forgets it must fail to start instead of silently

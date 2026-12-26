@@ -69,7 +69,7 @@ class ReportExcelGenerator:
         ws.views.sheetView[0].showGridLines = True
 
         # Company & Report Title
-        ws["A1"] = "Mediate Healthcare - Field Operations"
+        ws["A1"] = "MEDIATE360 - Field Operations"
         ws["A1"].font = Font(name="Calibri", size=16, bold=True, color=self.DEEP_GREEN_HEX)
 
         ws["A2"] = self.meta.title

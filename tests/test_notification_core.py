@@ -661,7 +661,8 @@ REFERENCES = {
 def test_catalog_policy() -> None:
     for ref, (key, pushed, target) in REFERENCES.items():
         assert (catalog.spec_for(ref).key, catalog.should_push(ref), catalog.target_for(ref)) == (key, pushed, target), ref
-        assert not re.search(r"\d", " ".join(catalog.push_text(ref)))
+        # No ids, dates or amounts on the lock screen; the only digits allowed are those of the product name.
+        assert not re.search(r"\d", " ".join(catalog.push_text(ref)).replace("MEDIATE360", ""))
     assert catalog.should_push("broadcast:1", is_important=True) and not catalog.should_push("task:1:APPROVED:1", is_important=True)
 
 

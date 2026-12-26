@@ -1,6 +1,6 @@
-# Mediate Healthcare MR Backend API
+# MEDIATE360 Backend API
 
-Enterprise FastAPI backend service powering the Mediate Healthcare Medical Representative (MR) field operations suite.
+Enterprise FastAPI backend service powering MEDIATE360, the Mediate Healthcare Medical Representative (MR) field operations suite.
 
 ---
 

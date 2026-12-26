@@ -32,15 +32,15 @@ BROADCAST_CATEGORIES: dict[str, str] = {
 
 # Lock-screen texts: subject -> (title, body)
 _PUSH_TEXT: dict[str, tuple[str, str]] = {
-    "LEAVE": ("Leave update", "Open Mediate to view."),
-    "TOURPLAN": ("Tour Plan update", "Open Mediate to view."),
-    "TASK": ("Task update", "Open Mediate to view."),
-    "ATTENDANCE": ("Attendance reminder", "Open Mediate to mark your attendance."),
-    "REVIEW": ("Review update", "Open Mediate to view."),
-    "MEETING": ("Meeting update", "Open Mediate to view."),
-    "BROADCAST": ("New announcement", "Open Mediate to read it."),
-    "SECURITY": ("Security alert", "Open Mediate to review."),
-    "OTHER": ("New update", "Open Mediate to view."),
+    "LEAVE": ("Leave update", "Open MEDIATE360 to view."),
+    "TOURPLAN": ("Tour Plan update", "Open MEDIATE360 to view."),
+    "TASK": ("Task update", "Open MEDIATE360 to view."),
+    "ATTENDANCE": ("Attendance reminder", "Open MEDIATE360 to mark your attendance."),
+    "REVIEW": ("Review update", "Open MEDIATE360 to view."),
+    "MEETING": ("Meeting update", "Open MEDIATE360 to view."),
+    "BROADCAST": ("New announcement", "Open MEDIATE360 to read it."),
+    "SECURITY": ("Security alert", "Open MEDIATE360 to review."),
+    "OTHER": ("New update", "Open MEDIATE360 to view."),
 }
 
 

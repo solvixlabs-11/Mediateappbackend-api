@@ -1,4 +1,4 @@
-# Design - Mediate Healthcare MR App
+# Design - MEDIATE360
 
 ## 1. Design principles
 | Principle | What it means |

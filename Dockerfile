@@ -1,4 +1,4 @@
-# Multi-stage Dockerfile for Mediate Healthcare Backend API
+# Multi-stage Dockerfile for MEDIATE360 Backend API
 FROM python:3.12-slim AS base
 
 ENV PYTHONDONTWRITEBYTECODE=1 \

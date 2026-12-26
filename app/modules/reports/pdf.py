@@ -80,14 +80,14 @@ class NumberedCanvas(canvas.Canvas):  # type: ignore[misc]
         self.line(36, 32, page_width - 36, 32)
 
         # Footer Left: Confidential
-        self.drawString(36, 20, "Confidential • Mediate Healthcare Field Operations")
+        self.drawString(36, 20, "Confidential • MEDIATE360 Field Operations")
 
         # Footer Center: Page x of y
         page_str = f"Page {self._pageNumber} of {page_count}"
         self.drawCentredString(page_width / 2.0, 20, page_str)
 
         # Footer Right: Report Key
-        report_key = getattr(self, "report_key", "MEDIATE-REPORT")
+        report_key = getattr(self, "report_key", "MEDIATE360-REPORT")
         self.drawRightString(page_width - 36, 20, str(report_key).upper())
 
         self.restoreState()
@@ -194,7 +194,7 @@ class ReportPdfGenerator:
         )
 
         left_para = Paragraph(
-            f"<b>Mediate Healthcare</b><br/><font size=9>{self.meta.title}</font>",
+            f"<b>MEDIATE360</b><br/><font size=9>{self.meta.title}</font>",
             title_style,
         )
         right_para = Paragraph(

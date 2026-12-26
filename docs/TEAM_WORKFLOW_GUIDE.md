@@ -1,4 +1,4 @@
-# Mediate MR — Team Workflow Guide (Code Pull / Push / Migration)
+# MEDIATE360 — Team Workflow Guide (Code Pull / Push / Migration)
 
 Ye guide dono developers ke liye hai. Teeno repos: `Mediateappbackend-api`, `Mediateappweb`, `Mediateappfrontent`. Sabka kaam **`main` branch** par hota hai.
 Commands PowerShell ke hain (Windows). `<repo>` ka matlab us repo ka folder.

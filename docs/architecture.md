@@ -1,4 +1,4 @@
-# Architecture - Mediate Healthcare MR App
+# Architecture - MEDIATE360
 
 ## 1. Overview
 ```
@@ -51,7 +51,7 @@ Decision D-01: use Expo with a **development build** (dev-client) from Phase 0. 
 | Background sync | Use the Expo background task API that matches the installed SDK (check current Expo docs before coding). Sync must also run on app foreground and on network regain, so background is a bonus, not the only trigger |
 | Permissions | Declared in app.config.ts with clear usage texts: location (while in use), camera, photos, notifications |
 | Build profiles (eas.json) | development (dev client, internal), preview (APK for testers), production (store build) |
-| App identity | Name: Mediate MR. Package / bundle id (example): com.mediatehealthcare.mrapp. Confirm before first store build, it cannot change later |
+| App identity | Name: MEDIATE360. Package / bundle id (example): com.mediatehealthcare.mrapp. Confirm before first store build, it cannot change later |
 | iOS | Needs an Apple Developer account (paid) for real-device builds. Start after Android is stable |
 | Eject | Not planned. If truly needed, use prebuild, not a separate bare project |
 

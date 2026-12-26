@@ -1,7 +1,7 @@
 [project]
 name = "mediate-backend-api"
 version = "0.1.0"
-description = "FastAPI backend for Mediate Healthcare MR Application"
+description = "FastAPI backend for MEDIATE360"
 readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [

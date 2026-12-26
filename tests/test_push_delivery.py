@@ -233,7 +233,7 @@ def test_only_an_important_admin_announcement_is_pushed(world: World) -> None:
         assert len(world.rows(u)) == int(important)
     world.run()
     ((message,),) = world.expo.sends
-    assert (message["title"], message["body"]) == ("New announcement", "Open Mediate to read it.")
+    assert (message["title"], message["body"]) == ("New announcement", "Open MEDIATE360 to read it.")
 
 
 def test_an_outbox_failure_keeps_the_notification(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -263,7 +263,7 @@ def test_sent_once_with_generic_text_then_confirmed(world: World) -> None:
     nid = world.db.query(Notification.id).filter(Notification.reference_id == ref).scalar()
     ((message,),) = world.expo.sends
     assert 21_500 < message.pop("ttl") <= 21_600
-    assert message == {"to": world.token(u).token, "title": "Leave update", "body": "Open Mediate to view.",
+    assert message == {"to": world.token(u).token, "title": "Leave update", "body": "Open MEDIATE360 to view.",
                        "sound": "default", "priority": "high", "data": {"nid": nid, "type": "LEAVE"}}
     row = world.row(u)
     assert (row.status, row.attempts, row.device_token_id) == ("SENT", 1, world.token(u).id) and row.expo_ticket_id
