@@ -702,12 +702,12 @@ def render(p: dict) -> str:
     return "\n".join(out)
 
 
-def backup_database(url, directory: str) -> str:
+def backup_database(url, directory: str, label: str = "client_hierarchy_cutover") -> str:
     """COPY_ONLY + CHECKSUM backup, then RESTORE VERIFYONLY (SQL Server). Raises on any failure."""
     from sqlalchemy import create_engine
     if url.get_backend_name() != "mssql":
         raise RuntimeError("backup is only automated for SQL Server")
-    path = ntpath.join(directory, f"{url.database}_before_client_hierarchy_cutover_{datetime.now():%Y%m%d_%H%M%S}.bak")
+    path = ntpath.join(directory, f"{url.database}_before_{label}_{datetime.now():%Y%m%d_%H%M%S}.bak")
     eng = create_engine(url, isolation_level="AUTOCOMMIT")
     with eng.connect() as c:
         for sql in (f"BACKUP DATABASE [{url.database}] TO DISK = N'{path}' WITH COPY_ONLY, CHECKSUM, INIT",
