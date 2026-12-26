@@ -16471,6 +16471,7 @@
           "App Releases & What's New"
         ],
         "summary": "List product releases & what's new entries",
+        "description": "Unpublished notes are visible to Admins only, whatever filter is sent.",
         "operationId": "list_releases_api_v1_releases_get",
         "security": [
           {
@@ -16596,50 +16597,6 @@
             }
           }
         }
-      },
-      "post": {
-        "tags": [
-          "App Releases & What's New"
-        ],
-        "summary": "Create release note",
-        "operationId": "create_release_api_v1_releases_post",
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/AppReleaseCreate"
-              }
-            }
-          }
-        },
-        "responses": {
-          "201": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/AppReleaseResponse"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
       }
     },
     "/api/v1/releases/latest": {
@@ -16749,13 +16706,281 @@
             }
           }
         }
+      }
+    },
+    "/api/v1/app-version/check": {
+      "get": {
+        "tags": [
+          "App Version Management"
+        ],
+        "summary": "Check the installed version against the policy",
+        "description": "Reads only. The version sent is used for this answer and nothing else, never for access decisions.",
+        "operationId": "check_version_api_v1_app_version_check_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "platform",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "ANDROID",
+                "WEB"
+              ],
+              "type": "string",
+              "default": "ANDROID",
+              "title": "Platform"
+            }
+          },
+          {
+            "name": "version_code",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "maximum": 2100000000,
+                  "minimum": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Installed versionCode (ANDROID)",
+              "title": "Version Code"
+            },
+            "description": "Installed versionCode (ANDROID)"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VersionCheckOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/app-version/releases": {
+      "get": {
+        "tags": [
+          "App Version Management"
+        ],
+        "summary": "Release history",
+        "description": "Admins see every status; everyone else sees published releases only.",
+        "operationId": "list_releases_api_v1_app_version_releases_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "platform",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "ANDROID",
+                    "WEB"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Platform"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "DRAFT",
+                    "PUBLISHED",
+                    "DEACTIVATED",
+                    "RETIRED"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Status"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1,
+              "title": "Page"
+            }
+          },
+          {
+            "name": "page_size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "default": 20,
+              "title": "Page Size"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReleasePage"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "App Version Management"
+        ],
+        "summary": "Create a draft (Admin)",
+        "operationId": "create_release_api_v1_app_version_releases_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReleaseCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReleaseOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/app-version/releases/{release_id}": {
+      "get": {
+        "tags": [
+          "App Version Management"
+        ],
+        "summary": "One release",
+        "operationId": "get_release_api_v1_app_version_releases__release_id__get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "release_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Release Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReleaseOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
       },
       "put": {
         "tags": [
-          "App Releases & What's New"
+          "App Version Management"
         ],
-        "summary": "Update release note",
-        "operationId": "update_release_api_v1_releases__release_id__put",
+        "summary": "Edit a draft (Admin)",
+        "operationId": "update_release_api_v1_app_version_releases__release_id__put",
         "security": [
           {
             "HTTPBearer": []
@@ -16777,7 +17002,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/AppReleaseUpdate"
+                "$ref": "#/components/schemas/ReleaseDraft"
               }
             }
           }
@@ -16788,7 +17013,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/AppReleaseResponse"
+                  "$ref": "#/components/schemas/ReleaseOut"
                 }
               }
             }
@@ -16804,13 +17029,16 @@
             }
           }
         }
-      },
-      "delete": {
+      }
+    },
+    "/api/v1/app-version/releases/{release_id}/publish": {
+      "post": {
         "tags": [
-          "App Releases & What's New"
+          "App Version Management"
         ],
-        "summary": "Delete release note",
-        "operationId": "delete_release_api_v1_releases__release_id__delete",
+        "summary": "Publish a release (Admin)",
+        "description": "Announces a version that is already live. It does not upload anything to Google Play or deploy the web.",
+        "operationId": "publish_release_api_v1_app_version_releases__release_id__publish_post",
         "security": [
           {
             "HTTPBearer": []
@@ -16827,9 +17055,351 @@
             }
           }
         ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PublishRequest"
+              }
+            }
+          }
+        },
         "responses": {
-          "204": {
-            "description": "Successful Response"
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReleaseOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/app-version/releases/{release_id}/deactivate": {
+      "post": {
+        "tags": [
+          "App Version Management"
+        ],
+        "summary": "Withdraw a release (Admin)",
+        "operationId": "deactivate_release_api_v1_app_version_releases__release_id__deactivate_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "release_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Release Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReasonRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReleaseOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/app-version/releases/{release_id}/retire": {
+      "post": {
+        "tags": [
+          "App Version Management"
+        ],
+        "summary": "Retire a release (Admin)",
+        "operationId": "retire_release_api_v1_app_version_releases__release_id__retire_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "release_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Release Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReasonRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReleaseOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/app-version/policies": {
+      "get": {
+        "tags": [
+          "App Version Management"
+        ],
+        "summary": "Current policy per platform (Admin)",
+        "operationId": "list_policies_api_v1_app_version_policies_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/PolicyOut"
+                  },
+                  "type": "array",
+                  "title": "Response List Policies Api V1 App Version Policies Get"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/app-version/policies/{platform}": {
+      "put": {
+        "tags": [
+          "App Version Management"
+        ],
+        "summary": "Change minimum version or prompts (Admin)",
+        "operationId": "update_policy_api_v1_app_version_policies__platform__put",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "platform",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "enum": [
+                "ANDROID",
+                "WEB"
+              ],
+              "type": "string",
+              "title": "Platform"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PolicyUpdate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PolicyOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/app-version/adoption": {
+      "get": {
+        "tags": [
+          "App Version Management"
+        ],
+        "summary": "Installed Android versions by user (Admin)",
+        "operationId": "get_adoption_api_v1_app_version_adoption_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "state",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "UP_TO_DATE",
+                    "OUTDATED",
+                    "UNSUPPORTED",
+                    "NOT_REPORTED"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "State"
+            }
+          },
+          {
+            "name": "search",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 100
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Search"
+            }
+          },
+          {
+            "name": "preview_minimum",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "maximum": 2100000000,
+                  "minimum": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Count as if this were the minimum, before changing it",
+              "title": "Preview Minimum"
+            },
+            "description": "Count as if this were the minimum, before changing it"
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1,
+              "title": "Page"
+            }
+          },
+          {
+            "name": "page_size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 200,
+              "minimum": 1,
+              "default": 50,
+              "title": "Page Size"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdoptionOut"
+                }
+              }
+            }
           },
           "422": {
             "description": "Validation Error",
@@ -17838,83 +18408,190 @@
         "title": "AdminLiveActivityResponse",
         "description": "Full Admin Home Live Field Activity response (Section 8.2)."
       },
-      "AppReleaseCreate": {
+      "AdoptionOut": {
         "properties": {
-          "version": {
-            "type": "string",
-            "maxLength": 30,
-            "minLength": 2,
-            "title": "Version",
-            "description": "Semantic version e.g. v2.2.0"
-          },
-          "title": {
-            "type": "string",
-            "maxLength": 200,
-            "minLength": 3,
-            "title": "Title",
-            "description": "Headline of the release"
-          },
-          "release_date": {
-            "type": "string",
-            "format": "date",
-            "title": "Release Date",
-            "description": "Release deployment date"
-          },
-          "release_type": {
-            "type": "string",
-            "title": "Release Type",
-            "description": "Release type: WEB_UPDATE, MOBILE_APK, MAJOR_RELEASE, PATCH",
-            "default": "WEB_UPDATE"
-          },
-          "summary": {
-            "type": "string",
-            "maxLength": 500,
-            "minLength": 5,
-            "title": "Summary",
-            "description": "Summary paragraph"
-          },
-          "highlights": {
-            "items": {
-              "type": "string"
-            },
-            "type": "array",
-            "title": "Highlights",
-            "description": "List of key feature bullets"
-          },
-          "target_audience": {
-            "type": "string",
-            "title": "Target Audience",
-            "description": "Target audience: ALL, ADMIN, MR, MANAGER",
-            "default": "ALL"
-          },
-          "is_published": {
-            "type": "boolean",
-            "title": "Is Published",
-            "description": "Publish status",
-            "default": true
-          },
-          "apk_download_url": {
+          "latest_version_code": {
             "anyOf": [
               {
-                "type": "string",
-                "maxLength": 500
+                "type": "integer"
               },
               {
                 "type": "null"
               }
             ],
-            "title": "Apk Download Url",
-            "description": "Optional APK download link"
+            "title": "Latest Version Code"
+          },
+          "minimum_version_code": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Minimum Version Code"
+          },
+          "summary": {
+            "$ref": "#/components/schemas/AdoptionSummary"
+          },
+          "versions": {
+            "items": {
+              "$ref": "#/components/schemas/VersionCount"
+            },
+            "type": "array",
+            "title": "Versions"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/AdoptionRow"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total"
+          },
+          "page": {
+            "type": "integer",
+            "title": "Page"
+          },
+          "page_size": {
+            "type": "integer",
+            "title": "Page Size"
           }
         },
         "type": "object",
         "required": [
-          "version",
-          "title",
-          "release_date",
-          "summary"
+          "summary",
+          "versions",
+          "items",
+          "total",
+          "page",
+          "page_size"
         ],
-        "title": "AppReleaseCreate"
+        "title": "AdoptionOut"
+      },
+      "AdoptionRow": {
+        "properties": {
+          "user_id": {
+            "type": "integer",
+            "title": "User Id"
+          },
+          "user_name": {
+            "type": "string",
+            "title": "User Name"
+          },
+          "reg_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reg Code"
+          },
+          "role": {
+            "type": "string",
+            "title": "Role"
+          },
+          "version_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Version Name"
+          },
+          "version_code": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Version Code"
+          },
+          "last_reported_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Reported At"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "UP_TO_DATE",
+              "OUTDATED",
+              "UNSUPPORTED",
+              "NOT_REPORTED"
+            ],
+            "title": "State"
+          }
+        },
+        "type": "object",
+        "required": [
+          "user_id",
+          "user_name",
+          "role",
+          "state"
+        ],
+        "title": "AdoptionRow"
+      },
+      "AdoptionSummary": {
+        "properties": {
+          "total_users": {
+            "type": "integer",
+            "title": "Total Users",
+            "description": "Active users who have signed in on an Android phone"
+          },
+          "up_to_date": {
+            "type": "integer",
+            "title": "Up To Date"
+          },
+          "outdated": {
+            "type": "integer",
+            "title": "Outdated"
+          },
+          "unsupported": {
+            "type": "integer",
+            "title": "Unsupported"
+          },
+          "not_reported": {
+            "type": "integer",
+            "title": "Not Reported",
+            "description": "Signed in, but the app never reported a versionCode (older app)"
+          },
+          "users_without_device": {
+            "type": "integer",
+            "title": "Users Without Device",
+            "description": "Active users who never signed in on an Android phone"
+          }
+        },
+        "type": "object",
+        "required": [
+          "total_users",
+          "up_to_date",
+          "outdated",
+          "unsupported",
+          "not_reported",
+          "users_without_device"
+        ],
+        "title": "AdoptionSummary"
       },
       "AppReleaseListResponse": {
         "properties": {
@@ -18030,121 +18707,6 @@
           "updated_at"
         ],
         "title": "AppReleaseResponse"
-      },
-      "AppReleaseUpdate": {
-        "properties": {
-          "version": {
-            "anyOf": [
-              {
-                "type": "string",
-                "maxLength": 30,
-                "minLength": 2
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Version"
-          },
-          "title": {
-            "anyOf": [
-              {
-                "type": "string",
-                "maxLength": 200,
-                "minLength": 3
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Title"
-          },
-          "release_date": {
-            "anyOf": [
-              {
-                "type": "string",
-                "format": "date"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Release Date"
-          },
-          "release_type": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Release Type"
-          },
-          "summary": {
-            "anyOf": [
-              {
-                "type": "string",
-                "maxLength": 500,
-                "minLength": 5
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Summary"
-          },
-          "highlights": {
-            "anyOf": [
-              {
-                "items": {
-                  "type": "string"
-                },
-                "type": "array"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Highlights"
-          },
-          "target_audience": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Target Audience"
-          },
-          "is_published": {
-            "anyOf": [
-              {
-                "type": "boolean"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Is Published"
-          },
-          "apk_download_url": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Apk Download Url"
-          }
-        },
-        "type": "object",
-        "title": "AppReleaseUpdate"
       },
       "ApprovalDecisionRequest": {
         "properties": {
@@ -23655,6 +24217,18 @@
               }
             ],
             "title": "App Version"
+          },
+          "app_version_code": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "App Version Code",
+            "description": "Installed Android versionCode (statistics only)"
           },
           "os_version": {
             "anyOf": [
@@ -31891,6 +32465,113 @@
         "title": "PlanSummaryStats",
         "description": "Real counts for the dashboard (within the caller's visibility)."
       },
+      "PolicyOut": {
+        "properties": {
+          "platform": {
+            "type": "string",
+            "enum": [
+              "ANDROID",
+              "WEB"
+            ],
+            "title": "Platform"
+          },
+          "latest_release": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReleaseOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "minimum_version_code": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Minimum Version Code"
+          },
+          "notify_enabled": {
+            "type": "boolean",
+            "title": "Notify Enabled"
+          },
+          "store_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Store Url"
+          },
+          "updated_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "platform",
+          "notify_enabled"
+        ],
+        "title": "PolicyOut"
+      },
+      "PolicyUpdate": {
+        "properties": {
+          "minimum_version_code": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 2100000000.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Minimum Version Code"
+          },
+          "notify_enabled": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notify Enabled"
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 255,
+            "minLength": 3,
+            "title": "Reason"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "reason"
+        ],
+        "title": "PolicyUpdate",
+        "description": "Only the fields sent are changed; ``minimum_version_code: null`` removes the minimum."
+      },
       "PrefillDay": {
         "properties": {
           "work_date": {
@@ -32002,6 +32683,22 @@
         "type": "object",
         "title": "ProfileUpdateRequest",
         "description": "Self-service profile update request."
+      },
+      "PublishRequest": {
+        "properties": {
+          "confirm_live": {
+            "type": "boolean",
+            "const": true,
+            "title": "Confirm Live",
+            "description": "The Admin confirms that this version is already live: fully rolled out on Google Play, or deployed for the Admin Web. The server cannot check this itself."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "confirm_live"
+        ],
+        "title": "PublishRequest"
       },
       "QuickCardItem": {
         "properties": {
@@ -32123,6 +32820,22 @@
         "title": "ReadyResponse",
         "description": "Schema for detailed system readiness."
       },
+      "ReasonRequest": {
+        "properties": {
+          "reason": {
+            "type": "string",
+            "maxLength": 255,
+            "minLength": 3,
+            "title": "Reason"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "reason"
+        ],
+        "title": "ReasonRequest"
+      },
       "RefreshTokenRequest": {
         "properties": {
           "refresh_token": {
@@ -32137,6 +32850,371 @@
         ],
         "title": "RefreshTokenRequest",
         "description": "Refresh token payload used to rotate tokens."
+      },
+      "ReleaseCreate": {
+        "properties": {
+          "version_name": {
+            "type": "string",
+            "pattern": "^\\d{1,5}\\.\\d{1,5}\\.\\d{1,5}$",
+            "title": "Version Name",
+            "description": "User-visible version, e.g. 1.2.0"
+          },
+          "version_code": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 2100000000.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Version Code",
+            "description": "Android versionCode (required for ANDROID only)"
+          },
+          "build_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9._-]{1,64}$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Build Id",
+            "description": "Admin Web build id (WEB only; required to publish)"
+          },
+          "update_type": {
+            "type": "string",
+            "enum": [
+              "OPTIONAL",
+              "MANDATORY"
+            ],
+            "title": "Update Type",
+            "default": "OPTIONAL"
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 3,
+            "title": "Title"
+          },
+          "summary": {
+            "type": "string",
+            "maxLength": 500,
+            "minLength": 5,
+            "title": "Summary"
+          },
+          "release_notes": {
+            "items": {
+              "type": "string",
+              "maxLength": 500,
+              "minLength": 1
+            },
+            "type": "array",
+            "maxItems": 30,
+            "title": "Release Notes"
+          },
+          "platform": {
+            "type": "string",
+            "enum": [
+              "ANDROID",
+              "WEB"
+            ],
+            "title": "Platform"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "version_name",
+          "title",
+          "summary",
+          "platform"
+        ],
+        "title": "ReleaseCreate"
+      },
+      "ReleaseDraft": {
+        "properties": {
+          "version_name": {
+            "type": "string",
+            "pattern": "^\\d{1,5}\\.\\d{1,5}\\.\\d{1,5}$",
+            "title": "Version Name",
+            "description": "User-visible version, e.g. 1.2.0"
+          },
+          "version_code": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 2100000000.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Version Code",
+            "description": "Android versionCode (required for ANDROID only)"
+          },
+          "build_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9._-]{1,64}$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Build Id",
+            "description": "Admin Web build id (WEB only; required to publish)"
+          },
+          "update_type": {
+            "type": "string",
+            "enum": [
+              "OPTIONAL",
+              "MANDATORY"
+            ],
+            "title": "Update Type",
+            "default": "OPTIONAL"
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 3,
+            "title": "Title"
+          },
+          "summary": {
+            "type": "string",
+            "maxLength": 500,
+            "minLength": 5,
+            "title": "Summary"
+          },
+          "release_notes": {
+            "items": {
+              "type": "string",
+              "maxLength": 500,
+              "minLength": 1
+            },
+            "type": "array",
+            "maxItems": 30,
+            "title": "Release Notes"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "version_name",
+          "title",
+          "summary"
+        ],
+        "title": "ReleaseDraft",
+        "description": "The editable content of a draft. An edit replaces all of it."
+      },
+      "ReleaseOut": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "platform": {
+            "type": "string",
+            "enum": [
+              "ANDROID",
+              "WEB"
+            ],
+            "title": "Platform"
+          },
+          "version_name": {
+            "type": "string",
+            "title": "Version Name"
+          },
+          "version_code": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Version Code"
+          },
+          "build_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Build Id"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "DRAFT",
+              "PUBLISHED",
+              "DEACTIVATED",
+              "RETIRED"
+            ],
+            "title": "Status"
+          },
+          "update_type": {
+            "type": "string",
+            "enum": [
+              "OPTIONAL",
+              "MANDATORY"
+            ],
+            "title": "Update Type"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "summary": {
+            "type": "string",
+            "title": "Summary"
+          },
+          "release_notes": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Release Notes"
+          },
+          "is_latest": {
+            "type": "boolean",
+            "title": "Is Latest"
+          },
+          "published_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Published At"
+          },
+          "created_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created At"
+          },
+          "updated_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated At"
+          },
+          "created_by": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created By"
+          },
+          "created_by_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created By Name"
+          },
+          "published_by": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Published By"
+          },
+          "published_by_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Published By Name"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "platform",
+          "version_name",
+          "status",
+          "update_type",
+          "title",
+          "summary",
+          "is_latest"
+        ],
+        "title": "ReleaseOut",
+        "description": "A release. Fields after ``published_at`` are filled for Admins only."
+      },
+      "ReleasePage": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ReleaseOut"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total"
+          },
+          "page": {
+            "type": "integer",
+            "title": "Page"
+          },
+          "page_size": {
+            "type": "integer",
+            "title": "Page Size"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items",
+          "total",
+          "page",
+          "page_size"
+        ],
+        "title": "ReleasePage"
       },
       "ReportCatalogV3Response": {
         "properties": {
@@ -37727,6 +38805,136 @@
           "type"
         ],
         "title": "ValidationError"
+      },
+      "VersionCheckOut": {
+        "properties": {
+          "platform": {
+            "type": "string",
+            "enum": [
+              "ANDROID",
+              "WEB"
+            ],
+            "title": "Platform"
+          },
+          "update_status": {
+            "type": "string",
+            "enum": [
+              "UP_TO_DATE",
+              "OPTIONAL",
+              "MANDATORY",
+              "NOT_EVALUATED"
+            ],
+            "title": "Update Status",
+            "description": "WEB is NOT_EVALUATED: the browser compares its own build with the deployed one"
+          },
+          "is_supported": {
+            "type": "boolean",
+            "title": "Is Supported",
+            "description": "False only when the installed versionCode is below the Admin's minimum. It says nothing about Google Play being reachable: that is known to the phone alone, and must not lock the user out."
+          },
+          "installed_version_code": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Installed Version Code"
+          },
+          "minimum_version_code": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Minimum Version Code"
+          },
+          "latest": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReleaseOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "store_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Store Url"
+          },
+          "notify_enabled": {
+            "type": "boolean",
+            "title": "Notify Enabled"
+          },
+          "check_interval_hours": {
+            "type": "integer",
+            "title": "Check Interval Hours",
+            "description": "Suggested pause between two checks"
+          },
+          "policy_valid_hours": {
+            "type": "integer",
+            "title": "Policy Valid Hours",
+            "description": "How long a stored answer may still be applied without network"
+          }
+        },
+        "type": "object",
+        "required": [
+          "platform",
+          "update_status",
+          "is_supported",
+          "notify_enabled",
+          "check_interval_hours",
+          "policy_valid_hours"
+        ],
+        "title": "VersionCheckOut"
+      },
+      "VersionCount": {
+        "properties": {
+          "version_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Version Name"
+          },
+          "version_code": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Version Code"
+          },
+          "users": {
+            "type": "integer",
+            "title": "Users"
+          }
+        },
+        "type": "object",
+        "required": [
+          "users"
+        ],
+        "title": "VersionCount"
       },
       "VisitPhotoSummary": {
         "properties": {

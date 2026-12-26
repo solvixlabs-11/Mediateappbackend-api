@@ -439,6 +439,20 @@
     "purpose": "See who is signed in on which phone, release a lost device, and review sign-in security events."
   },
   {
+    "id": 598,
+    "key": "utility-admin-panel-app-versions",
+    "label": "App Version Management",
+    "path": "/utility/admin-panel/app-versions",
+    "group": "utility",
+    "groupLabel": "Utility",
+    "subgroup": "Admin Panel",
+    "requiredPermission": "settings:write",
+    "status": "HAVE",
+    "tier": "T3",
+    "ourApp": "app_releases, app_version_policies",
+    "purpose": "Android and Admin Web releases, minimum supported version, and the versions users run."
+  },
+  {
     "id": 62,
     "key": "utility-admin-panel-induction-master",
     "label": "Induction Master",

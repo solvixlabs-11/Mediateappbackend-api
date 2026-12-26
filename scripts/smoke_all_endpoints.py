@@ -124,6 +124,7 @@ def run_smoke_matrix() -> int:
 
             # Add default query params for lists and reports
             query_params: dict[str, Any] = {
+                "version_code": 1,  # /app-version/check needs the installed versionCode
                 "page": 1,
                 "page_size": 5,
                 "employee_id": user_ids_by_role["MR"],

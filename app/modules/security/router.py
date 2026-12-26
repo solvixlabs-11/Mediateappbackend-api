@@ -503,7 +503,10 @@ def report_device_status(
     device.is_emulator = payload.is_emulator
     device.debugger_attached = payload.debugger_attached
     device.mock_location_enabled = payload.mock_location_enabled
-    version = (payload.app_version or (device.app_version or "")).removesuffix(DEBUG_BUILD_SUFFIX)
+    stored_version = (device.app_version or "").removesuffix(DEBUG_BUILD_SUFFIX)
+    version = (payload.app_version or stored_version).removesuffix(DEBUG_BUILD_SUFFIX)
+    if payload.app_version_code is not None or version != stored_version:
+        device.app_version_code = payload.app_version_code  # another version without a code: the old code is stale
     if payload.debug_build:
         version = version[: 40 - len(DEBUG_BUILD_SUFFIX)] + DEBUG_BUILD_SUFFIX
     device.app_version = version or None

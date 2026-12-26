@@ -48,6 +48,7 @@ from app.modules.notifications.realtime import register_realtime_hooks
 from app.modules.notifications.router import router as notifications_router
 from app.modules.notifications.ws import router as notifications_ws_router
 from app.modules.releases.router import router as releases_router
+from app.modules.releases.version_router import router as app_version_router
 from app.modules.reports.router import router as reports_router
 from app.modules.security.router import router as security_router
 from app.modules.settings.router import router as settings_router
@@ -200,4 +201,5 @@ app.include_router(deviations_router, prefix=settings.API_V1_PREFIX, dependencie
 app.include_router(holidays_router, prefix=settings.API_V1_PREFIX, dependencies=_RBAC)
 app.include_router(admin_visits_router, prefix=settings.API_V1_PREFIX, dependencies=_RBAC)
 app.include_router(releases_router, prefix=settings.API_V1_PREFIX, dependencies=_RBAC)
+app.include_router(app_version_router, prefix=settings.API_V1_PREFIX, dependencies=_RBAC)
 app.include_router(security_router, prefix=settings.API_V1_PREFIX, dependencies=_RBAC)

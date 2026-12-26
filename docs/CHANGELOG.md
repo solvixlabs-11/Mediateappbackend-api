@@ -1,5 +1,19 @@
 # Changelog - Mediate Healthcare MR Backend API
 
+## [Version management] - Android and Admin Web releases (2026-12-26)
+
+### Added
+- `/api/v1/app-version`: version check, draft/publish/deactivate/retire, minimum version policy, adoption report (Admin-only management).
+- Migration `h4d5e6f7a8b9_app_version_management` (prepared, not applied; required before this backend is started).
+- `app_version_code` in `POST /api/v1/security/device-status`.
+
+### Changed
+- `GET /api/v1/releases` and `/{id}` show unpublished notes to Admins only.
+
+### Removed
+- `POST`, `PUT` and `DELETE /api/v1/releases`: releases are managed through `/app-version`, and history is never deleted.
+- See `docs/APP_VERSION_MANAGEMENT.md`.
+
 ## [Removal] - Daily Visits & Plan removed (2026-12-21)
 
 ### Removed

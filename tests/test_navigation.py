@@ -25,7 +25,7 @@ def test_navigation_menu_unauthorized(client: TestClient) -> None:
 
 
 def test_navigation_menu_admin(client: TestClient) -> None:
-    """Admin user fetches all 61 dynamic inventory menu items across 7 groups."""
+    """Admin user fetches all 55 dynamic inventory menu items across 7 groups."""
     token = get_token(client, "admin")
     response = client.get(
         "/api/v1/navigation/menu",
@@ -34,14 +34,15 @@ def test_navigation_menu_admin(client: TestClient) -> None:
     assert response.status_code == 200, response.text
     data = response.json()
 
-    # 59 inventory entries (Tasks added 2026-12-22) minus the five legacy Tour Plan screens replaced by
+    # 60 inventory entries (App Version Management added 2026-12-26) minus the five legacy Tour Plan screens replaced by
     # "Monthly Tour Plans".
-    assert data["totalItems"] == 54
-    assert data["permittedItems"] == 54
+    assert data["totalItems"] == 55
+    assert data["permittedItems"] == 55
     keys = {i["key"] for i in data["allItems"]}
     for removed in ("masters-customers-supplier", "masters-customers-attachment", "detail-reports-km-report"):
         assert removed not in keys
     assert "utility-manage-routes-monthly-tour-plan" in keys
+    assert "utility-admin-panel-app-versions" in keys
     for legacy in (
         "utility-manage-routes-tour-plan",
         "utility-manage-routes-tour-plan-lock",
@@ -105,3 +106,13 @@ def test_mobile_drawer_endpoint(client: TestClient) -> None:
     # The Expenses module is not part of the product: no role may be offered it.
     assert not any(i["key"] == "expenses" or i["route"] == "ExpenseList" for i in items)
 
+
+def test_app_version_management_is_in_the_admin_menu_only(client: TestClient) -> None:
+    for username, visible in (("admin", True), ("manager", False), ("mr", False)):
+        token = get_token(client, username)
+        response = client.get("/api/v1/navigation/menu", headers={"Authorization": f"Bearer {token}"})
+        assert response.status_code == 200, response.text
+        item = next(
+            (i for i in response.json()["allItems"] if i["key"] == "utility-admin-panel-app-versions"), None
+        )
+        assert bool(item and item["isPermitted"]) is visible, username

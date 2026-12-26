@@ -42,6 +42,8 @@ class DeviceRegistration(Base, StandardAuditMixin):
     model: Mapped[str | None] = mapped_column(String(100), nullable=True)
     os_version: Mapped[str | None] = mapped_column(String(40), nullable=True)
     app_version: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    # Client-reported Android versionCode: for version statistics only, never for access decisions
+    app_version_code: Mapped[int | None] = mapped_column(Integer, nullable=True)
     status: Mapped[str] = mapped_column(String(20), default="ACTIVE", nullable=False, index=True)  # ACTIVE | BLOCKED
     blocked_reason: Mapped[str | None] = mapped_column(String(255), nullable=True)
     first_seen_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now, nullable=False)

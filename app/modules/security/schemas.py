@@ -122,7 +122,14 @@ class DeviceStatusReport(BaseModel):
         description="True for a debuggable (developer) build. Honoured only on non-production servers.",
     )
     app_version: str | None = Field(default=None, max_length=40)
+    app_version_code: int | None = Field(default=None, description="Installed Android versionCode (statistics only)")
     os_version: str | None = Field(default=None, max_length=40)
+
+    @field_validator("app_version_code", mode="before")
+    @classmethod
+    def ignore_unusable_code(cls, v: Any) -> int | None:
+        """A bad versionCode is dropped, not refused: it must never stop the security posture from being recorded."""
+        return v if isinstance(v, int) and not isinstance(v, bool) and 1 <= v <= 2_100_000_000 else None
 
 
 class DevicePolicy(BaseModel):

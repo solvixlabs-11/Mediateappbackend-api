@@ -1,6 +1,5 @@
-"""App Releases Service layer."""
+"""What's New read service."""
 
-import json
 import math
 
 from fastapi import HTTPException, status
@@ -8,12 +7,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.modules.releases.models import AppRelease
-from app.modules.releases.schemas import (
-    AppReleaseCreate,
-    AppReleaseListResponse,
-    AppReleaseResponse,
-    AppReleaseUpdate,
-)
+from app.modules.releases.schemas import AppReleaseListResponse, AppReleaseResponse
 
 
 class AppReleaseService:
@@ -90,65 +84,3 @@ class AppReleaseService:
         if not row:
             return None
         return AppReleaseResponse.from_orm_model(row)
-
-    @staticmethod
-    def create(db: Session, payload: AppReleaseCreate, user_id: int | None = None) -> AppReleaseResponse:
-        highlights_json = json.dumps(payload.highlights) if payload.highlights else None
-
-        record = AppRelease(
-            version=payload.version.strip(),
-            title=payload.title.strip(),
-            release_date=payload.release_date,
-            release_type=payload.release_type,
-            summary=payload.summary.strip(),
-            highlights_json=highlights_json,
-            target_audience=payload.target_audience,
-            is_published=payload.is_published,
-            apk_download_url=payload.apk_download_url.strip() if payload.apk_download_url else None,
-            created_by=user_id,
-            updated_by=user_id,
-        )
-        db.add(record)
-        db.commit()
-        db.refresh(record)
-        return AppReleaseResponse.from_orm_model(record)
-
-    @staticmethod
-    def update(
-        db: Session,
-        release_id: int,
-        payload: AppReleaseUpdate,
-        user_id: int | None = None,
-    ) -> AppReleaseResponse:
-        record = AppReleaseService.get_by_id(db, release_id)
-
-        if payload.version is not None:
-            record.version = payload.version.strip()
-        if payload.title is not None:
-            record.title = payload.title.strip()
-        if payload.release_date is not None:
-            record.release_date = payload.release_date
-        if payload.release_type is not None:
-            record.release_type = payload.release_type
-        if payload.summary is not None:
-            record.summary = payload.summary.strip()
-        if payload.highlights is not None:
-            record.highlights_json = json.dumps(payload.highlights)
-        if payload.target_audience is not None:
-            record.target_audience = payload.target_audience
-        if payload.is_published is not None:
-            record.is_published = payload.is_published
-        if payload.apk_download_url is not None:
-            record.apk_download_url = payload.apk_download_url.strip() if payload.apk_download_url else None
-
-        record.updated_by = user_id
-        db.commit()
-        db.refresh(record)
-        return AppReleaseResponse.from_orm_model(record)
-
-    @staticmethod
-    def delete(db: Session, release_id: int, user_id: int | None = None) -> None:
-        record = AppReleaseService.get_by_id(db, release_id)
-        record.is_deleted = True
-        record.updated_by = user_id
-        db.commit()

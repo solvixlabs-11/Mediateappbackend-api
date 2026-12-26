@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 from app.modules.auth.models import RefreshToken
 from app.modules.security import events as sec_events
 from app.modules.security.events import SecurityEventService
+from app.modules.security.guard import DEBUG_BUILD_SUFFIX
 from app.modules.security.models import DeviceRegistration
 from app.modules.users.models import User
 
@@ -70,6 +71,8 @@ class DeviceService:
         device.platform = info.platform or device.platform
         device.model = info.model or device.model
         device.os_version = info.os_version or device.os_version
+        if info.app_version and info.app_version != (device.app_version or "").removesuffix(DEBUG_BUILD_SUFFIX):
+            device.app_version_code = None  # belonged to the previous version; the app reports the new one next
         device.app_version = info.app_version or device.app_version
         device.last_seen_at = now
         device.last_ip = ip_address

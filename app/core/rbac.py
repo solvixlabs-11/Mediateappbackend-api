@@ -199,6 +199,13 @@ NOT_AUDITED: frozenset[str] = frozenset(
         "/audit/logs/export",  # audited by its own handler
         "/mappings/preview",
         "/admin/visits/delete-preview",
+        # audited by the service in the same transaction, with before/after values
+        "/app-version/releases",
+        "/app-version/releases/{}",
+        "/app-version/releases/{}/publish",
+        "/app-version/releases/{}/deactivate",
+        "/app-version/releases/{}/retire",
+        "/app-version/policies/{}",
     }
 )
 
