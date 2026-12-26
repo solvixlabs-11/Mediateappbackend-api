@@ -58,5 +58,14 @@ Each change writes one `audit_logs` row (`module = APP_VERSION`) with before and
 ## Database
 
 Migration `h4d5e6f7a8b9`, additive. **Apply it before starting this backend**: without
-`device_registrations.app_version_code` mobile sign-in fails. Tests use SQLite, which proves neither SQL Server DDL nor
-row locking; both need a check on a staging copy.
+`device_registrations.app_version_code` mobile sign-in fails. The previous backend also works on the new schema, so going
+back to it needs no downgrade.
+
+Status:
+
+* **Development:** applied on 2026-12-27.
+* **Production:** not applied. It needs the owner's approval and a verified backup.
+
+The automated tests use SQLite, which proves neither SQL Server DDL nor row locking. Both were checked by hand on
+2026-12-27 on a full copy of the development database (SQL Server 2025): upgrade, rollback after a failure, repeat,
+downgrade, and simultaneous publishing. Load, production-size data and other SQL Server versions were not tested.

@@ -4,7 +4,7 @@
 
 ### Added
 - `/api/v1/app-version`: version check, draft/publish/deactivate/retire, minimum version policy, adoption report (Admin-only management).
-- Migration `h4d5e6f7a8b9_app_version_management` (prepared, not applied; required before this backend is started).
+- Migration `h4d5e6f7a8b9_app_version_management` (applied to the development database on 2026-12-27, not to production; required before this backend is started).
 - `app_version_code` in `POST /api/v1/security/device-status`.
 
 ### Changed

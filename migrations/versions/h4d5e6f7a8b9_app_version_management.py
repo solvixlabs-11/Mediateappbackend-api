@@ -4,7 +4,8 @@ Revision ID: h4d5e6f7a8b9
 Revises: g3c4d5e6f7a8
 Create Date: 2026-12-26 18:00:00.000000
 
-NOT APPLIED to any real database. Applying it needs the owner's approval and a verified backup.
+Applied to the development database on 2026-12-27, after a test on a full SQL Server 2025 copy. NOT applied to
+production: that needs the owner's approval and a verified backup.
 The backend that ships with this migration needs it: without ``device_registrations.app_version_code`` every mobile
 sign-in fails. Apply the migration first, then start the new backend.
 
